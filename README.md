@@ -151,7 +151,7 @@ js/
   ui/hud.js             top bar, build buttons and their tooltips, info text
   ui/menu.js            the start screen
   ui/icons.js           pictures for the build buttons
-tests/sim.test.js       headless checks for the simulation
+tests/                  data, simulation-rule and simulation checks (no browser)
 godot/                  the earlier Godot version, kept for reference
 ```
 
@@ -183,8 +183,11 @@ ES modules don't load from `file://`, so serve the folder:
 
 ```
 npm start                        # then open http://localhost:8000
-npm test                         # data and simulation tests
+npm test                         # all tests; only failures and a summary
+npm test -- --verbose            # every check and the simulation's figures
 ```
+
+GitHub runs the tests on every pull request and on every push to `main`.
 
 ## Publishing
 

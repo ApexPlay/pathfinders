@@ -338,7 +338,7 @@ export class Hud {
 
   describe(b) {
     const lines = [b.name];
-    if (b.player !== this.me) {
+    if (b.player !== this.world.viewer) {
       lines[0] = b.typeId === 'stronghold' ? b.name : `Enemy ${b.name}`;
       if (!b.constructed) lines.push('Under construction');
       else if (this.world.isHq(b)) lines.push('Capture it to win.');
@@ -353,11 +353,11 @@ export class Hud {
     if (!b.constructed) {
       const need = Object.entries(b.cost).map(([g, n]) => `${goodName(g)} ${cnt(b.delivered, g)}/${n}`);
       lines.push(`Under construction: ${need.join(', ')}`);
-    } else if (b.id === this.world.hqIds[this.me]) {
+    } else if (b.id === this.world.hqIds[this.world.viewer]) {
       lines.push('Storehouse. New carriers come from here.');
       lines.push('With gold in store, each soldier you send out is paid 1 and fights tougher.');
       lines.push(`Defenders: ${b.garrison.length} militia + ${cnt(b.stockOut, 'soldier')} soldiers`);
-      const riding = (kind) => this.world.settlers.filter((s) => !s.retired && s.player === this.me && s.mount === kind).length;
+      const riding = (kind) => this.world.settlers.filter((s) => !s.retired && s.player === this.world.viewer && s.mount === kind).length;
       if (riding('horse') || riding('camel')) lines.push(`Carriers riding: ${riding('horse')} on horses, ${riding('camel')} on camels`);
     } else if (b.isStorage) {
       const held = Object.entries(b.stockOut).filter(([, n]) => n > 0).map(([g, n]) => `${goodName(g)} ${n}`);
@@ -382,15 +382,16 @@ export class Hud {
     if (b.workerId === -1 && b.noTool && b.needs === 'soldier') return 'Needs a trained soldier. Soldiers come from a Barracks (sword + bread).';
     if (b.workerId === -1 && b.noTool) return `Needs a tool for the ${b.def.worker}. The headquarters is forging a spare; a Toolsmith (iron or copper, and planks) makes them faster.`;
     if (b.workerId === -1) return `Waiting for a free carrier to become the ${b.def.worker}`;
+    // a captured tower is manned by the soldiers who took it, with no worker to look up
+    if (b.kind === 'military' && b.claimed) {
+      const away = awayFrom(this.world, b);
+      return `Manned by ${b.garrison.length} of ${b.def.capacity} soldiers${away ? `, ${away} out fighting` : ''}. The land around it is yours.\nWith more than one inside, the rest march out to meet enemies who come near.`;
+    }
+    if (b.kind === 'watch' && b.claimed) return `Manned by ${b.garrison.length} of ${b.def.capacity} archers, who shoot enemy soldiers nearby.`;
     const s = this.world.settlers[b.workerId];
     if (s.state === S.TO_WORKPLACE) return 'Worker is on the way';
     if (s.state === S.WORKING) return 'Working outside';
     if (s.state === S.INSIDE) {
-      if (b.kind === 'military') {
-        const away = awayFrom(this.world, b);
-        return `Manned by ${b.garrison.length} of ${b.def.capacity} soldiers${away ? `, ${away} out fighting` : ''}. The land around it is yours.\nWith more than one inside, the rest march out to meet enemies who come near.`;
-      }
-      if (b.kind === 'watch') return `Manned by ${b.garrison.length} of ${b.def.capacity} archers, who shoot enemy soldiers nearby.`;
       if (b.kind === 'convert') {
         if (b.workTimer > 0) return 'Working';
         const wanted = recipesOf(b.def).map((r) => missingInputs(b, FOODS, r.input)

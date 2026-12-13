@@ -1,14 +1,12 @@
 // Checks that the definitions in js/data.js hang together and have pictures.
 // Run with:  node tests/data.test.js   (exit code = number of failures)
 import { BUILDINGS, GOODS, FOODS, TOOLS, TROOPS, recipesOf } from '../js/data.js';
+import { check as need, finish, section } from './report.js';
 import { STYLES, ROLE_COLORS, goodBody } from '../js/view/art.js';
 
 const KINDS = ['storage', 'gather', 'plant', 'convert', 'farm', 'military', 'watch', 'housing'];
 const RESOURCES = ['tree', 'rock', 'fish', 'game'];
 
-let failures = 0;
-const fail = (what) => { console.log(`  FAIL  ${what}`); failures++; };
-const need = (ok, what) => { if (!ok) fail(what); };
 const isGood = (g) => Object.hasOwn(GOODS, g);
 const needGoods = (where, goods) => {
   for (const [good, n] of Object.entries(goods)) {
@@ -17,7 +15,7 @@ const needGoods = (where, goods) => {
   }
 };
 
-console.log('Data consistency');
+section('Data consistency');
 const plain = new Set(); // workers with no colour of their own
 for (const [id, def] of Object.entries(BUILDINGS)) {
   need(!!def.name, `${id}: no name`);
@@ -54,6 +52,5 @@ for (const [id, good] of Object.entries(GOODS)) {
   need(drawing.includes(`case '${id}':`), `good ${id}: no picture in goodBody (js/view/art.js)`);
 }
 
-for (const worker of plain) console.log(`  warn  ${worker}: no colour in ROLE_COLORS, so drawn like a carrier`);
-console.log(failures ? `\n${failures} DATA CHECK(S) FAILED` : '\nDATA OK');
-process.exit(failures);
+if (plain.size) console.log(`  warn  no colour in ROLE_COLORS, so drawn like a carrier: ${[...plain].join(', ')}`);
+finish('data');
