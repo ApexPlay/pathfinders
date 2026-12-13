@@ -100,7 +100,21 @@ export class Ground {
     // Quietly paint the neighbours so panning never shows holes.
     if (builds === 0) this._prefetch(cx0 - 1, cx1 + 1, cy0 - 1, cy1 + 1, maxX, maxY);
     if (this.chunks.size > MAX_CHUNKS) this._evict();
+    this._drawShoals(ctx, view, time);
     this._drawSparkles(ctx, view, time);
+  }
+
+  /** Fish are drawn every frame, not into the cached ground, so they can swim. */
+  _drawShoals(ctx, view, time) {
+    const map = this.world.map;
+    for (let i = 0; i < map.fish.length; i++) {
+      if (!map.fish[i]) continue;
+      const x = i % map.width;
+      const y = (i / map.width) | 0;
+      const p = toWorld(x, y);
+      if (p.x < view.x0 || p.x > view.x1 || p.y < view.y0 || p.y > view.y1) continue;
+      art.drawShoal(ctx, p.x, p.y, i, time);
+    }
   }
 
   _prefetch(cx0, cx1, cy0, cy1, maxX, maxY) {
@@ -197,7 +211,6 @@ export class Ground {
     if (t === GRASS) this._grass(c, map, x, y, px, py);
     else if (t === WATER) {
       this._water(c, map, x, y, px, py);
-      if (map.fish[i]) this._shoal(c, x, y, px, py);
     }
     else {
       this._mountain(c, x, y, px, py);
@@ -299,25 +312,6 @@ export class Ground {
         c.ellipse(rx, ry, 6 + k * 2, 1.7, 0, 0, Math.PI);
         c.stroke();
       }
-    }
-  }
-
-  /** Three fish under a ring of ripples. */
-  _shoal(c, x, y, px, py) {
-    c.strokeStyle = 'rgba(255,255,255,0.45)';
-    c.lineWidth = 1;
-    c.beginPath();
-    c.ellipse(px, py, 19, 9, 0, 0, Math.PI * 2);
-    c.stroke();
-    const spots = [[-8, -3], [7, -1], [-2, 5]];
-    for (let k = 0; k < 3; k++) {
-      const fx = px + spots[k][0] + art.hash01(x, y, 150 + k) * 4 - 2;
-      const fy = py + spots[k][1];
-      const way = art.hash01(x, y, 160 + k) < 0.5 ? -1 : 1;
-      art.ellipse(c, fx, fy, 5.6, 2.8, '#173a52');
-      art.ellipse(c, fx, fy - 0.3, 4.6, 2, '#dfeaf2');
-      art.poly(c, [[fx - way * 4, fy], [fx - way * 8.5, fy - 3], [fx - way * 8.5, fy + 3]], '#dfeaf2');
-      art.circle(c, fx + way * 2.6, fy - 0.6, 0.8, '#173a52');
     }
   }
 

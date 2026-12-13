@@ -1248,3 +1248,36 @@ export function drawField(ctx, x, y, state, cx, cy) {
   const v = Math.floor(hash01(cx, cy, 12) * 3);
   stamp(ctx, sprite(`field${state}${v}`, 31, 26, 17, (c) => fieldBody(c, state, v)), x, y);
 }
+
+/** Three fish circling under spreading ripples; now and then one leaps. */
+export function drawShoal(c, x, y, seed, time) {
+  const off = hash01(seed, 3, 150) * 100; // so no two shoals move together
+  const t = time + off;
+  // ripples that spread and fade
+  c.lineWidth = 1;
+  for (let k = 0; k < 2; k++) {
+    const grow = (t * 0.35 + k * 0.5) % 1;
+    c.strokeStyle = `rgba(255,255,255,${(0.5 * (1 - grow)).toFixed(3)})`;
+    c.beginPath();
+    c.ellipse(x, y, 8 + grow * 15, 4 + grow * 7, 0, 0, Math.PI * 2);
+    c.stroke();
+  }
+  const way = hash01(seed, 4, 160) < 0.5 ? -1 : 1; // which way round they swim
+  const cycle = 7; // seconds between leaps
+  const leaper = Math.floor(t / cycle) % 3;
+  const jump = (t % cycle) / 0.8; // under 1 while a fish is in the air
+  for (let k = 0; k < 3; k++) {
+    const a = way * t * (0.9 + k * 0.12) + k * 2.1;
+    const fx = x + Math.cos(a) * (10 - k);
+    let fy = y + Math.sin(a) * (5 - k * 0.6);
+    const face = -Math.sin(a) * way >= 0 ? 1 : -1; // nose first
+    const wag = Math.sin(t * 9 + k * 2) * 1.4;
+    const up = k === leaper && jump < 1 ? Math.sin(jump * Math.PI) * 11 : 0;
+    if (up > 0) ellipse(c, fx, fy, 4, 1.5, 'rgba(10,30,45,0.35)');
+    fy -= up;
+    ellipse(c, fx, fy, 5.6, 2.8, '#173a52');
+    ellipse(c, fx, fy - 0.3, 4.6, 2, '#dfeaf2');
+    poly(c, [[fx - face * 4, fy], [fx - face * 8.5, fy - 3 + wag], [fx - face * 8.5, fy + 3 + wag]], '#dfeaf2');
+    circle(c, fx + face * 2.6, fy - 0.6, 0.8, '#173a52');
+  }
+}
