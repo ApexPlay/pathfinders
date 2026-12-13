@@ -10,6 +10,7 @@ export const TREE_LOGS = 2;   // logs one full-grown tree gives
 export const ROCK_STONE = 4;  // stone one rock pile gives
 export const COAL = 1;
 export const IRON = 2;
+export const COPPER = 3;
 export const START_SEAMS = 2; // seams of each kind every island offers inside the starting land
 export const NEIGHBORS = [[1, 0], [-1, 0], [0, 1], [0, -1]];
 
@@ -22,7 +23,7 @@ export class GameMap {
     this.trees = new Uint8Array(n);  // logs left in the tree on this cell, 0 = none
     this.rocks = new Uint8Array(n);  // stone left on this cell, 0 = none
     this.fields = new Uint8Array(n); // 0 = none, 1 = crop growing, 2 = ripe
-    this.deposits = new Uint8Array(n); // 0 = none, COAL or IRON; only on mountain cells a mine fits on
+    this.deposits = new Uint8Array(n); // 0 = none, COAL, IRON or COPPER; only on mountain cells a mine fits on
     this.rich = new Uint8Array(n);     // 1 = that deposit is a rich one
     this.version = 0;                // bumps whenever trees or rocks change
   }
@@ -90,18 +91,19 @@ export class GameMap {
   }
 
   /**
-   * Scatters coal and iron along the mountainsides, in patches. Then makes sure
+   * Scatters coal, iron and copper along the mountainsides, in patches. Then makes sure
    * there are START_SEAMS of each whose door is inside the starting land (`owned`),
    * raising a small outcrop where the island has no mountain there.
    */
   placeDeposits(seed, center, owned) {
     const rng = new Rng(seed ^ 0x0de9051);
     const kinds = new Noise(seed + 202, 0.13, 2);
+    const copper = new Noise(seed + 303, 0.15, 2);
     for (let y = 0; y < this.height; y++) {
       for (let x = 0; x < this.width; x++) {
         if (!this.mineable(x, y) || rng.next() >= 0.5) continue;
         const i = this.idx(x, y);
-        this.deposits[i] = kinds.get(x, y) > 0 ? COAL : IRON;
+        this.deposits[i] = copper.get(x, y) > 0.1 ? COPPER : (kinds.get(x, y) > 0 ? COAL : IRON);
         this.rich[i] = rng.next() < 0.3 ? 1 : 0;
       }
     }
@@ -116,7 +118,7 @@ export class GameMap {
     spots.sort((a, b) => a[2] - b[2]);
     // The door stays two cells clear of the headquarters.
     const roomy = ([x, y]) => Math.max(Math.abs(x + 1 - cx - 0.5), Math.abs(y + 1 - cy - 0.5)) > 2.5;
-    for (const kind of [COAL, IRON]) {
+    for (const kind of [COAL, IRON, COPPER]) {
       let have = spots.filter(([x, y]) => this.mineable(x, y) && this.deposits[this.idx(x, y)] === kind && this.isClear(this.idx(x + 1, y + 1)) && roomy([x, y])).length;
       // Existing mountainside first, then fresh outcrops away from the middle.
       const bare = spots.filter(([x, y]) => this.mineable(x, y) && !this.deposits[this.idx(x, y)] && roomy([x, y]));

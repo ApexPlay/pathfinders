@@ -3,7 +3,7 @@
 import { World, TICKS_PER_SECOND } from '../js/sim/world.js';
 import { makeSave, loadSave } from '../js/sim/save.js';
 import { toWorld, toCell } from '../js/view/iso.js';
-import { GRASS, WATER, MOUNTAIN, COAL, IRON, START_SEAMS } from '../js/sim/map.js';
+import { GRASS, WATER, MOUNTAIN, COAL, IRON, COPPER, START_SEAMS } from '../js/sim/map.js';
 import { S, Settler, STEP_TICKS } from '../js/sim/settler.js';
 import { Wear, TREAD, MAX_WEAR, FADE_TICKS, FAINT, TRAIL, TRAIL_WEAR, FAINT_WEAR, SHADES } from '../js/sim/wear.js';
 
@@ -129,7 +129,7 @@ console.log('Food chain (10 minutes)');
 
 console.log('Mines, smelter, toolsmith, weaponsmith, barracks (14 minutes)');
 {
-  const need = ['coal_mine', 'iron_mine', 'fisher'];
+  const need = ['coal_mine', 'iron_mine', 'copper_mine', 'fisher'];
   let w = null;
   for (const seed of [20261212, 1, 42, 777, 123456, 99999, 5, 8, 11, 12, 13, 14, 15, 16]) {
     const t = new World(seed);
@@ -139,7 +139,7 @@ console.log('Mines, smelter, toolsmith, weaponsmith, barracks (14 minutes)');
   if (w) {
     w.hq().stockOut.plank = 60; // enough to build everything without a lumber industry
     w.hq().stockOut.stone = 40;
-    const order = ['fisher', 'farm', 'mill', 'bakery', 'coal_mine', 'iron_mine', 'smelter', 'toolsmith', 'weaponsmith', 'barracks'];
+    const order = ['fisher', 'farm', 'mill', 'bakery', 'coal_mine', 'iron_mine', 'copper_mine', 'smelter', 'toolsmith', 'weaponsmith', 'barracks'];
     for (const type of order) {
       const spot = findSpot(w, type);
       check(!!spot && w.place(type, spot[0], spot[1]) === '', `placed ${type}`);
@@ -147,6 +147,7 @@ console.log('Mines, smelter, toolsmith, weaponsmith, barracks (14 minutes)');
     for (let i = 0; i < ticks(14 * 60); i++) w.step();
     console.log(`    produced: ${JSON.stringify(w.stats)}  tools in store: ${w.hq().stockOut.tool}`);
     check((w.stats.coal || 0) >= 4 && (w.stats.ore || 0) >= 4, 'mines dug coal and ore');
+    check((w.stats.copper || 0) >= 2, 'copper mine dug copper');
     check((w.stats.meals || 0) >= 2, 'miners ate before digging');
     check((w.stats.iron || 0) >= 2, 'smelter made iron');
     check((w.stats.tool || 0) >= 1, 'toolsmith made tools');
@@ -171,17 +172,17 @@ console.log('Ore seams');
   let enough = true;
   for (let seed = 1; seed <= 200; seed++) {
     const w = new World(seed);
-    for (const type of ['coal_mine', 'iron_mine']) {
+    for (const type of ['coal_mine', 'iron_mine', 'copper_mine']) {
       let n = 0;
       for (let y = 0; y < w.map.height; y++) for (let x = 0; x < w.map.width; x++) if (!w.canPlace(type, x, y)) n++;
       if (n < START_SEAMS) { enough = false; console.log(`    seed ${seed}: ${n} places for ${type}`); }
     }
   }
-  check(enough, 'every island (200 seeds) offers coal and iron inside the starting land');
+  check(enough, 'every island (200 seeds) offers coal, iron and copper inside the starting land');
   const w = new World(20261212);
   const [x, y] = findSpot(w, 'coal_mine');
   check(w.map.deposits[w.map.idx(x, y)] === COAL, 'a coal mine sits on coal');
-  check(w.canPlace('iron_mine', x, y) === 'Build on a rusty iron seam', 'an iron mine is refused on coal');
+  check(w.canPlace('iron_mine', x, y) === 'Build on a silver iron seam', 'an iron mine is refused on coal');
   w.map.deposits[w.map.idx(x, y)] = IRON;
   w.map.rich[w.map.idx(x, y)] = 1;
   w.place('iron_mine', x, y);

@@ -60,8 +60,13 @@ export const BUILDINGS = {
   },
   iron_mine: {
     name: 'Iron Mine', kind: 'convert', cost: { plank: 3, stone: 2 }, worker: 'miner',
-    onMountain: true, deposit: 2, seam: 'a rusty iron seam',
+    onMountain: true, deposit: 2, seam: 'a silver iron seam',
     eats: true, input: {}, output: 'ore', yield: 2, workTicks: 70, richTicks: 45, hqLimit: 24,
+  },
+  copper_mine: {
+    name: 'Copper Mine', kind: 'convert', cost: { plank: 3, stone: 2 }, worker: 'miner',
+    onMountain: true, deposit: 3, seam: 'a rusty copper seam',
+    eats: true, input: {}, output: 'copper', yield: 2, workTicks: 70, richTicks: 45, hqLimit: 24,
   },
   smelter: {
     name: 'Smelter', kind: 'convert', cost: { plank: 3, stone: 3 }, worker: 'smelter',
@@ -69,7 +74,7 @@ export const BUILDINGS = {
   },
   toolsmith: {
     name: 'Toolsmith', kind: 'convert', cost: { plank: 3, stone: 2 }, worker: 'toolsmith',
-    input: { iron: 1, plank: 1 }, output: 'tool', workTicks: 60, hqLimit: 30,
+    input: { copper: 1, plank: 1 }, output: 'tool', workTicks: 60, hqLimit: 30,
   },
   weaponsmith: {
     name: 'Weaponsmith', kind: 'convert', cost: { plank: 3, stone: 3 }, worker: 'weaponsmith',
@@ -97,6 +102,7 @@ export const GOODS = {
   coal: { name: 'Coal', start: 0 },
   ore: { name: 'Iron ore', start: 0 },
   iron: { name: 'Iron', start: 0 },
+  copper: { name: 'Copper', start: 0 },
   tool: { name: 'Tools', start: 12 },
   sword: { name: 'Swords', start: 0 },
   soldier: { name: 'Soldiers', start: 4 },
