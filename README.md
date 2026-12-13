@@ -27,7 +27,7 @@ maps, text and interface. Never use or trace assets from the original games.
   - **Forester:** plants new trees.
   - **Stonecutter:** breaks rocks for stone.
   - **Sawmill:** turns logs into planks.
-  - **Fisher:** fishes from the shore (needs water nearby).
+  - **Fisher:** fishes from the shore beside the shoals you can see in the water.
   - **Farm:** sows fields, waits for them to ripen, harvests grain.
   - **Mill:** grinds grain into flour. **Bakery:** bakes flour into bread.
   - **Coal / Iron / Copper Mine:** built on a seam you can see on the mountainside

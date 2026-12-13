@@ -195,7 +195,10 @@ export class Ground {
     const i = map.idx(x, y);
     const t = map.terrain[i];
     if (t === GRASS) this._grass(c, map, x, y, px, py);
-    else if (t === WATER) this._water(c, map, x, y, px, py);
+    else if (t === WATER) {
+      this._water(c, map, x, y, px, py);
+      if (map.fish[i]) this._shoal(c, x, y, px, py);
+    }
     else {
       this._mountain(c, x, y, px, py);
       if (map.deposits[i]) this._seam(c, x, y, px, py, map.deposits[i], map.rich[i]);
@@ -295,6 +298,25 @@ export class Ground {
         c.ellipse(rx, ry, 6 + k * 2, 1.7, 0, 0, Math.PI);
         c.stroke();
       }
+    }
+  }
+
+  /** Three fish under a ring of ripples. */
+  _shoal(c, x, y, px, py) {
+    c.strokeStyle = 'rgba(255,255,255,0.45)';
+    c.lineWidth = 1;
+    c.beginPath();
+    c.ellipse(px, py, 19, 9, 0, 0, Math.PI * 2);
+    c.stroke();
+    const spots = [[-8, -3], [7, -1], [-2, 5]];
+    for (let k = 0; k < 3; k++) {
+      const fx = px + spots[k][0] + art.hash01(x, y, 150 + k) * 4 - 2;
+      const fy = py + spots[k][1];
+      const way = art.hash01(x, y, 160 + k) < 0.5 ? -1 : 1;
+      art.ellipse(c, fx, fy, 5.6, 2.8, '#173a52');
+      art.ellipse(c, fx, fy - 0.3, 4.6, 2, '#dfeaf2');
+      art.poly(c, [[fx - way * 4, fy], [fx - way * 8.5, fy - 3], [fx - way * 8.5, fy + 3]], '#dfeaf2');
+      art.circle(c, fx + way * 2.6, fy - 0.6, 0.8, '#173a52');
     }
   }
 

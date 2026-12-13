@@ -12,6 +12,7 @@ export const COAL = 1;
 export const IRON = 2;
 export const COPPER = 3;
 export const START_SEAMS = 2; // seams of each kind every island offers inside the starting land
+export const START_SHOALS = 5; // shoals beside the starting land, where it reaches water
 export const NEIGHBORS = [[1, 0], [-1, 0], [0, 1], [0, -1]];
 
 export class GameMap {
@@ -25,6 +26,7 @@ export class GameMap {
     this.fields = new Uint8Array(n); // 0 = none, 1 = crop growing, 2 = ripe
     this.deposits = new Uint8Array(n); // 0 = none, COAL, IRON or COPPER; only on mountain cells a mine fits on
     this.rich = new Uint8Array(n);     // 1 = that deposit is a rich one
+    this.fish = new Uint8Array(n);   // 1 = a shoal in this water cell, next to the shore
     this.version = 0;                // bumps whenever trees or rocks change
   }
 
@@ -33,6 +35,10 @@ export class GameMap {
   isGrass(x, y) { return this.inBounds(x, y) && this.terrain[y * this.width + x] === GRASS; }
   isClear(i) { return this.terrain[i] === GRASS && this.trees[i] === 0 && this.rocks[i] === 0 && this.fields[i] === 0; }
   nextToWater(x, y) { return this._touches(x, y, WATER); }
+
+  nextToFish(x, y) {
+    return NEIGHBORS.some(([dx, dy]) => this.inBounds(x + dx, y + dy) && this.fish[this.idx(x + dx, y + dy)] > 0);
+  }
 
   takeTree(i) {
     if (this.trees[i] === 0) return false;
@@ -138,6 +144,35 @@ export class GameMap {
       }
     }
     this.version++;
+  }
+
+  /**
+   * Puts shoals in patches along the shores, then tops up the water beside the
+   * starting land (`owned`) so a fisher there has somewhere to go.
+   */
+  placeFish(seed, owned) {
+    const rng = new Rng(seed ^ 0x0f15b);
+    const patches = new Noise(seed + 404, 0.16, 2);
+    const nearStart = [];
+    let shoalsNearStart = 0;
+    for (let y = 0; y < this.height; y++) {
+      for (let x = 0; x < this.width; x++) {
+        const i = this.idx(x, y);
+        if (this.terrain[i] !== WATER) continue;
+        const shore = NEIGHBORS.filter(([dx, dy]) => this.isGrass(x + dx, y + dy));
+        if (shore.length === 0) continue;
+        if (patches.get(x, y) > 0.04 && rng.next() < 0.7) this.fish[i] = 1;
+        if (!shore.some(([dx, dy]) => owned(x + dx, y + dy) && this.isClear(this.idx(x + dx, y + dy)))) continue;
+        if (this.fish[i]) shoalsNearStart++;
+        else nearStart.push([rng.next(), i]);
+      }
+    }
+    nearStart.sort((a, b) => a[0] - b[0]);
+    for (const [, i] of nearStart) {
+      if (shoalsNearStart >= START_SHOALS) break;
+      this.fish[i] = 1;
+      shoalsNearStart++;
+    }
   }
 
   /** Picks a roomy, central patch of grass for the headquarters. */

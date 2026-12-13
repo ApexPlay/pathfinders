@@ -203,6 +203,28 @@ console.log('Enemy town');
   check(again !== null, 'a fresh save still loads');
 }
 
+console.log('Fish shoals');
+{
+  let ok = true;
+  let coastal = 0;
+  for (let seed = 1; seed <= 200; seed++) {
+    const w = new World(seed);
+    const m = w.map;
+    if (m.fish.some((v, i) => v && m.terrain[i] !== WATER)) ok = false;
+    // where a fisher could stand if any water did, it must find fish too
+    const hasShore = [...m.terrain.keys()].some((i) => w.territory.owners[i] === 1 && m.isClear(i) && m.nextToWater(i % m.width, (i / m.width) | 0));
+    if (!hasShore) continue;
+    coastal++;
+    if (![...m.terrain.keys()].some((i) => w.territory.owners[i] === 1 && m.isClear(i) && m.nextToFish(i % m.width, (i / m.width) | 0))) ok = false;
+  }
+  console.log(`    ${coastal} of 200 islands start beside water`);
+  check(ok, 'shoals are in the water, and every starting shore has one');
+  const w = new World(20261212);
+  w.map.fish.fill(0);
+  const hq = w.hq();
+  check(!findSpot(w, 'fisher') && [...Array(19).keys()].some((k) => w.canPlace('fisher', hq.x - 9 + k, hq.y - 6) === 'Needs fish nearby'), 'a fisher needs fish, not just water');
+}
+
 console.log('Ore seams');
 {
   let enough = true;

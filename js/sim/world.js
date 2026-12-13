@@ -59,7 +59,9 @@ export class World {
     this.territory.claim(hq.x, hq.y, hq.def.territory, 1);
     for (let i = 0; i < START_CARRIERS; i++) this._spawn(hq.door);
     placeEnemy(this);
-    this.map.placeDeposits(this.seed, start, (x, y) => this.territory.ownerAt(x, y) === 1);
+    const mine = (x, y) => this.territory.ownerAt(x, y) === 1;
+    this.map.placeDeposits(this.seed, start, mine);
+    this.map.placeFish(this.seed, mine);
   }
 
   get width() { return this.map.width; }
@@ -179,7 +181,7 @@ export class World {
       if (s.cell === cell || s.toCell === cell) return 'Someone is standing there';
     }
     if (this.paths.find(this.hq().door, m.idx(x + 1, y + 1)) === null) return "Settlers can't reach that spot";
-    if (def.resource === 'fish' && !this._hasShore(x, y, def.radius)) return 'Needs water nearby';
+    if (def.resource === 'fish' && !this._hasShore(x, y, def.radius)) return 'Needs fish nearby';
     return '';
   }
 
@@ -251,7 +253,7 @@ export class World {
     for (let dy = -r; dy <= r; dy++) {
       for (let dx = -r; dx <= r; dx++) {
         if (dx * dx + dy * dy > r * r || !m.isGrass(x + dx, y + dy)) continue;
-        if (m.nextToWater(x + dx, y + dy)) return true;
+        if (m.nextToFish(x + dx, y + dy)) return true;
       }
     }
     return false;
@@ -418,7 +420,7 @@ export class World {
   _isWorkTarget(b, i) {
     if (b.def.resource === 'tree') return this.map.trees[i] > 0;
     if (b.def.resource === 'rock') return this.map.rocks[i] > 0;
-    if (b.def.resource === 'fish') return this.map.isClear(i) && this.map.nextToWater(i % this.map.width, (i / this.map.width) | 0);
+    if (b.def.resource === 'fish') return this.map.isClear(i) && this.map.nextToFish(i % this.map.width, (i / this.map.width) | 0);
     if (b.kind === 'farm') return this._isFarmTarget(b, i);
     if (b.kind === 'plant') return this.map.isClear(i) && this.wear.level(i) < FAINT && this.dist2(i, b.cell) >= 4 && !this._nextToBuilding(i);
     return false;
