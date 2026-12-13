@@ -413,7 +413,7 @@ export class Hud {
   waitingKind(b) {
     if (b.player !== this.me || !b.constructed || b.demolished || b.razed || b.isStorage) return '';
     if (b.kind === 'military' || b.kind === 'watch') return b.workerId === -1 ? 'worker' : '';
-    if (b.workerId < -1) return '';
+    if (b.workerId < -1 || b.kind === 'housing') return ''; // a House has no worker to wait for
     const text = this.workerStatus(b);
     if (text.startsWith('Needs a') || text.startsWith('Waiting for a free')) return 'worker';
     if (text.startsWith('Waiting for')) return 'materials';
@@ -516,6 +516,7 @@ export class Hud {
   }
 
   workerStatus(b) {
+    if (b.kind === 'housing') return `Room for ${b.def.housing} more settlers.`;
     if (b.workerId === -1 && b.noTool && b.needs === 'archer') return 'Needs a trained archer. Archers come from an Archery Range (2 planks + bread).';
     if (b.workerId === -1 && b.noTool && b.needs === 'soldier') return 'Needs a trained soldier. Soldiers come from a Barracks (sword + bread).';
     if (b.workerId === -1 && b.noTool) return `Needs a tool for the ${b.def.worker}. The headquarters is forging a spare; a Toolsmith (iron or copper, and planks) makes them faster.`;
