@@ -87,6 +87,8 @@ maps, text and interface. Never use or trace assets from the original games.
   and everything from an unfinished site; tools and soldiers always come back.
   Demolishing a guard tower shrinks your land, and buildings left outside it
   are destroyed with no refund.
+- **Breeze:** every 30 to 60 seconds a gust crosses the island: trees sway one
+  after another, wheat ripples, smoke leans, flags flap and a few leaves fly.
 - Territory. You can only build inside your red border. Only hunters and foragers
   go out past it: woodcutters, stonecutters, fishers, foresters and farmers work
   inside it, so build guard towers to reach more trees and rock. Every start has
