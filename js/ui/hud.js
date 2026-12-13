@@ -7,6 +7,15 @@ import { TICKS_PER_SECOND } from '../sim/world.js';
 import { buildIcon } from './icons.js';
 
 const SPEEDS = [1, 2, 4];
+// The build bar, in the order a town usually grows. Within a group, buildings
+// follow their supply chain. Anything not listed here lands in "Other".
+const GROUPS = [
+  ['Wood & stone', ['woodcutter', 'forester', 'sawmill', 'stonecutter']],
+  ['Food', ['fisher', 'farm', 'mill', 'bakery']],
+  ['Metal', ['coal_mine', 'iron_mine', 'smelter', 'toolsmith']],
+  ['Army', ['weaponsmith', 'barracks', 'guard_tower']],
+  ['Town', ['house', 'storage']],
+];
 const HOLD_MS = 450; // press this long on a touch screen to read a button instead of choosing it
 const $ = (id) => document.getElementById(id);
 const costText = (def) => Object.entries(def.cost).map(([g, n]) => `${n} ${goodName(g).toLowerCase()}`).join(', ');
@@ -43,10 +52,22 @@ export class Hud {
     window.addEventListener('resize', () => this.hideTip());
     window.addEventListener('blur', () => this.hideTip());
     window.addEventListener('keydown', (e) => { if (e.key === 'Escape') this.hideTip(); });
-    for (const typeId in BUILDINGS) {
-      const def = BUILDINGS[typeId];
-      if (def.placeable === false) continue;
-      this.buttons[typeId] = this._modeButton(build, typeId, def.name, costText(def));
+    const grouped = GROUPS.flatMap(([, ids]) => ids);
+    const other = Object.keys(BUILDINGS).filter((id) => BUILDINGS[id].placeable !== false && !grouped.includes(id));
+    for (const [title, ids] of [...GROUPS, ['Other', other]]) {
+      if (ids.length === 0) continue;
+      const group = document.createElement('div');
+      group.className = 'group';
+      group.setAttribute('role', 'group');
+      group.setAttribute('aria-label', title);
+      const label = group.appendChild(document.createElement('span'));
+      label.textContent = title;
+      label.setAttribute('aria-hidden', 'true');
+      for (const typeId of ids) {
+        const def = BUILDINGS[typeId];
+        this.buttons[typeId] = this._modeButton(group, typeId, def.name, costText(def));
+      }
+      build.appendChild(group);
     }
     $('pause').addEventListener('click', () => {
       this.paused = !this.paused;
