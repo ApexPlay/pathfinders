@@ -10,7 +10,7 @@
 //   5. settlers take a step and act when they arrive, wearing in the ground
 //   6. the headquarters occasionally adds a new carrier
 //   7. unused paths slowly grow over
-import { BUILDINGS, GOODS, needsTool } from '../data.js';
+import { BUILDINGS, GOODS, BREAD_DIG_TIME, needsTool } from '../data.js';
 import { Rng } from './rng.js';
 import { GameMap, MOUNTAIN } from './map.js';
 import { Pathfinder } from './pathfinding.js';
@@ -316,7 +316,8 @@ export class World {
     }
     for (const good in inputs) add(b.stockIn, good, -inputs[good]);
     if (meal) { add(b.stockIn, meal, -1); add(this.stats, 'meals', 1); }
-    b.workTimer = (b.rich && b.def.richTicks) || b.def.workTicks || 40;
+    const time = (b.rich && b.def.richTicks) || b.def.workTicks || 40;
+    b.workTimer = meal === 'bread' ? Math.round(time * BREAD_DIG_TIME) : time;
   }
 
   _produce(b, good, n = 1) {
