@@ -42,7 +42,7 @@ maps, text and interface. Never use or trace assets from the original games.
     Both make whichever you have least of, out of what has been delivered. Iron is rarer:
     there are 20% more copper seams than iron ones.
   - **Weaponsmith:** iron + coal become swords. **Barracks:** a sword + bread train a soldier. **Guard Tower:** needs a trained soldier to claim land (holds 3).
-  - **The enemy** (blue) lives on the far side of the island with a stronghold and two towers. Its town grows: a new building every few minutes, and more towers pushing towards you. Send soldiers to destroy its buildings (without a barracks it cannot train; without a farm it trains more slowly), though it rebuilds in time. It raids you every few minutes after the first 12. Tap an enemy building and press Send to attack; capture the stronghold to win. Use the Enemy button to jump there.
+  - **The enemy** (blue) lives on the far side of the island and plays by your rules: it builds, gathers, mines, makes tools and trains soldiers with its own settlers, and pushes guard towers towards you. It raids you every few minutes after the first 12. Tap an enemy building and press Send to attack; destroy its buildings to starve it, and capture the stronghold to win. Use the Enemy button to jump there.
   - **Tools:** every new worker (not soldiers) takes one tool from the headquarters. You start with 12 iron tools. Workers take iron before copper, and work with a copper tool takes 15% longer (walking doesn't). If no tools are left, the headquarters forges a spare copper one every 2 minutes, so you can't get stuck.
   - **Food:** beyond the first 14 settlers, every new settler eats one bread, meat or fish from the headquarters, so food grows your population.
   - **Guard Tower:** expands your territory once a soldier moves in.
@@ -152,7 +152,7 @@ in `js/view/art.js` under `STYLES`. The build button appears on its own.
 ES modules don't load from `file://`, so serve the folder:
 
 ```
-python3 -m http.server 8000      # then open http://localhost:8000
+npm start                        # then open http://localhost:8000
 node tests/sim.test.js           # simulation tests
 ```
 
@@ -168,5 +168,4 @@ The live copy is served by GitHub Pages from the `settlers/` folder of
 - Mines in the mountains (coal, iron, gold), plus a smelter and toolsmith.
   Workers would then need the right tool.
 - Soldiers from a weaponsmith, and attacking enemy towers.
-- An AI opponent that issues the same commands a player does.
 - Sound and music.

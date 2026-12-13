@@ -325,7 +325,6 @@ export class Hud {
       } else {
         lines.push(`Defenders: ${this.world.enemyDefenders(b)}. Send soldiers to destroy it.`);
         if (b.typeId === 'barracks') lines.push('Without it the enemy cannot train soldiers.');
-        if (b.typeId === 'farm') lines.push('It speeds up their soldier training.');
       }
       return lines.join('\n');
     }

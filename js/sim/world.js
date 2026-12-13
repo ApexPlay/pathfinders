@@ -20,6 +20,7 @@ import { Settler, S } from './settler.js';
 import { runDispatcher } from './dispatcher.js';
 import { Wear, FAINT } from './wear.js';
 import { demolish, claimsLand } from './demolish.js';
+import { updateEnemyTown } from './enemy.js';
 import { placeEnemy, updateMilitary, attack, reinforce, arrive, retire, DEFENDER_HP, MILITIA } from './military.js';
 
 export const TICKS_PER_SECOND = 10;
@@ -48,16 +49,19 @@ export class World {
     this.history = [];          // every command applied, with its tick (used for saving)
     this.messages = [];
     this.dust = [];             // where buildings just came down, for the view to draw
-    this.stats = {};            // good -> total produced
-    this.enemy = null;          // set by placeEnemy: { hqId, pool, raids, nextRaid }
+    this.stats = {};            // good -> total produced by you
+    this.enemyStats = {};       // ... and by the enemy
+    this.hqIds = [-1, -1, -1];  // headquarters of each player (1 = you, 2 = the enemy)
+    this.enemy = null;          // set by placeEnemy: { hqId, raids, nextRaid, nextBuild }
     this.result = '';           // '', 'won' or 'lost'
     this.fieldTimers = new Map(); // cell -> ticks until the crop is ripe
-    this.spareTool = 0;           // ticks the headquarters has spent forging a spare tool
+    this.spareTool = [0, 0, 0];   // ticks each headquarters has spent forging a spare tool
     this.tick = 0;
     this.buildingsVersion = 0;
     const hq = this._addBuilding('headquarters', start);
     hq.constructed = true;
     this.hqId = hq.id;
+    this.hqIds[1] = hq.id;
     for (const good in GOODS) hq.stockOut[good] = GOODS[good].start;
     hq.garrison = new Array(MILITIA).fill(DEFENDER_HP);
     this.territory.claim(hq.x, hq.y, hq.def.territory, 1);
@@ -65,25 +69,34 @@ export class World {
     placeEnemy(this);
     const mine = (x, y) => this.territory.ownerAt(x, y) === 1;
     this.map.placeDeposits(this.seed, start, mine);
+    if (this.enemy) {
+      const theirs = this.buildings[this.enemy.hqId];
+      this.map.occupied = (i) => this.occupancy.has(i);
+      this.map.addSeams(this.seed, theirs.cell, (x, y) => this.territory.ownerAt(x, y) === 2);
+    }
     this.map.placeFish(this.seed, mine);
     this.map.placeGold(this.seed, start);
     this.map.placeGame(this.seed, mine);
   }
 
   get width() { return this.map.width; }
-  hq() { return this.buildings[this.hqId]; }
+  hq(player = 1) { return this.buildings[this.hqIds[player]]; }
+  isHq(b) { return b.id === this.hqIds[1] || b.id === this.hqIds[2]; }
+  statsOf(player) { return player === 1 ? this.stats : this.enemyStats; }
+  /** News is only for you: what happens inside the enemy's town is not announced. */
+  say(player, text) { if (player === 1) this.messages.push(text); }
 
   /** Finished Storage buildings (not counting the headquarters). */
-  stores() {
-    return this.buildings.filter((b) => b.isStorage && b.player === 1 && b.constructed && b.id !== this.hqId);
+  stores(player = 1) {
+    return this.buildings.filter((b) => b.isStorage && b.player === player && b.constructed && !this.isHq(b));
   }
 
   /** Where a building's surplus goes: the nearest Storage with room, or else the headquarters. */
   storeFor(b, good) {
-    let best = this.hq();
+    let best = this.hq(b.player);
     if (good === 'soldier') return best;
     let bestD = Infinity;
-    for (const store of this.stores()) {
+    for (const store of this.stores(b.player)) {
       if (store.room() <= 0) continue;
       const d = this.dist2(store.door, b.door);
       if (d < bestD) {
@@ -95,20 +108,20 @@ export class World {
   }
 
   /** How much of a good the headquarters and stores hold together. */
-  stored(good) {
-    return this.stores().reduce((n, b) => n + cnt(b.stockOut, good), cnt(this.hq().stockOut, good));
+  stored(good, player = 1) {
+    return this.stores(player).reduce((n, b) => n + cnt(b.stockOut, good), cnt(this.hq(player).stockOut, good));
   }
 
   /** The store to use a good from: the headquarters first, a Storage only if it has none. */
-  sourceOf(good) {
-    const stores = good === 'soldier' ? [] : this.stores();
-    return [this.hq(), ...stores].find((b) => b.availableOut(good) > 0) || null;
+  sourceOf(good, player = 1) {
+    const stores = good === 'soldier' ? [] : this.stores(player);
+    return [this.hq(player), ...stores].find((b) => b.availableOut(good) > 0) || null;
   }
 
   /** The tool a new worker would take, iron before copper: { good, src }, or null if there is none. */
-  toolSource() {
+  toolSource(player = 1) {
     for (const good of TOOLS) {
-      const src = this.sourceOf(good);
+      const src = this.sourceOf(good, player);
       if (src) return { good, src };
     }
     return null;
@@ -131,7 +144,8 @@ export class World {
     this._applyCommands();
     this._updateBuildings();
     this._growFields();
-    this._forgeSpareTool();
+    for (const player of [1, 2]) this._forgeSpareTool(player);
+    if (this.enemy && !this.result) updateEnemyTown(this);
     this._assignWorkers();
     if (this.tick % 3 === 0) runDispatcher(this);
     this._updateSettlers();
@@ -144,11 +158,11 @@ export class World {
   enemyDefenders(b) { return b.garrison.length; }
 
   /** Your living settlers. Enemy soldiers don't count toward your cap or food threshold. */
-  population() { return this.settlers.filter((s) => !s.retired && s.player === 1).length; }
+  population(player = 1) { return this.settlers.filter((s) => !s.retired && s.player === player).length; }
 
   /** The settler cap: the base plus the `housing` of every finished House of yours. */
-  maxSettlers() {
-    return BASE_SETTLERS + this.buildings.reduce((n, b) => n + (b.constructed && b.player === 1 ? (b.def.housing || 0) : 0), 0);
+  maxSettlers(player = 1) {
+    return BASE_SETTLERS + this.buildings.reduce((n, b) => n + (b.constructed && b.player === player ? (b.def.housing || 0) : 0), 0);
   }
 
   /** Rebuilds who owns what from the headquarters and manned towers (after a capture). */
@@ -186,7 +200,7 @@ export class World {
   }
 
   /** Returns '' when the building fits there, otherwise the reason it doesn't. */
-  canPlace(typeId, x, y) {
+  canPlace(typeId, x, y, player = 1) {
     const def = BUILDINGS[typeId];
     if (!def || def.placeable === false) return "Can't build that";
     const m = this.map;
@@ -198,22 +212,22 @@ export class World {
       const i = m.idx(cx, cy);
       if (this.occupancy.has(i) || this.reserved.has(i)) return 'Something is in the way';
       if (m.trees[i] > 0 || m.rocks[i] > 0 || m.fields[i] > 0) return 'Trees, rocks or fields are in the way';
-      if (this.territory.ownerAt(cx, cy) !== 1) return 'Outside your territory';
+      if (this.territory.ownerAt(cx, cy) !== player) return 'Outside your territory';
     }
     const cell = m.idx(x, y);
     for (const s of this.settlers) {
       if (s.cell === cell || s.toCell === cell) return 'Someone is standing there';
     }
-    if (this.paths.find(this.hq().door, m.idx(x + 1, y + 1)) === null) return "Settlers can't reach that spot";
+    if (this.paths.find(this.hq(player).door, m.idx(x + 1, y + 1)) === null) return "Settlers can't reach that spot";
     if (def.resource === 'game' && !this._hasGame(x, y, def.radius)) return 'Needs deer nearby';
     if (def.resource === 'fish' && !this._hasShore(x, y, def.radius)) return 'Needs fish nearby';
     return '';
   }
 
-  place(typeId, x, y) {
-    const err = this.canPlace(typeId, x, y);
+  place(typeId, x, y, player = 1) {
+    const err = this.canPlace(typeId, x, y, player);
     if (err) return err;
-    this._addBuilding(typeId, this.map.idx(x, y));
+    this._addBuilding(typeId, this.map.idx(x, y)).player = player;
     return '';
   }
 
@@ -221,8 +235,8 @@ export class World {
     return this.occupancy.has(cell) ? this.buildings[this.occupancy.get(cell)] : null;
   }
 
-  idleCarriers() {
-    return this.settlers.filter((s) => s.role === 'carrier' && s.state === S.IDLE && !s.isMoving());
+  idleCarriers(player = 1) {
+    return this.settlers.filter((s) => s.role === 'carrier' && s.player === player && !s.retired && s.state === S.IDLE && !s.isMoving());
   }
 
   _addBuilding(typeId, cell) {
@@ -239,49 +253,45 @@ export class World {
     return b;
   }
 
-  /** Removes a destroyed building. It keeps its id, but stands nowhere and belongs to nobody. */
-  raze(b) {
-    b.razed = true;
-    b.player = 0;
-    b.constructed = false;
-    this.occupancy.delete(b.cell);
-    this.occupancy.delete(b.door);
-    this.paths.setBlocked(b.cell, false);
-    this.buildingsVersion++;
-  }
-
   /** So that running out of tools can never leave you stuck: new workers need one, and so does the Toolsmith. */
-  _forgeSpareTool() {
-    if (this.toolSource()) {
-      this.spareTool = 0;
-    } else if (++this.spareTool >= SPARE_TOOL_TICKS) {
-      this.spareTool = 0;
-      add(this.hq().stockOut, 'copper_tool', 1);
-      this.messages.push('The headquarters has forged a spare tool');
+  _forgeSpareTool(player) {
+    if (!this.hq(player)) return;
+    if (this.toolSource(player)) {
+      this.spareTool[player] = 0;
+    } else if (++this.spareTool[player] >= SPARE_TOOL_TICKS) {
+      this.spareTool[player] = 0;
+      add(this.hq(player).stockOut, 'copper_tool', 1);
+      this.say(player, 'The headquarters has forged a spare tool');
     }
   }
 
-  _spawn(cell) {
+  _spawn(cell, player = 1) {
     const s = new Settler(this.settlers.length, cell);
+    s.player = player;
     this.settlers.push(s);
     return s;
   }
 
   _spawnCarriers() {
-    if (this.tick % SPAWN_EVERY !== 0 || this.population() >= this.maxSettlers()) return;
-    if (this.population() < FREE_SETTLERS && this.idleCarriers().length < 4) {
-      this._spawn(this.hq().door);
+    if (this.tick % SPAWN_EVERY !== 0) return;
+    for (const player of [1, 2]) this._spawnCarrier(player);
+  }
+
+  _spawnCarrier(player) {
+    const hq = this.hq(player);
+    if (!hq || this.population(player) >= this.maxSettlers(player)) return;
+    if (this.population(player) < FREE_SETTLERS && this.idleCarriers(player).length < 4) {
+      this._spawn(hq.door, player);
       return;
     }
     // Otherwise the population grows by eating (one settler per 12 seconds): bread, then meat, then fish.
     if (this.tick % (SPAWN_EVERY * 2) !== 0) return;
-    const hq = this.hq();
     // Anything at the headquarters is eaten before anything in a Storage.
-    const food = FOODS.find((g) => hq.availableOut(g) > 0) || FOODS.find((g) => this.sourceOf(g));
+    const food = FOODS.find((g) => hq.availableOut(g) > 0) || FOODS.find((g) => this.sourceOf(g, player));
     if (!food) return;
-    add(this.sourceOf(food).stockOut, food, -1);
-    add(this.stats, 'eaten', 1);
-    this._spawn(hq.door);
+    add(this.sourceOf(food, player).stockOut, food, -1);
+    add(this.statsOf(player), 'eaten', 1);
+    this._spawn(hq.door, player);
   }
 
   _hasShore(x, y, r) {
@@ -323,14 +333,14 @@ export class World {
 
   _updateBuildings() {
     for (const b of this.buildings) {
-      if (b.player !== 1 || b.demolished) continue; // the enemy's base runs on its own rules (military.js)
+      if (b.demolished) continue;
       if (!b.constructed) {
         if (b.materialsComplete()) {
           b.buildProgress++;
           if (b.buildProgress >= BUILD_TICKS) {
             b.constructed = true;
             this.buildingsVersion++;
-            this.messages.push(`${b.name} finished`);
+            this.say(b.player, `${b.name} finished`);
           }
         }
         continue;
@@ -350,7 +360,7 @@ export class World {
             b.claimed = true;
             b.garrison = [DEFENDER_HP];
             this.territory.claim(b.x, b.y, b.def.territory, b.player);
-            this.messages.push(`${b.name} is manned, your land grows`);
+            this.say(b.player, `${b.name} is manned, your land grows`);
           }
           break;
         default:
@@ -374,8 +384,8 @@ export class World {
     let pick = -1;
     let least = Infinity;
     recipesOf(b.def).forEach((r, k) => {
-      const have = r.output ? this.stored(r.output) + cnt(b.stockOut, r.output) : 0;
-      if (r.hqLimit && this.stored(r.output) >= r.hqLimit) return;
+      const have = r.output ? this.stored(r.output, b.player) + cnt(b.stockOut, r.output) : 0;
+      if (r.hqLimit && this.stored(r.output, b.player) >= r.hqLimit) return;
       if (Object.keys(r.input).some((g) => cnt(b.stockIn, g) < r.input[g])) return;
       if (have < least) { least = have; pick = k; }
     });
@@ -387,7 +397,7 @@ export class World {
       if (!meal) return; // miners won't dig on an empty stomach
     }
     for (const good in inputs) add(b.stockIn, good, -inputs[good]);
-    if (meal) { add(b.stockIn, meal, -1); add(this.stats, 'meals', 1); }
+    if (meal) { add(b.stockIn, meal, -1); add(this.statsOf(b.player), 'meals', 1); }
     const time = (b.rich && b.def.richTicks) || b.def.workTicks || 40;
     b.recipe = pick;
     b.workTimer = this.workTime(this.settlers[b.workerId], meal === 'bread' ? time * BREAD_DIG_TIME : time);
@@ -395,7 +405,7 @@ export class World {
 
   _produce(b, good, n = 1) {
     add(b.stockOut, good, n);
-    add(this.stats, good, n);
+    add(this.statsOf(b.player), good, n);
   }
 
   _assignWorkers() {
@@ -405,24 +415,24 @@ export class World {
       let good = b.needs;
       let src = null;
       if (b.needs === 'tool') {
-        const found = this.toolSource();
+        const found = this.toolSource(b.player);
         if (found) ({ good, src } = found);
       } else if (b.needs) {
-        src = this.sourceOf(good);
+        src = this.sourceOf(good, b.player);
       }
       b.noTool = !!b.needs && !src;
       if (b.noTool) continue;
       let best = null;
       let bestD = Infinity;
       for (const s of this.settlers) {
-        if (s.role !== 'carrier' || s.state !== S.IDLE || s.isMoving()) continue;
+        if (s.role !== 'carrier' || s.player !== b.player || s.retired || s.state !== S.IDLE || s.isMoving()) continue;
         const d = this.dist2(s.cell, b.door);
         if (d < bestD) {
           bestD = d;
           best = s;
         }
       }
-      if (!best) return;
+      if (!best) continue;
       const p = this.paths.find(best.cell, b.door);
       if (p === null) continue;
       if (src) add(src.stockOut, good, -1);
