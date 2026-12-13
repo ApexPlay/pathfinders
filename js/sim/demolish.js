@@ -4,7 +4,7 @@
 // it (each good rounded down); a construction site gives back everything that
 // was delivered. Tools, soldiers and archers always come back in full. Losing a guard
 // tower shrinks your land, and buildings that lose it go too, with no refund.
-import { needsTool, goodName, troopOf, isTroop } from '../data.js';
+import { needsTool, goodName, troopOf, staysAtHq } from '../data.js';
 import { add } from './building.js';
 import { S } from './settler.js';
 import { GRASS } from './map.js';
@@ -74,7 +74,7 @@ export function refundFor(world, b) {
   for (const good in b.cost) give(good, refund(b.cost[good]));
   const inside = { ...b.stockIn };
   for (const good in b.stockOut) add(inside, good, b.stockOut[good]);
-  for (const good in inside) give(good, isTroop(good) ? inside[good] : refund(inside[good]));
+  for (const good in inside) give(good, staysAtHq(good) ? inside[good] : refund(inside[good]));
   const s = b.workerId >= 0 ? world.settlers[b.workerId] : null;
   if (s && s.carrying) give(s.carrying, 1);
   if (troopOf(b.def)) {
@@ -133,12 +133,15 @@ function cancelDeliveries(world, b) {
     const toHere = s.jobTo === b.id;
     if (!fromHere && !toHere) continue;
     if (s.state === S.TO_PICKUP) {
-      add(world.buildings[s.jobFrom].reservedOut, s.jobGood, -1);
-      add(world.buildings[s.jobTo].incoming, s.jobGood, -1);
+      for (const good of s.jobGoods) {
+        add(world.buildings[s.jobFrom].reservedOut, good, -1);
+        add(world.buildings[s.jobTo].incoming, good, -1);
+      }
     } else {
-      add(world.hq(s.player).stockOut, s.carrying, 1);
-      add(b.incoming, s.jobGood, -1);
-      s.carrying = '';
+      for (const good of s.jobGoods) {
+        add(world.hq(s.player).stockOut, good, 1);
+        add(b.incoming, good, -1);
+      }
     }
     s.setPath([]);
     world._clearJob(s);

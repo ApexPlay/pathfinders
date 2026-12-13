@@ -1,6 +1,6 @@
 // One settler. Carriers move goods; workers belong to a building.
 // Movement is one grid step every STEP_TICKS ticks; carriers go faster on worn
-// paths. The renderer smooths it.
+// paths, and faster again on a horse or camel. The renderer smooths it.
 
 export const S = {
   IDLE: 0,         // carrier with nothing to do
@@ -17,11 +17,17 @@ export const S = {
   INTERCEPT: 11,   // tower soldier marching out to meet an enemy
   SKIRMISH: 12,    // soldier (either side) fighting in the open
   TO_POST: 13,     // tower soldier walking back to their tower
+  TO_MOUNT: 14,    // carrier walking to the headquarters to collect a horse or camel
 };
 
 export const STEP_TICKS = 3;
-export const STEP_LENGTH = 12;   // one grid step, in units of progress
-export const PACE = [4, 5, 6];   // units per tick: open ground, faint path, trail
+export const STEP_LENGTH = 48;   // one grid step, in units of progress
+export const PACE = [16, 20, 24];   // on foot, units per tick: open ground, faint path, trail
+export const MOUNT_PACE = {
+  horse: [28, 35, 42],              // 1.75 times as fast as on foot
+  camel: [20, 25, 30],              // 1.25 times
+};
+export const paceOf = (mount) => MOUNT_PACE[mount] || PACE;
 
 export class Settler {
   constructor(id, cell) {
@@ -35,11 +41,12 @@ export class Settler {
     this.pace = PACE[0];
     this.path = [];
     this.pathPos = 0;
-    this.carrying = '';
+    this.carrying = '';    // what a worker has in hand
+    this.mount = '';       // carriers only: '', 'horse' or 'camel'
     this.tool = '';        // the tool a worker took with the job: 'iron_tool' or 'copper_tool'
     this.jobFrom = -1;
     this.jobTo = -1;
-    this.jobGood = '';
+    this.jobGoods = [];    // a carrier's load: still to collect, or (TO_DROP) in hand
     this.home = -1;
     this.timer = 0;
     this.player = 1;       // 1 = you, 2 = the enemy
@@ -58,6 +65,12 @@ export class Settler {
     this.toCell = p.length > 0 ? p[0] : this.cell;
   }
 
+  /** The goods this settler has in hand, for drawing and counting. */
+  held() {
+    if (this.state === S.TO_DROP) return this.jobGoods;
+    return this.carrying ? [this.carrying] : [];
+  }
+
   isMoving() { return this.pathPos < this.path.length; }
 
   /** Stops walking: finishes the step under way, if any, and goes no further. */
@@ -72,7 +85,7 @@ export class Settler {
     // only carriers are quicker on a path; the ground ahead sets the pace
     // (tower soldiers hurry out, so they can catch whoever is passing)
     this.pace = this.state === S.INTERCEPT ? PACE[1]
-      : PACE[wear && this.role === 'carrier' ? wear.level(this.toCell) : 0];
+      : paceOf(this.mount)[wear && this.role === 'carrier' ? wear.level(this.toCell) : 0];
     this.progress += this.pace;
     if (this.progress < STEP_LENGTH) return;
     this.progress -= STEP_LENGTH; // the remainder carries into the next step

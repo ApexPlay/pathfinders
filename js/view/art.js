@@ -301,6 +301,46 @@ export function drawGrazingAnimal(c, x, y, seed, time) {
 }
 
 // --- Goods ------------------------------------------------------------------------
+// Riding animals, facing right when `way` is 1. (x, y) is the ground under the
+// belly; `step` swings the legs.
+export function drawHorse(c, x, y, way, step = 0) {
+  const coat = 'rgb(140,84,44)';
+  const dark = 'rgb(62,38,24)';
+  [-7, -4, 4, 7].forEach((dx, k) => {
+    const swing = k % 2 ? step : -step;
+    line(c, x + dx * way, y - 9, x + (dx + swing) * way, y, k < 2 ? dark : coat, 2);
+  });
+  line(c, x - 9 * way, y - 13, x - 13 * way, y - 5, dark, 2.6);
+  ellipse(c, x, y - 11.5, 10, 5.4, coat);
+  line(c, x + 7 * way, y - 13, x + 11.5 * way, y - 20, coat, 4.6);
+  line(c, x + 6 * way, y - 15, x + 10.5 * way, y - 22, dark, 1.8);
+  ellipse(c, x + 13.5 * way, y - 20, 4.2, 2.8, coat);
+  poly(c, [[x + 10.5 * way, y - 22], [x + 11 * way, y - 25.5], [x + 13 * way, y - 22.4]], dark);
+  circle(c, x + 13.5 * way, y - 20.8, 0.7, '#180c08');
+}
+
+export function drawCamel(c, x, y, way, step = 0) {
+  const coat = 'rgb(204,164,100)';
+  const dark = 'rgb(150,112,64)';
+  [-7, -4, 4, 7].forEach((dx, k) => {
+    const swing = k % 2 ? step : -step;
+    line(c, x + dx * way, y - 11, x + (dx + swing) * way, y, k < 2 ? dark : coat, 1.8);
+  });
+  line(c, x - 9 * way, y - 14, x - 11 * way, y - 8, dark, 1.4);
+  ellipse(c, x, y - 13.5, 10, 5, coat);
+  // two humps, with the saddle between them
+  ellipse(c, x - 5 * way, y - 18, 3.6, 3.8, coat);
+  ellipse(c, x + 4.5 * way, y - 18, 3.4, 3.6, coat);
+  line(c, x + 8 * way, y - 13, x + 13 * way, y - 13.5, coat, 4);
+  line(c, x + 13 * way, y - 13.5, x + 14 * way, y - 23, coat, 3.2);
+  ellipse(c, x + 15.6 * way, y - 23.4, 3.8, 2.4, coat);
+  line(c, x + 13.6 * way, y - 25, x + 13.2 * way, y - 27, dark, 1.4);
+  circle(c, x + 15.4 * way, y - 24, 0.7, '#180c08');
+}
+
+const ANIMALS = { horse: drawHorse, camel: drawCamel };
+const SADDLE = { horse: 15, camel: 18 }; // how high a rider sits
+
 export function goodBody(c, good) {
   switch (good) {
     case 'log': {
@@ -368,6 +408,18 @@ export function goodBody(c, good) {
       for (const x of [-2.8, 0, 2.8]) line(c, x - 0.8, -3, x + 0.8, 0.4, 'rgba(110,60,20,0.6)', 1);
       break;
     }
+    case 'horse':
+      c.save();
+      c.scale(0.55, 0.55);
+      drawHorse(c, -1, 9, 1);
+      c.restore();
+      break;
+    case 'camel':
+      c.save();
+      c.scale(0.52, 0.52);
+      drawCamel(c, -2, 11, 1);
+      c.restore();
+      break;
     case 'pig': {
       softShadow(c, 0, 3, 9, 3, 0.26);
       for (const x of [-4, -1, 2, 4]) line(c, x, 0, x, 3, 'rgb(180,108,108)', 1.6);
@@ -486,22 +538,32 @@ export const ROLE_COLORS = {
   miller: [0.86, 0.84, 0.8],
   baker: [0.95, 0.93, 0.9],
   miner: [0.38, 0.36, 0.42],
+  stablehand: [0.52, 0.38, 0.24],
   smelter: [0.62, 0.3, 0.2],
   toolsmith: [0.3, 0.32, 0.5],
 };
 const roleColor = (role) => ROLE_COLORS[role] || ROLE_COLORS.carrier;
 const SKIN = css([0.94, 0.77, 0.6]);
 
-export function drawSettler(ctx, x, y, s, t) {
+export function drawSettler(ctx, x, y, s, t, mapWidth) {
   const moving = s.isMoving();
   const phase = t * 11 + s.id * 1.7;
   const swing = moving ? Math.sin(phase) * 3 : 0;
   const bob = moving ? Math.abs(Math.sin(phase)) * 1.3 : 0;
   const col = s.player === 2 ? ENEMY_COLOR : roleColor(s.role);
-  ellipse(ctx, x + 1, y + 0.5, 6, 2.5, 'rgba(0,0,0,0.28)');
   const pants = css([0.3, 0.26, 0.36]);
-  line(ctx, x - 2, y - 7 - bob, x - 2 + swing, y, pants, 2.8);
-  line(ctx, x + 2, y - 7 - bob, x + 2 - swing, y, pants, 2.8);
+  const ride = ANIMALS[s.mount];
+  if (ride) {
+    ellipse(ctx, x + 1, y + 0.5, 12, 3.6, 'rgba(0,0,0,0.28)');
+    const way = facing(s, mapWidth);
+    ride(ctx, x, y, way, swing);
+    y -= SADDLE[s.mount] - 7 + (s.mount === 'camel' ? 2 : 0); // sit up on its back
+    line(ctx, x, y - 8 - bob, x + 2 * way, y - 1, pants, 2.8);
+  } else {
+    ellipse(ctx, x + 1, y + 0.5, 6, 2.5, 'rgba(0,0,0,0.28)');
+    line(ctx, x - 2, y - 7 - bob, x - 2 + swing, y, pants, 2.8);
+    line(ctx, x + 2, y - 7 - bob, x + 2 - swing, y, pants, 2.8);
+  }
   const bodyY = y - 12.5 - bob;
   // arms swing opposite to the legs
   line(ctx, x - 4, bodyY - 2, x - 5 - swing * 0.5, bodyY + 3, css(darken(col, 0.2)), 2.2);
@@ -517,7 +579,17 @@ export function drawSettler(ctx, x, y, s, t) {
   if (s.state === S.WORKING) drawTool(ctx, x, bodyY, s.role, t);
   if (s.role === 'archer') drawBow(ctx, x, bodyY);
   if (s.role === 'soldier') drawSword(ctx, x, bodyY, s.state === S.FIGHTING || s.state === S.SKIRMISH, t + s.id);
-  if (s.carrying) drawGood(ctx, x, headY - 8, s.carrying);
+  // a load is stacked side by side, then on top
+  s.held().forEach((good, k, all) => {
+    drawGood(ctx, x + (all.length > 1 && k < 2 ? k * 9 - 4.5 : 0), headY - 8 - (k === 2 ? 7 : 0), good);
+  });
+}
+
+/** 1 if the way the settler is heading goes right on screen, else -1. */
+function facing(s, mapWidth) {
+  const [ax, ay] = s.visual(0, mapWidth);
+  const [bx, by] = s.visual(1, mapWidth);
+  return (bx - ax) - (by - ay) < 0 ? -1 : 1;
 }
 
 function drawSword(ctx, x, bodyY, fighting, t) {
@@ -615,6 +687,8 @@ export const STYLES = {
   mill: { hw: 20, h: 26, roof: 12, wall: [0.86, 0.82, 0.74], roofCol: [0.52, 0.34, 0.24], tex: 'stone' },
   bakery: { hw: 22, h: 16, roof: 15, wall: [0.76, 0.5, 0.4], roofCol: [0.46, 0.28, 0.2], tex: 'stone' },
   pig_farm: { hw: 24, h: 13, roof: 13, wall: [0.58, 0.42, 0.28], roofCol: [0.74, 0.44, 0.44], tex: 'plank' },
+  horse_stable: { hw: 27, h: 15, roof: 14, wall: [0.64, 0.42, 0.26], roofCol: [0.44, 0.22, 0.16], tex: 'plank' },
+  camel_stable: { hw: 27, h: 16, roof: 11, wall: [0.86, 0.72, 0.5], roofCol: [0.72, 0.5, 0.28], tex: 'stone' },
   butcher: { hw: 21, h: 15, roof: 14, wall: [0.82, 0.76, 0.68], roofCol: [0.56, 0.16, 0.16], tex: 'plaster' },
   gold_mine: { hw: 19, h: 12, roof: 9, wall: [0.5, 0.44, 0.36], roofCol: [0.82, 0.66, 0.18], tex: 'stone' },
   hunter: { hw: 19, h: 13, roof: 14, wall: [0.5, 0.36, 0.24], roofCol: [0.34, 0.38, 0.2], tex: 'log' },
@@ -949,6 +1023,14 @@ function buildingBody(c, typeId) {
     // two pigs in the yard
     drawGood(c, -hw - 4, 6, 'pig');
     drawGood(c, hw + 7, 5, 'pig');
+  }
+  if (typeId === 'horse_stable' || typeId === 'camel_stable') {
+    // a bale of hay, a fence, and one of the animals in the yard
+    ellipse(c, -hw - 5, 6, 5.4, 3.4, 'rgb(222,184,84)');
+    ellipse(c, -hw - 5, 4, 5, 2.6, 'rgb(236,204,100)');
+    (typeId === 'horse_stable' ? drawHorse : drawCamel)(c, hw + 7, 9, -1);
+    for (let k = 0; k < 4; k++) line(c, hw - 6 + k * 8, 14 - k * 2, hw - 6 + k * 8, 8 - k * 2, 'rgb(96,64,36)', 1.4);
+    line(c, hw - 6, 10, hw + 18, 4, 'rgb(136,96,58)', 1.4);
   }
   if (typeId === 'butcher') {
     drawGood(c, -hw - 4, 6, 'meat');
