@@ -931,7 +931,7 @@ export function drawSettler(ctx, x, y, s, t, mapWidth) {
     const gy = headY - 10 - (k === 2 ? 11 : 0);
     ctx.save();
     ctx.translate(gx, gy);
-    ctx.scale(1.75, 1.75); // loads stay easy to see on a small person
+    ctx.scale(1.35, 1.35); // loads stay easy to see on a small person
     ellipse(ctx, 0, 0, 7.4, 5.4, 'rgba(24,16,8,0.45)');
     drawGood(ctx, 0, 0, good);
     ctx.restore();

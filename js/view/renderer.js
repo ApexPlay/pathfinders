@@ -34,6 +34,7 @@ function postBody(c, color = BORDER_C) {
 }
 
 const PEOPLE = 0.85; // about 24 tall, half the height of a small building
+const ANIMALS = 0.72;
 const DUST_SECONDS = 0.9;
 const ARROW_SECONDS = 0.35;
 
@@ -204,7 +205,12 @@ export class Renderer {
           art.drawDecor(ctx, it[3], it[4], map.decor[it[2]], it[2] % W, (it[2] / W) | 0);
           break;
         case DEER:
-          art.drawGrazingAnimal(ctx, it[3], it[4], it[2], time);
+          // wild animals are drawn a size down, to suit the people
+          ctx.save();
+          ctx.translate(it[3], it[4]);
+          ctx.scale(ANIMALS, ANIMALS);
+          art.drawGrazingAnimal(ctx, 0, 0, it[2], time);
+          ctx.restore();
           break;
         case BUILDING:
           art.drawBuilding(ctx, it[3], it[4], it[2], time, it[2].id === ui.selectedId);
