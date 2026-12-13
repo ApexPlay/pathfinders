@@ -5,6 +5,7 @@ import { World, TICKS_PER_SECOND } from './sim/world.js';
 import { makeSave, loadSave, saveStatus } from './sim/save.js';
 import { Hud } from './ui/hud.js';
 import { Menu } from './ui/menu.js';
+import { startAwake } from './ui/awake.js';
 import { Match, SEND_EVERY } from './net/match.js';
 import { matchLog } from './net/log.js';
 import { View2D } from './view/view2d.js';
@@ -247,6 +248,7 @@ async function boot() {
   };
   if (!invited()) menu.open({ canContinue: saved, hard: solo.world.hard, notice: solo.old ? OLD_SAVE : '' });
   window.addEventListener('hashchange', invited);
+  startAwake();
   // a hidden page gets no frames, but a match has to keep going for the other player
   let ticked = performance.now();
   setInterval(() => {

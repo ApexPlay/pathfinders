@@ -5,6 +5,7 @@ import { SAVE_VERSION } from '../sim/save.js';
 import { BUILDINGS, GOODS } from '../data.js';
 import { rulesId } from '../net/match.js';
 import { matchLog } from '../net/log.js';
+import { awakeSupported, awakeWanted, setAwake } from './awake.js';
 
 const $ = (id) => document.getElementById(id);
 const BAD_CODE = `A code is ${CODE_LENGTH} letters and numbers. Check it and try again.`;
@@ -37,6 +38,10 @@ export class Menu {
       });
     }
     $('friend').addEventListener('click', () => this.page('friend'));
+    const awake = $('awake'); // only where the browser can keep the screen on
+    const awakeLabel = () => { awake.textContent = `Keep screen on: ${awakeWanted() ? 'on' : 'off'}`; };
+    if (awakeSupported()) { awake.hidden = false; awakeLabel(); }
+    awake.addEventListener('click', () => { setAwake(!awakeWanted()); awakeLabel(); });
     $('showlog').addEventListener('click', () => this.showLog());
     $('clearlog').addEventListener('click', () => { matchLog.clear(); this.showLog(); });
     $('hostgame').addEventListener('click', () => this.host({ coop: false, hard: false }));
