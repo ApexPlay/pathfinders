@@ -116,6 +116,10 @@ export class World {
     this.map.placeGold(this.seed, starts.map((s) => s.center));
     this.map.placeGame(this.seed, starts);
     this.map.occupied = (i) => this.occupancy.has(i);
+    for (const id of this.hqIds) {
+      const hq = this.buildings[id];
+      if (hq) this.map.ensureRocks(this.seed, hq.cell, (x, y) => this.territory.ownerAt(x, y) === hq.player);
+    }
     this.map.placePlants(this.seed, starts);
   }
 
@@ -290,7 +294,8 @@ export class World {
     if (this.paths.find(this.hq(player).door, m.idx(x + 1, y + 1)) === null) return "Settlers can't reach that spot";
     if (def.resource === 'game' && !this._hasGame(x, y, def.radius)) return 'Needs wild animals nearby';
     if (def.resource === 'fruit' && !this._hasFruit(x, y, def.radius)) return 'Needs wild fruit nearby';
-    if (def.resource === 'fish' && !this._hasShore(x, y, def.radius)) return 'Needs fish nearby';
+    if (def.resource === 'fish' && !this._hasShore(x, y, def.radius, player)) return 'Needs fish inside your border';
+    if (def.resource === 'rock' && !this._hasRock(x, y, def.radius, player)) return 'Needs rocks inside your border';
     return '';
   }
 
@@ -398,12 +403,23 @@ export class World {
     return true;
   }
 
-  _hasShore(x, y, r) {
+  _hasShore(x, y, r, player) {
     const m = this.map;
     for (let dy = -r; dy <= r; dy++) {
       for (let dx = -r; dx <= r; dx++) {
         if (dx * dx + dy * dy > r * r || !m.isGrass(x + dx, y + dy)) continue;
-        if (m.nextToFish(x + dx, y + dy)) return true;
+        if (this.territory.ownerAt(x + dx, y + dy) === player && m.nextToFish(x + dx, y + dy)) return true;
+      }
+    }
+    return false;
+  }
+
+  _hasRock(x, y, r, player) {
+    const m = this.map;
+    for (let dy = -r; dy <= r; dy++) {
+      for (let dx = -r; dx <= r; dx++) {
+        if (dx * dx + dy * dy > r * r || this.territory.ownerAt(x + dx, y + dy) !== player) continue;
+        if (m.rocks[m.idx(x + dx, y + dy)]) return true;
       }
     }
     return false;
@@ -672,6 +688,9 @@ export class World {
   }
 
   _isWorkTarget(b, i) {
+    // only hunters and foragers go out past the border
+    const roams = b.def.resource === 'game' || b.def.resource === 'fruit';
+    if (!roams && this.territory.ownerAt(i % this.map.width, (i / this.map.width) | 0) !== b.player) return false;
     if (b.def.resource === 'tree') return this.map.trees[i] > 0;
     if (b.def.resource === 'rock') return this.map.rocks[i] > 0;
     if (b.def.resource === 'fruit') return this.map.ripe[i] > 0;

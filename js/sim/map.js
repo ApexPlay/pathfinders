@@ -16,6 +16,7 @@ export const COPPER_PER_IRON = 1.2; // copper seams for every iron one
 export const GOLD_SEAMS = 3; // at least this many on every island, all away from the start
 export const START_GAME = 4; // herds within reach of the start
 export const START_SEAMS = 2; // seams of each kind every island offers inside the starting land
+export const START_ROCKS = 6;  // rock piles every starting land offers
 export const START_SHOALS = 5; // shoals beside the starting land, where it reaches water
 export const START_FRUIT = 8; // wild food plants every starting land offers
 export const FRUIT_SHARE = 0.1045; // of the open grass grows wild food
@@ -324,6 +325,35 @@ export class GameMap {
       n++;
     }
     this.version++;
+  }
+
+  /**
+   * Stonecutters stay inside the border, so tops up the rock on a starting land that has
+   * little: without stone there are no towers, and so no more land.
+   */
+  ensureRocks(seed, center, owned) {
+    const rng = new Rng(seed ^ 0x0c0c ^ center);
+    const cx = center % this.width;
+    const cy = (center / this.width) | 0;
+    let have = 0;
+    const spots = [];
+    for (let y = 0; y < this.height; y++) {
+      for (let x = 0; x < this.width; x++) {
+        if (!owned(x, y)) continue;
+        const i = this.idx(x, y);
+        if (this.rocks[i]) have++;
+        else if (this.isGrass(x, y) && this.isClear(i) && !this._atMine(x, y) && !this.game[i]
+          && !this.occupied?.(i) && Math.abs(x - cx) + Math.abs(y - cy) > 5) spots.push([rng.next(), i]);
+      }
+    }
+    spots.sort((a, b) => a[0] - b[0]);
+    for (let k = 0; k < spots.length && have < START_ROCKS; k++, have++) this.rocks[spots[k][1]] = ROCK_STONE;
+    this.version++;
+  }
+
+  /** True on a seam's ground or at its mine's door. */
+  _atMine(x, y) {
+    return [[0, 0], [1, 0], [0, 1], [1, 1]].some(([dx, dy]) => this.inBounds(x - dx, y - dy) && this.deposits[this.idx(x - dx, y - dy)]);
   }
 
   /** Herds of deer on grass at the edges of the forests, with a few sure to be near the start. */

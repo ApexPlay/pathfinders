@@ -256,6 +256,7 @@ function hasResource(world, def, cx, cy) {
       const x = cx + dx;
       const y = cy + dy;
       if (dx * dx + dy * dy > r * r || !m.inBounds(x, y)) continue;
+      if (def.resource !== 'game' && def.resource !== 'fruit' && world.territory.ownerAt(x, y) !== 2) continue;
       const i = m.idx(x, y);
       if (def.resource === 'tree' && m.trees[i]) n++;
       if (def.resource === 'rock' && m.rocks[i]) n++;

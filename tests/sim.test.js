@@ -10,7 +10,7 @@ import { packet, unpackets } from '../js/net/mqtt.js';
 import { demolish, canDemolish, doomedBy } from '../js/sim/demolish.js';
 import { toWorld, toCell } from '../js/view/iso.js';
 import { Hud } from '../js/ui/hud.js';
-import { GRASS, WATER, MOUNTAIN, COAL, IRON, COPPER, GOLD, GOLD_SEAMS, START_SEAMS, APPLE, BERRY, PUMPKIN, MELON, START_FRUIT } from '../js/sim/map.js';
+import { GRASS, WATER, MOUNTAIN, COAL, IRON, COPPER, GOLD, GOLD_SEAMS, START_SEAMS, START_ROCKS, APPLE, BERRY, PUMPKIN, MELON, START_FRUIT } from '../js/sim/map.js';
 import { S, Settler, STEP_TICKS } from '../js/sim/settler.js';
 import { BUILDINGS, CAPACITY } from '../js/data.js';
 import { Wear, TREAD, MAX_WEAR, FADE_TICKS, FAINT, TRAIL, TRAIL_WEAR, FAINT_WEAR, SHADES } from '../js/sim/wear.js';
@@ -276,7 +276,7 @@ section('Fish shoals');
   const w = new World(20261212);
   w.map.fish.fill(0);
   const hq = w.hq();
-  check(!findSpot(w, 'fisher') && [...Array(19).keys()].some((k) => w.canPlace('fisher', hq.x - 9 + k, hq.y - 6) === 'Needs fish nearby'), 'a fisher needs fish, not just water');
+  check(!findSpot(w, 'fisher') && [...Array(19).keys()].some((k) => w.canPlace('fisher', hq.x - 9 + k, hq.y - 6) === 'Needs fish inside your border'), 'a fisher needs fish, not just water');
 }
 
 section('Spare tools');
@@ -1598,7 +1598,7 @@ section('Carriages');
   check(n.settlers.some((s) => s.mount === 'horse'), 'without a horse stable, a lone horse is ridden');
 
   // the enemy gets one on the road in an unattended game
-  const e = new World(20261212);
+  const e = new World(3);
   let at = 0;
   for (let i = 0; i < ticks(60 * 60) && !e.result && !at; i++) {
     e.step();
@@ -1712,6 +1712,34 @@ section('Wild food');
   for (let i = 0; i < ticks(90); i++) a.step();
   const b = loadSave(JSON.parse(JSON.stringify(makeSave(a))));
   check(checksum(a) === checksum(b) && a.map.ripe.join() === b.map.ripe.join(), 'a save with picked plants loads the same game');
+}
+
+section('Only hunters and foragers leave the border');
+{
+  const w = new World(20261213);
+  const hq = w.hq();
+  const inside = (i, p = 1) => w.territory.ownerAt(i % w.map.width, (i / w.map.width) | 0) === p;
+  const kinds = { woodcutter: true, stonecutter: true, fisher: true, forester: true, farm: true, hunter: false, forager: false };
+  for (const [typeId, stays] of Object.entries(kinds)) {
+    // a worker hut right at the edge of the land reaches past it
+    const b = { def: BUILDINGS[typeId], kind: BUILDINGS[typeId].kind, player: 1 };
+    let outside = 0;
+    for (let i = 0; i < w.map.trees.length; i++) {
+      if (inside(i) || w.occupancy.has(i)) continue;
+      if (w._isWorkTarget({ ...b, x: hq.x, y: hq.y, cell: hq.cell }, i)) outside++;
+    }
+    check(stays ? outside === 0 : outside > 0, `${typeId} ${stays ? 'stays inside' : 'may go past'} the border`);
+  }
+  for (let seed = 1; seed <= 20; seed++) {
+    const s = new World(seed, { versus: true });
+    for (const p of [1, 2]) {
+      let rocks = 0;
+      for (let i = 0; i < s.map.rocks.length; i++) {
+        if (s.map.rocks[i] && s.territory.ownerAt(i % s.map.width, (i / s.map.width) | 0) === p) rocks++;
+      }
+      check(rocks >= START_ROCKS, `seed ${seed}, player ${p} starts with rock inside the border (${rocks})`);
+    }
+  }
 }
 
 finish('sim');

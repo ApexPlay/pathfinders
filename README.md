@@ -83,7 +83,10 @@ maps, text and interface. Never use or trace assets from the original games.
   and everything from an unfinished site; tools and soldiers always come back.
   Demolishing a guard tower shrinks your land, and buildings left outside it
   are destroyed with no refund.
-- Territory. You can only build inside your red border.
+- Territory. You can only build inside your red border. Only hunters and foragers
+  go out past it: woodcutters, stonecutters, fishers, foresters and farmers work
+  inside it, so build guard towers to reach more trees and rock. Every start has
+  some rock inside the border.
 - Pause, and speeds of 1x, 2x and 4x.
 - **Autosave:** close the tab and the town is still there next time, on the
   same device and browser.
