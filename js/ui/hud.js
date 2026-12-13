@@ -384,7 +384,6 @@ export class Hud {
   showMessage(text) {
     this.messageTarget = this.world ? this.alertTarget(text) : null;
     this.message.textContent = text;
-    this.message.style.top = `${$('top').offsetHeight + 8}px`; // the top bar grows on narrow screens
     this.message.classList.add('shown');
     this.message.classList.toggle('go', !!this.messageTarget);
     this.messageLeft = this.messageTarget ? 5 : 3;
@@ -514,6 +513,8 @@ export class Hud {
     this.refreshLeft = 0.25;
     this._updateActions();
     this._updateCounts();
+    // the top bar grows with the goods, so what hangs under it has to be told how tall it is
+    document.documentElement.style.setProperty('--top-h', `${$('top').offsetHeight}px`);
     this._remember(); // after the messages above, so they can see what changed
     if (!this.overview.hidden) {
       const content = this.overviewContent();

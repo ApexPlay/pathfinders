@@ -47,7 +47,7 @@ html, body {
 #minimap {
   position: absolute;
   right: calc(env(safe-area-inset-right) + 8px);
-  top: calc(env(safe-area-inset-top) + 84px);
+  top: calc(var(--top-h, 108px) + 8px); /* the top bar's height, kept by the HUD */
   width: 220px;
   height: 110px;
   border-radius: 10px;
@@ -87,7 +87,7 @@ button.on { background: #3f7a3a; border-color: #7bd06f; }
 /* alerts: a pill under the top bar; one about a place can be tapped to go there */
 #message {
   position: absolute;
-  top: calc(env(safe-area-inset-top) + 96px);
+  top: calc(var(--top-h, 108px) + 8px);
   left: 50%;
   transform: translateX(-50%);
   z-index: 4;
@@ -194,7 +194,7 @@ button.on { background: #3f7a3a; border-color: #7bd06f; }
   #build .group canvas { width: 44px; height: 44px; }
   #message { font-size: 14px; }
   #info { font-size: 14px; }
-  #minimap { width: 120px; height: 60px; top: calc(env(safe-area-inset-top) + 112px); }
+  #minimap { width: 120px; height: 60px; top: calc(var(--top-h, 150px) + 50px); } /* under the alerts */
 }
 
 @media (max-width: 360px) {
