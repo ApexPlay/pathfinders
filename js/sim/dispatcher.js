@@ -11,10 +11,14 @@ import { S } from './settler.js';
 const CARRIERS_TO_TRY = 3;
 
 export function runDispatcher(world) {
-  const idle = world.idleCarriers();
+  for (const player of [1, 2]) dispatch(world, player);
+}
+
+function dispatch(world, player) {
+  const idle = world.idleCarriers(player);
   if (idle.length === 0) return;
   for (const b of world.buildings) {
-    if (b.player !== 1 || b.demolished || (b.isStorage && b.constructed)) continue;
+    if (b.player !== player || b.demolished || (b.isStorage && b.constructed)) continue;
     const wants = wantsOf(b);
     for (const want in wants) {
       let n = wants[want];
@@ -28,7 +32,7 @@ export function runDispatcher(world) {
     if (idle.length === 0) return;
   }
   for (const b of world.buildings) {
-    if (b.player !== 1 || b.isStorage) continue;
+    if (b.player !== player || b.isStorage) continue;
     for (const good of Object.keys(b.stockOut)) {
       while (b.availableOut(good) > 0 && idle.length > 0) {
         // picked per item, so a Storage that just filled up is skipped
@@ -76,8 +80,8 @@ function nearestSource(world, good, dest, fromStorage) {
   let best = null;
   let bestD = Infinity;
   for (const b of world.buildings) {
-    if (b === dest || b.player !== 1 || b.availableOut(good) <= 0) continue;
-    if ((b.isStorage && b.id !== world.hqId) !== fromStorage) continue;
+    if (b === dest || b.player !== dest.player || b.availableOut(good) <= 0) continue;
+    if ((b.isStorage && !world.isHq(b)) !== fromStorage) continue;
     const d = world.dist2(b.door, dest.door);
     if (d < bestD) {
       bestD = d;

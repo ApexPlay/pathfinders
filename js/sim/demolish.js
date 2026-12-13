@@ -106,7 +106,7 @@ export function demolish(world, id) {
 }
 
 /** Takes a building out of the game. It keeps its slot, since ids are array positions. */
-function remove(world, b) {
+export function remove(world, b) {
   cancelDeliveries(world, b);
   releaseWorker(world, b);
   b.demolished = true;
@@ -135,7 +135,7 @@ function cancelDeliveries(world, b) {
       add(world.buildings[s.jobFrom].reservedOut, s.jobGood, -1);
       add(world.buildings[s.jobTo].incoming, s.jobGood, -1);
     } else {
-      add(world.hq().stockOut, s.carrying, 1);
+      add(world.hq(s.player).stockOut, s.carrying, 1);
       add(b.incoming, s.jobGood, -1);
       s.carrying = '';
     }
