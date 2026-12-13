@@ -1,4 +1,5 @@
-// Which construction site gets materials first:
+// Which construction site gets materials first, and which finished building gets a
+// free settler first (`working` mode, see below). The order is the same:
 //   1. defence: towers, then what trains and arms the troops;
 //   2. what the town is missing: something running short, or that another
 //      building is waiting on;
@@ -19,11 +20,16 @@ const ARMY_GOODS = ['sword', 'soldier', 'archer'];
 
 const outputsOf = (def) => recipesOf(def).map((r) => r.output).filter(Boolean);
 
-/** Returns a score for `player`'s construction sites: the higher, the sooner it is supplied. */
-export function sitePriority(world, player) {
+/**
+ * Returns a score for `player`'s construction sites: the higher, the sooner it is supplied.
+ * With `working` set, the same scoring ranks finished buildings that are waiting for a worker.
+ * A building with nobody in it makes nothing yet, so it doesn't count as a source of its goods.
+ */
+export function sitePriority(world, player, { working = false } = {}) {
   const mine = world.buildings.filter((b) => b.player === player && !b.demolished);
   const done = mine.filter((b) => b.constructed);
-  const made = new Set(done.flatMap((b) => outputsOf(b.def)));
+  const staffed = working ? done.filter((b) => !b.def.worker || b.workerId !== -1) : done;
+  const made = new Set(staffed.flatMap((b) => outputsOf(b.def)));
   // what any of your buildings, finished or not, will ask for
   const asked = new Set(mine.flatMap((b) => recipesOf(b.def).flatMap((r) => Object.keys(r.input || {}))));
   const stored = (good) => world.stored(good, player);
@@ -59,7 +65,7 @@ export function sitePriority(world, player) {
     const outputs = outputsOf(b.def);
     if (outputs.some((g) => ARMY_GOODS.includes(g))) return ARMY;
     if (b.kind === 'housing') return crowded ? 75 : EXTRA;
-    if (b.kind === 'plant') return done.some((d) => d.kind === 'plant') ? EXTRA : 55;
+    if (b.kind === 'plant') return staffed.some((d) => d.kind === 'plant') ? EXTRA : 55;
     return Math.max(EXTRA, ...outputs.map(wanted));
   };
 }

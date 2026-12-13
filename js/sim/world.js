@@ -19,6 +19,7 @@ import { Territory } from './territory.js';
 import { Building, BUILD_TICKS, OUTPUT_CAP, cnt, add } from './building.js';
 import { Settler, S } from './settler.js';
 import { runDispatcher } from './dispatcher.js';
+import { sitePriority } from './priority.js';
 import { Wear, FAINT } from './wear.js';
 import { demolish, claimsLand } from './demolish.js';
 import { updateEnemyTown } from './enemy.js';
@@ -492,9 +493,18 @@ export class World {
     add(this.statsOf(b.player), good, n);
   }
 
+  /** Gives free settlers (and tools or soldiers) to the buildings that need them most first. */
   _assignWorkers() {
-    for (const b of this.buildings) {
-      if (!b.needsWorker()) continue;
+    const waiting = this.buildings.filter((b) => b.needsWorker());
+    if (waiting.length === 0) return;
+    const rank = new Map();
+    for (const player of new Set(waiting.map((b) => b.player))) {
+      const priority = sitePriority(this, player, { working: true });
+      for (const b of waiting) if (b.player === player) rank.set(b, priority(b));
+    }
+    // the most urgent first; equal scores go to the one placed earliest
+    waiting.sort((p, q) => rank.get(q) - rank.get(p) || p.id - q.id);
+    for (const b of waiting) {
       b.needs = troopOf(b.def) || (needsTool(b.def) ? 'tool' : '');
       let good = b.needs;
       let src = null;

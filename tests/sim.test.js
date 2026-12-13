@@ -996,6 +996,36 @@ section('Beekeeper, mage and healer');
   check(!hq.stockOut.spell, 'the spells were used up');
 }
 
+section('Workers go where they are needed most');
+{
+  // one free settler, three finished buildings waiting: a stonecutter placed first, a bakery, and a woodcutter placed last
+  const w = new World(20261212);
+  const hq = w.hq();
+  const spots = [];
+  for (let y = 0; y < w.map.height && spots.length < 3; y++) {
+    for (let x = 0; x < w.map.width && spots.length < 3; x++) {
+      const d = w.dist2(w.map.idx(x, y), hq.cell);
+      if (d >= 9 && d < 70 && w.canPlace('woodcutter', x, y) === '' && spots.every(([sx, sy]) => Math.abs(sx - x) + Math.abs(sy - y) > 4)) spots.push([x, y]);
+    }
+  }
+  const types = ['bakery', 'stonecutter', 'woodcutter'];
+  hq.stockOut.plank = 60;
+  hq.stockOut.stone = 40;
+  // keep carriers busy: only one settler is spare when the buildings finish
+  types.forEach((t, i) => { w.queue({ type: 'place', building: t, x: spots[i][0], y: spots[i][1] }); w.step(); });
+  for (const b of w.buildings.filter((q) => q.player === 1 && q.typeId !== 'headquarters')) { b.constructed = true; }
+  // start from a clean slate: everyone is a free carrier, nobody has a job yet
+  for (const b of w.buildings) if (b.player === 1) b.workerId = b.def.worker ? -1 : b.workerId;
+  for (const s of w.settlers) { s.role = 'carrier'; s.state = 0; s.path = []; s.pathPos = 0; s.carrying = ''; }
+  const idle = w.idleCarriers();
+  const free = idle.length;
+  for (const s of idle.slice(1)) s.state = 2; // busy delivering: not idle
+  w._assignWorkers();
+  const staffed = w.buildings.filter((q) => q.player === 1 && q.workerId !== -1).map((q) => q.typeId);
+  check(free >= 2 && staffed.length === 1 && staffed[0] === 'woodcutter',
+    `with one free settler the woodcutter (nothing gets built without wood) is staffed first (got ${staffed.join(',') || 'nobody'})`);
+}
+
 section('Other seeds');
 for (const seed of [1, 42, 777, 123456, 99999]) {
   const w = buildTown(seed);
