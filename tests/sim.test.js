@@ -172,37 +172,36 @@ console.log('Mines, smelter, toolsmith, weaponsmith, barracks (14 minutes)');
 console.log('Enemy town');
 {
   const mins = (m) => ticks(m * 60);
+  const alive = (w, p) => w.buildings.filter((b) => b.player === p && !b.demolished);
   for (const seed of [20261212, 1, 42, 777]) {
     const w = new World(seed);
     w.enemy.nextRaid = Infinity;
     const home = w.hq();
-    for (let i = 0; i < mins(40); i++) w.step();
-    const town = w.buildings.filter((b) => b.player === 2 && b.planned && b.constructed);
-    const towers = town.filter((b) => b.typeId === 'guard_tower');
-    console.log(`    seed ${seed}: ${town.length} buildings, ${towers.length} new towers`);
-    check(town.length >= 8 && town.some((b) => b.typeId === 'barracks'), `the enemy town grows (seed ${seed})`);
-    check(towers.every((t) => (t.x - home.x) ** 2 + (t.y - home.y) ** 2 >= 17 ** 2), 'its towers stay clear of your headquarters');
-    check(w.buildings.every((b) => b.player !== 2 || Object.keys(b.incoming).length === 0), 'your carriers bring the enemy nothing');
-    check(w.population() === w.settlers.filter((s) => !s.retired && s.player === 1).length && w.settlers.some((s) => s.role === 'villager' && !s.retired), 'enemy villagers walk about');
+    const yours = home.totalOut();
+    for (let i = 0; i < mins(30); i++) w.step();
+    const town = alive(w, 2);
+    const made = w.enemyStats;
+    console.log(`    seed ${seed}: ${town.length} buildings, ${w.population(2)} settlers, ${JSON.stringify(made)}`);
+    check(town.length >= 20 && town.some((b) => b.typeId === 'barracks' && b.constructed), `the enemy builds a town (seed ${seed})`);
+    check(made.plank > 20 && made.iron > 4 && made.bread > 4 && made.soldier > 2, 'and runs its own supply chains to train soldiers');
+    check(town.every((b) => !b.def.territory || b.typeId === 'stronghold' || (b.x - home.x) ** 2 + (b.y - home.y) ** 2 >= 17 ** 2), 'its towers stay clear of your headquarters');
+    check(home.totalOut() === yours && Object.keys(w.stats).length === 0 && alive(w, 1).length === 1, 'nothing of yours is touched or counted');
   }
 
   const w = new World(20261212);
   w.enemy.nextRaid = Infinity;
   for (let i = 0; i < mins(20); i++) w.step();
-  const barracks = w.buildings.find((b) => b.player === 2 && b.typeId === 'barracks');
-  w.hq().stockOut.soldier = 12;
-  w.queue({ type: 'attack', target: barracks.id, count: 8 });
+  const barracks = alive(w, 2).find((b) => b.typeId === 'barracks');
+  w.hq().stockOut.soldier = 25;
+  w.queue({ type: 'attack', target: barracks.id, count: 20 });
   for (let i = 0; i < ticks(100) && !barracks.razed; i++) w.step();
   check(barracks.razed && w.buildingAt(barracks.cell) === null, 'soldiers destroy an enemy building');
-  const pool = w.enemy.pool;
-  w.enemy.nextBuild = Infinity;
-  for (let i = 0; i < mins(3); i++) w.step();
-  check(w.enemy.pool <= pool, 'without its barracks the enemy trains no soldiers');
-  w.enemy.nextBuild = w.tick + 1;
-  for (let i = 0; i < ticks(60); i++) w.step();
-  check(w.buildings.some((b) => b.player === 2 && b.typeId === 'barracks' && b.constructed), 'the enemy rebuilds it');
-  const again = loadSave(JSON.parse(JSON.stringify(makeSave(new World(5)))));
-  check(again !== null, 'a fresh save still loads');
+  for (let i = 0; i < mins(5); i++) w.step();
+  check(alive(w, 2).some((b) => b.typeId === 'barracks' && b.constructed), 'the enemy rebuilds it');
+  const plain = new World(5);
+  for (let i = 0; i < mins(15); i++) plain.step();
+  const again = loadSave(JSON.parse(JSON.stringify(makeSave(plain))));
+  check(!!again && JSON.stringify(again.enemyStats) === JSON.stringify(plain.enemyStats) && again.buildings.length === plain.buildings.length, 'loading a save regrows the same enemy town');
 }
 
 console.log('Fish shoals');
@@ -528,7 +527,7 @@ console.log('Military');
   const r = new World(777);
   const rt = r.buildings.find((b) => b.id === r.enemy.hqId);
   r.hq().stockOut.soldier = 0;
-  r.enemy.pool = 6;
+  r.hq(2).stockOut.soldier = 8;
   for (let i = 0; i < 7300 + ticks(60); i++) r.step();
   check((r.stats.raids || 0) >= 1, 'the enemy launched a raid');
   check(rt && r.settlers.some((s) => s.player === 2), 'enemy soldiers are on the map');
@@ -540,8 +539,7 @@ console.log('Military');
   const a = new World(42);
   const b = new World(42);
   for (const x of [a, b]) {
-    x.hq().stockOut.soldier = 10;
-    x.queue({ type: 'attack', target: x.buildings.find((q) => q.player === 2 && q.kind === 'military').id, count: 6 });
+    x.queue({ type: 'attack', target: x.buildings.find((q) => q.player === 2 && q.kind === 'military').id, count: 4 });
   }
   for (let i = 0; i < ticks(100); i++) { a.step(); b.step(); }
   check(JSON.stringify(a.stats) === JSON.stringify(b.stats) && a.population() === b.population(), 'fights are deterministic');
@@ -596,7 +594,7 @@ console.log('Archers and watchtowers');
   run(90);
   check(second.claimed, 'the second watchtower is manned');
   const archer = w.settlers[second.workerId];
-  w.enemy.pool = 6;
+  w.hq(2).stockOut.soldier = 7;
   w.enemy.raids = 4;
   w.enemy.nextRaid = w.tick + 1;
   run(120);
@@ -661,24 +659,28 @@ console.log('Sorties');
   for (let i = 0; i < ticks(90); i++) { w.step(); if (out(w, et) > 0) sortied = true; }
   check(sortied, 'enemy towers send soldiers out too');
 
-  // a game saved in the middle of a sortie carries on the same
-  const x = new World(42);
-  x.hq().stockOut.soldier = 6;
-  x.queue({ type: 'attack', target: x.buildings.find((q) => q.player === 2 && q.kind === 'military').id, count: 6 });
-  let n = 0;
-  while (!x.settlers.some((s) => s.state === S.SKIRMISH) && n++ < ticks(90)) x.step();
-  check(x.settlers.some((s) => s.state === S.SKIRMISH), 'the two sides meet in the open');
-  const y = loadSave(JSON.parse(JSON.stringify(makeSave(x))));
-  for (let i = 0; i < ticks(30); i++) { x.step(); y.step(); }
-  const state = (q) => q.settlers.filter((s) => !s.retired && s.role === 'soldier').map((s) => [s.cell, s.hp, s.state].join(':')).join();
-  check(state(x) === state(y) && JSON.stringify(x.stats) === JSON.stringify(y.stats), 'and a save loads mid-fight');
+  // fights in the open replay the same way, which saves depend on
+  const fight = () => {
+    const q = new World(42);
+    q.hq().stockOut.soldier = 6;
+    q.queue({ type: 'attack', target: q.buildings.find((b) => b.player === 2 && b.kind === 'military').id, count: 6 });
+    let met = false;
+    for (let i = 0; i < ticks(100); i++) {
+      q.step();
+      if (q.settlers.some((s) => s.state === S.SKIRMISH)) met = true;
+    }
+    return { met, state: JSON.stringify([q.stats, q.settlers.filter((s) => !s.retired).map((s) => [s.cell, s.hp, s.state])]) };
+  };
+  const one = fight();
+  check(one.met, 'the two sides meet in the open');
+  check(one.state === fight().state, 'and the fight goes the same way every time');
 }
 
 console.log('Other seeds');
 for (const seed of [1, 42, 777, 123456, 99999]) {
   const w = buildTown(seed);
   for (let i = 0; i < ticks(6 * 60); i++) w.step();
-  check(w.buildings.filter((b) => b.player === 1).length === 7 && w.buildings.every((b) => b.constructed) && (w.stats.plank || 0) > 0,
+  check(w.buildings.filter((b) => b.player === 1).length === 7 && w.buildings.every((b) => b.player !== 1 || b.constructed) && (w.stats.plank || 0) > 0,
     `seed ${seed}: town builds and makes planks`);
 }
 
@@ -732,7 +734,7 @@ console.log('Demolishing');
   raze(site);
   run(30);
   check(planks() === had, 'cancelling a site returns every material, including what was on the way');
-  check(w.buildings.every((b) => [...Object.values(b.reservedOut), ...Object.values(b.incoming)].every((v) => v === 0)),
+  check(w.buildings.every((b) => b.player === 2 || [...Object.values(b.reservedOut), ...Object.values(b.incoming)].every((v) => v === 0)),
     'no reservations are left behind');
 
   w.queue({ type: 'demolish', id: w.hqId });

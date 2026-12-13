@@ -13,7 +13,8 @@
 import { S } from './settler.js';
 import { add, cnt } from './building.js';
 import { troopOf } from '../data.js';
-import { FIRST_BUILD, trainingTime, updateEnemyTown } from './enemy.js';
+import { FIRST_BUILD, stockEnemy } from './enemy.js';
+import { remove } from './demolish.js';
 
 export const DEFENDER_HP = 4;
 export const ATTACKER_HP = 3;
@@ -27,7 +28,7 @@ export const LEASH = 8;          // how far from their tower they will chase
 export const MILITIA = 3;   // the headquarters always has a few militia
 const FIRST_RAID = 7200;    // 12 minutes in
 const RAID_EVERY = 2400;    // then every 4 minutes
-const POOL_MAX = 14;
+const RAID_RESERVE = 1;     // soldiers the enemy keeps home for its towers
 
 export function placeEnemy(world) {
   const m = world.map;
@@ -50,8 +51,10 @@ export function placeEnemy(world) {
   }
   if (base < 0) return;
   clearArea(m, base, 3);
+  m.prepareStart(base, world.rng); // wood and stone close by, as you have
   const hq = world._addBuilding('stronghold', base);
   setup(hq, 2, new Array(8).fill(DEFENDER_HP));
+  world.hqIds[2] = hq.id;
   // two towers toward the player, within sight of the stronghold
   const bx = base % W;
   const by = (base / W) | 0;
@@ -77,14 +80,13 @@ export function placeEnemy(world) {
     const t = world._addBuilding('guard_tower', i);
     setup(t, 2, [DEFENDER_HP, DEFENDER_HP, DEFENDER_HP]);
     t.claimed = true;
+    t.initial = true;
     towers.push(i);
   }
   m.version++;
-  world.enemy = {
-    hqId: hq.id, pool: 3, raids: 0, nextRaid: FIRST_RAID,
-    stage: 0, nextBuild: FIRST_BUILD, training: 0, hadBarracks: false, defenderHp: DEFENDER_HP,
-  };
+  world.enemy = { hqId: hq.id, raids: 0, nextRaid: FIRST_RAID, nextBuild: FIRST_BUILD };
   world.recomputeTerritory();
+  stockEnemy(world);
 }
 
 function setup(b, player, garrison) {
@@ -112,12 +114,6 @@ function clearArea(m, cell, r) {
 export function updateMilitary(world) {
   const e = world.enemy;
   if (!e) return;
-  if (!world.result) updateEnemyTown(world);
-  const time = trainingTime(world);
-  if (time > 0 && ++e.training >= time) {
-    e.training = 0;
-    if (e.pool < POOL_MAX) e.pool++;
-  }
   if (!world.result && world.tick >= e.nextRaid) launchRaid(world);
   if (world.tick % SHOOT_TICKS === 0) shoot(world);
   if (world.tick % ROUND_TICKS === 0 && !world.result) sendSorties(world);
@@ -144,9 +140,9 @@ function spawnSoldier(world, player, from, target) {
 
 function launchRaid(world) {
   const e = world.enemy;
-  const size = Math.min(e.pool, 2 + e.raids);
-  if (size < 2) { e.nextRaid = world.tick + 600; return; }
   const from = world.buildings[e.hqId];
+  const size = Math.min(from.availableOut('soldier') - RAID_RESERVE, 2 + e.raids);
+  if (size < 2) { e.nextRaid = world.tick + 600; return; }
   let target = world.hq();
   let bestD = Infinity;
   for (const b of world.buildings) {
@@ -162,7 +158,7 @@ function launchRaid(world) {
   }
   e.nextRaid = world.tick + RAID_EVERY;
   if (sent === 0) return;
-  e.pool -= sent;
+  add(from.stockOut, 'soldier', -sent);
   e.raids++;
   world.stats.raids = (world.stats.raids || 0) + 1;
   world.messages.push(`Enemy soldiers are marching on your ${target.name}!`);
@@ -219,7 +215,7 @@ export function arrive(world, s) {
 }
 
 export function goHome(world, s) {
-  const home = s.player === 1 ? world.hq() : world.buildings[world.enemy.hqId];
+  const home = world.hq(s.player);
   const p = world.paths.find(s.cell, home.door);
   s.state = S.GOING_HOME;
   if (p === null) { retire(world, s, true); return; }
@@ -233,8 +229,7 @@ export function retire(world, s, survived) {
   s.path = [];
   s.pathPos = 0;
   if (!survived) return;
-  if (s.player === 1) add(world.hq().stockOut, 'soldier', 1);
-  else world.enemy.pool++;
+  add(world.hq(s.player).stockOut, 'soldier', 1);
 }
 
 // --- Watchtowers ------------------------------------------------------------------
@@ -378,6 +373,8 @@ function runSkirmishes(world) {
 
 function defendersOf(world, b) {
   const defs = b.garrison.map((hp) => ({ hp, pool: false }));
+  // Your spare soldiers rush to defend your headquarters. The enemy's are its raiding
+  // army and do not: otherwise its stronghold would grow too strong to ever take.
   if (b.id === world.hqId) {
     const pool = cnt(b.stockOut, 'soldier');
     for (let k = 0; k < pool; k++) defs.push({ hp: DEFENDER_HP, pool: true });
@@ -435,18 +432,22 @@ function capture(world, b, winners) {
   }
   // an ordinary building (or a watchtower) is destroyed, not taken over
   if (b.kind !== 'military') {
-    // your worker or archer is lost with it
-    if (b.player === 1 && b.workerId >= 0) world.settlers[b.workerId].retired = true;
+    // your archer is lost with their watchtower; other workers get away
+    if (b.kind === 'watch' && b.workerId >= 0) {
+      world.settlers[b.workerId].retired = true;
+      b.workerId = -1;
+    }
     const yours = b.player === 1;
-    b.garrison = [];
-    b.claimed = false;
-    world.raze(b);
+    remove(world, b);
+    b.razed = true;
+    world.recomputeTerritory();
     for (const w of winners) goHome(world, w);
     world.messages.push(yours ? `The enemy destroyed your ${name}!` : `You destroyed the enemy ${name}`);
     return;
   }
   // a tower: the winners move in (up to its capacity), the rest go home
   if (b.workerId >= 0) { world.settlers[b.workerId].retired = true; }
+  b.constructed = true;
   b.workerId = -2;
   b.player = player;
   b.claimed = true;

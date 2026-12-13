@@ -179,6 +179,41 @@ export class GameMap {
     }
   }
 
+  /**
+   * Makes sure the enemy's starting land offers a seam of coal, iron and copper
+   * too, so that it can run the same supply chains you do.
+   */
+  addSeams(seed, center, owned) {
+    const rng = new Rng(seed ^ 0x0e4e);
+    const cx = center % this.width;
+    const cy = (center / this.width) | 0;
+    const spots = [];
+    for (let y = cy - 9; y <= cy + 9; y++) {
+      for (let x = cx - 9; x <= cx + 9; x++) {
+        if (!this.isGrass(x + 1, y + 1) || !owned(x + 1, y + 1)) continue;
+        if (this.mineable(x, y)) spots.push([rng.next(), x, y]);
+        else if (this.isGrass(x, y) && Math.hypot(x - cx, y - cy) >= 4) spots.push([1 + rng.next(), x, y]);
+      }
+    }
+    spots.sort((a, b) => a[0] - b[0]);
+    for (const kind of [COAL, IRON, COPPER]) {
+      const open = ([, x, y]) => this.mineable(x, y) && this.deposits[this.idx(x, y)] === kind && this.isClear(this.idx(x + 1, y + 1));
+      if (spots.some(open)) continue;
+      for (const [, x, y] of spots) {
+        const i = this.idx(x, y);
+        if (this.deposits[i] || !this.isGrass(x + 1, y + 1) || !(this.terrain[i] === MOUNTAIN || this.isGrass(x, y))) continue;
+        if (this.inBounds(x - 1, y - 1) && this.deposits[this.idx(x - 1, y - 1)]) continue; // would bury that seam's door
+        if (this.occupied && this.occupied(i)) continue;
+        this.terrain[i] = MOUNTAIN;
+        this.trees[i] = this.rocks[i] = 0;
+        this.trees[this.idx(x + 1, y + 1)] = this.rocks[this.idx(x + 1, y + 1)] = 0;
+        this.deposits[i] = kind;
+        break;
+      }
+    }
+    this.version++;
+  }
+
   /** A few rich-looking yellow seams, well away from the starting land: worth expanding for. */
   placeGold(seed, center) {
     const rng = new Rng(seed ^ 0x601d);
