@@ -31,7 +31,8 @@ const BASE_SETTLERS = 40; // the cap before any House is built; each finished Ho
 const FREE_SETTLERS = 14; // beyond this, every new settler eats one food
 const SPAWN_EVERY = 60;
 export const REGROW_TICKS = 1200; // a picked wild plant is ripe again after 2 minutes
-export const COOP_SIZE = 54; // three towns need a bigger island
+export const MAP_SIZE = 72;
+export const COOP_SIZE = 81; // three towns need a bigger island
 export const SPARE_TOOL_TICKS = 1200; // with no tool anywhere, the headquarters forges one in 2 minutes
 
 export class World {
@@ -40,7 +41,7 @@ export class World {
    * and no computer; `coop`, two allies (1 and 3) against the computer (2).
    * `hard` makes the computer stronger.
    */
-  constructor(seed = 20261212, { versus = false, coop = false, hard = false, width = coop && !versus ? COOP_SIZE : 48, height = width } = {}) {
+  constructor(seed = 20261212, { versus = false, coop = false, hard = false, width = coop && !versus ? COOP_SIZE : MAP_SIZE, height = width } = {}) {
     this.seed = seed >>> 0;
     this.versus = versus;       // two people, and no computer player
     this.coop = coop && !versus; // two people on one side, against the computer

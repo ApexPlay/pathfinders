@@ -87,6 +87,9 @@ maps, text and interface. Never use or trace assets from the original games.
   go out past it: woodcutters, stonecutters, fishers, foresters and farmers work
   inside it, so build guard towers to reach more trees and rock. Every start has
   some rock inside the border.
+- **Overview map:** the small map on the right shows the whole island, everyone's
+  land and buildings, and a box round what you are looking at. Tap or drag on it
+  to go there.
 - Pause, and speeds of 1x, 2x and 4x.
 - **Build tabs:** one group of buildings shows at a time. A greyed button means
   you don't have the materials in store yet; you can still place it.
