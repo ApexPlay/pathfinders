@@ -213,10 +213,11 @@ button.on { background: #3f7a3a; border-color: #7bd06f; }
 #start #status, #start #notice { margin-top: 10px; color: #ffe9a8; }
 #start label { text-align: left; font-size: 15px; }
 #start .row { display: flex; gap: 8px; }
-#start .row input { flex: 1; min-width: 0; }
-#start input, #start textarea {
+#start .row button { flex: 1; }
+#start input.code { font-size: 30px; letter-spacing: 0.18em; text-align: center; text-transform: uppercase; width: 100%; box-sizing: border-box; }
+#start input {
   font: 13px ui-monospace, Consolas, monospace; color: #fff; background: #0f1524;
-  border: 1px solid #5b6578; border-radius: 8px; padding: 10px; resize: none;
+  border: 1px solid #5b6578; border-radius: 8px; padding: 10px;
   -webkit-user-select: text; user-select: text;
 }
 #start button.quiet { background: transparent; }

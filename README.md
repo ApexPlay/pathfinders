@@ -108,19 +108,21 @@ A good start:
 The start screen (also under **Menu**) offers the computer or a friend. With a
 friend, you each use your own device:
 
-1. One of you picks **Start a game** and sends the other the invite link.
-2. The friend opens the link and sends back the code it shows.
-3. Paste that code and press **Connect**.
+1. One of you picks **Start a game** and gives the other the 8 character code
+   (or copies the link, which fills it in).
+2. The friend picks **I have a code** and types it.
 
 You both get a headquarters with the same goods and militia, on opposite parts of
 a new island, with no computer player. One of you is red and the other blue.
 Capture the other headquarters to win. There is no pause or speed-up, and the
 match is not saved: closing the page ends it.
 
-The two browsers connect directly to each other, with no game server. A public
-STUN server (Google's) is asked for each side's network address, and the friend
-can see that address. Some networks, often mobile ones and offices, block direct
-connections; being on the same Wi-Fi is the surest way.
+The two browsers connect directly to each other, with no game server. To find each
+other they pass a few notes through [ntfy.sh](https://ntfy.sh), a free public
+relay, under a name made from the code and encrypted with a key made from it. A
+public STUN server (Google's) is asked for each side's network address, and the
+friend can see that address. Some networks, often mobile ones and offices, block
+direct connections; being on the same Wi-Fi is the surest way.
 
 ## Project layout
 

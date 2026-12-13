@@ -1,11 +1,14 @@
 // The start screen: play the computer, or invite or join a friend.
-import { host, join } from '../net/link.js';
+import { host, join, readCode, CODE_LENGTH } from '../net/link.js';
 import { SAVE_VERSION } from '../sim/save.js';
 
 const $ = (id) => document.getElementById(id);
-const BAD_CODE = "That doesn't look like a whole code. Copy it again and paste all of it.";
-const OLD = 'You two have different versions of the game. Both reload the page, then start again.';
-const FAILED = 'Could not connect. Try again, ideally with both of you on the same Wi-Fi.';
+const BAD_CODE = `A code is ${CODE_LENGTH} letters and numbers. Check it and try again.`;
+const WHY = {
+  none: "No game found with that code. Check it, and that your friend's game is still open.",
+  version: 'You two have different versions of the game. Both reload the page, then start again.',
+  network: 'Could not connect. Try again, ideally with both of you on the same Wi-Fi.',
+};
 
 export class Menu {
   /** `on` has: onContinue, onSolo, onConnected(link, isHost), onMessage(msg), onClose. */
@@ -19,11 +22,11 @@ export class Menu {
     $('friend').addEventListener('click', () => this.page('friend'));
     $('hostgame').addEventListener('click', () => this.host());
     $('joingame').addEventListener('click', () => this.page('join'));
-    $('accept').addEventListener('click', () => this.accept());
-    $('join').addEventListener('click', () => this.join($('invitein').value));
+    $('join').addEventListener('click', () => this.join($('codein').value));
+    $('codein').addEventListener('keydown', (e) => { if (e.key === 'Enter') this.join(e.target.value); });
     for (const btn of this.el.querySelectorAll('.back')) btn.addEventListener('click', () => this.open());
     for (const btn of this.el.querySelectorAll('[data-copy]')) {
-      btn.addEventListener('click', () => this.copy($(btn.dataset.copy), btn));
+      btn.addEventListener('click', () => this.copy($(btn.dataset.copy).value, btn));
     }
   }
 
@@ -56,80 +59,66 @@ export class Menu {
     this.making = null;
   }
 
-  async copy(field, btn) {
-    field.select();
+  async copy(text, btn) {
+    const label = btn.textContent;
     try {
-      await navigator.clipboard.writeText(field.value);
+      await navigator.clipboard.writeText(text);
       btn.textContent = 'Copied';
-      setTimeout(() => { btn.textContent = 'Copy'; }, 1500);
+      setTimeout(() => { btn.textContent = label; }, 1500);
     } catch (e) {
-      // no clipboard access: the text is selected, ready to copy by hand
+      this.status(text); // no clipboard access: show it, to copy by hand
     }
   }
 
   handlers(isHost) {
     const mine = this.attempt;
-    let open = false;
     return {
       onOpen: (link) => {
         if (mine !== this.attempt) return;
-        open = true;
         this.making = null; // connected: it is no longer ours to cancel
         this.on.onConnected(link, isHost);
       },
       onMessage: (msg) => this.on.onMessage(msg),
-      onClose: () => {
-        if (open) this.on.onClose();
-        else if (mine === this.attempt) this.status(FAILED);
-      },
+      onClose: () => this.on.onClose(),
+      onFail: (why) => { if (mine === this.attempt) this.status(WHY[why] || WHY.network); },
     };
   }
 
   async host() {
     this.cancel();
     this.page('host');
+    $('code').value = '';
     $('invite').value = '';
-    $('replyin').value = '';
-    this.status('Making your invite…');
+    this.status('Making your code…');
     const mine = this.attempt;
     try {
       const made = await host(SAVE_VERSION, this.handlers(true));
       if (mine !== this.attempt) { made.link.close(); return; }
       this.making = made;
-      $('invite').value = `${location.origin}${location.pathname}#join=${made.invite}`;
-      this.status('');
+      $('code').value = made.code;
+      $('invite').value = `${location.origin}${location.pathname}#join=${made.code}`;
+      this.status('Waiting for your friend…');
     } catch (e) {
       this.status('This browser cannot start a two player game.');
-    }
-  }
-
-  async accept() {
-    if (!this.making) return;
-    this.status('Connecting…');
-    try {
-      await this.making.accept($('replyin').value);
-    } catch (e) {
-      this.status(BAD_CODE);
     }
   }
 
   async join(text) {
     this.cancel();
     this.page('join');
-    $('invitein').value = text;
-    $('replybox').hidden = true;
+    $('codein').value = text;
     if (!text.trim()) return;
-    this.status('Reading the invite…');
+    const code = readCode(text);
+    if (!code) { this.status(BAD_CODE); return; }
+    $('codein').value = code;
+    this.status('Looking for your friend…');
     const mine = this.attempt;
     try {
-      const made = await join(SAVE_VERSION, text, this.handlers(false));
+      const made = await join(SAVE_VERSION, code, this.handlers(false));
       if (mine !== this.attempt) { made.link.close(); return; }
       this.making = made;
-      $('reply').value = made.reply;
-      $('replybox').hidden = false;
-      this.status('Send that code back. The game starts when your friend enters it.');
     } catch (e) {
-      this.status(e.message === 'version' ? OLD : BAD_CODE);
+      this.status(WHY.network);
     }
   }
 }
