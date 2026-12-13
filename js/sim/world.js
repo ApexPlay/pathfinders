@@ -26,6 +26,7 @@ const START_CARRIERS = 10;
 const BASE_SETTLERS = 40; // the cap before any House is built; each finished House adds its `housing`
 const FREE_SETTLERS = 14; // beyond this, every new settler eats one fish or loaf
 const SPAWN_EVERY = 60;
+export const SPARE_TOOL_TICKS = 1200; // with no tool anywhere, the headquarters forges one in 2 minutes
 
 export class World {
   constructor(seed = 20261212, width = 48, height = 48) {
@@ -49,6 +50,7 @@ export class World {
     this.enemy = null;          // set by placeEnemy: { hqId, pool, raids, nextRaid }
     this.result = '';           // '', 'won' or 'lost'
     this.fieldTimers = new Map(); // cell -> ticks until the crop is ripe
+    this.spareTool = 0;           // ticks the headquarters has spent forging a spare tool
     this.tick = 0;
     this.buildingsVersion = 0;
     const hq = this._addBuilding('headquarters', start);
@@ -111,6 +113,7 @@ export class World {
     this._applyCommands();
     this._updateBuildings();
     this._growFields();
+    this._forgeSpareTool();
     this._assignWorkers();
     if (this.tick % 3 === 0) runDispatcher(this);
     this._updateSettlers();
@@ -222,6 +225,17 @@ export class World {
     this.occupancy.delete(b.door);
     this.paths.setBlocked(b.cell, false);
     this.buildingsVersion++;
+  }
+
+  /** So that running out of tools can never leave you stuck: new workers need one, and so does the Toolsmith. */
+  _forgeSpareTool() {
+    if (this.sourceOf('tool')) {
+      this.spareTool = 0;
+    } else if (++this.spareTool >= SPARE_TOOL_TICKS) {
+      this.spareTool = 0;
+      add(this.hq().stockOut, 'tool', 1);
+      this.messages.push('The headquarters has forged a spare tool');
+    }
   }
 
   _spawn(cell) {

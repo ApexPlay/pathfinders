@@ -266,7 +266,7 @@ export class Hud {
 
   workerStatus(b) {
     if (b.workerId === -1 && b.noTool && b.needs === 'soldier') return 'Needs a trained soldier. Soldiers come from a Barracks (sword + bread).';
-    if (b.workerId === -1 && b.noTool) return `Needs a tool for the ${b.def.worker}. Tools are made by a Toolsmith from copper and planks.`;
+    if (b.workerId === -1 && b.noTool) return `Needs a tool for the ${b.def.worker}. The headquarters is forging a spare; a Toolsmith (copper and planks) makes them faster.`;
     if (b.workerId === -1) return `Waiting for a free carrier to become the ${b.def.worker}`;
     const s = this.world.settlers[b.workerId];
     if (s.state === S.TO_WORKPLACE) return 'Worker is on the way';

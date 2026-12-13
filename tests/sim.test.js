@@ -225,6 +225,22 @@ console.log('Fish shoals');
   check(!findSpot(w, 'fisher') && [...Array(19).keys()].some((k) => w.canPlace('fisher', hq.x - 9 + k, hq.y - 6) === 'Needs fish nearby'), 'a fisher needs fish, not just water');
 }
 
+console.log('Spare tools');
+{
+  const w = new World(20261212);
+  w.hq().stockOut.tool = 0;
+  for (let i = 0; i < ticks(119); i++) w.step();
+  check(w.hq().stockOut.tool === 0, 'no spare tool before 2 minutes');
+  for (let i = 0; i < ticks(5 * 60); i++) w.step();
+  check(w.hq().stockOut.tool === 1, 'then exactly one, and no more while it is unused');
+  const spot = findSpot(w, 'woodcutter');
+  w.place('woodcutter', spot[0], spot[1]);
+  for (let i = 0; i < ticks(90); i++) w.step();
+  check(w.hq().stockOut.tool === 0 && w.buildings.some((b) => b.typeId === 'woodcutter' && b.workerId >= 0), 'the spare staffs a new building');
+  for (let i = 0; i < ticks(121); i++) w.step();
+  check(w.hq().stockOut.tool === 1, 'and another is forged once it is used');
+}
+
 console.log('Ore seams');
 {
   let enough = true;
