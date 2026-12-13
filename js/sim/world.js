@@ -10,7 +10,7 @@
 //   5. settlers take a step and act when they arrive, wearing in the ground
 //   6. the headquarters occasionally adds a new carrier
 //   7. unused paths slowly grow over
-import { BUILDINGS, GOODS, FOODS, BREAD_DIG_TIME, TOOLS, COPPER_TOOL_TIME, needsTool, recipesOf } from '../data.js';
+import { BUILDINGS, GOODS, FOODS, BREAD_DIG_TIME, TOOLS, COPPER_TOOL_TIME, needsTool, recipesOf, troopOf, isTroop } from '../data.js';
 import { Rng } from './rng.js';
 import { GameMap, MOUNTAIN } from './map.js';
 import { Pathfinder } from './pathfinding.js';
@@ -21,7 +21,7 @@ import { runDispatcher } from './dispatcher.js';
 import { Wear, FAINT } from './wear.js';
 import { demolish, claimsLand } from './demolish.js';
 import { updateEnemyTown } from './enemy.js';
-import { placeEnemy, updateMilitary, attack, reinforce, arrive, retire, DEFENDER_HP, MILITIA } from './military.js';
+import { placeEnemy, updateMilitary, attack, reinforce, arrive, retire, returnToPost, DEFENDER_HP, ARCHER_HP, MILITIA } from './military.js';
 
 export const TICKS_PER_SECOND = 10;
 const START_CARRIERS = 10;
@@ -49,6 +49,7 @@ export class World {
     this.history = [];          // every command applied, with its tick (used for saving)
     this.messages = [];
     this.dust = [];             // where buildings just came down, for the view to draw
+    this.shots = [];            // arrows loosed since the view last looked
     this.stats = {};            // good -> total produced by you
     this.enemyStats = {};       // ... and by the enemy
     this.hqIds = [-1, -1, -1];  // headquarters of each player (1 = you, 2 = the enemy)
@@ -94,7 +95,7 @@ export class World {
   /** Where a building's surplus goes: the nearest Storage with room, or else the headquarters. */
   storeFor(b, good) {
     let best = this.hq(b.player);
-    if (good === 'soldier') return best;
+    if (isTroop(good)) return best;
     let bestD = Infinity;
     for (const store of this.stores(b.player)) {
       if (store.room() <= 0) continue;
@@ -114,7 +115,7 @@ export class World {
 
   /** The store to use a good from: the headquarters first, a Storage only if it has none. */
   sourceOf(good, player = 1) {
-    const stores = good === 'soldier' ? [] : this.stores(player);
+    const stores = isTroop(good) ? [] : this.stores(player);
     return [this.hq(player), ...stores].find((b) => b.availableOut(good) > 0) || null;
   }
 
@@ -363,6 +364,13 @@ export class World {
             this.say(b.player, `${b.name} is manned, your land grows`);
           }
           break;
+        case 'watch':
+          if (b.workerInside && !b.claimed) {
+            b.claimed = true;
+            b.garrison = [ARCHER_HP];
+            this.say(b.player, `${b.name} is manned`);
+          }
+          break;
         default:
           break;
       }
@@ -411,7 +419,7 @@ export class World {
   _assignWorkers() {
     for (const b of this.buildings) {
       if (!b.needsWorker()) continue;
-      b.needs = b.kind === 'military' ? 'soldier' : (needsTool(b.def) ? 'tool' : '');
+      b.needs = troopOf(b.def) || (needsTool(b.def) ? 'tool' : '');
       let good = b.needs;
       let src = null;
       if (b.needs === 'tool') {
@@ -559,6 +567,9 @@ export class World {
           break;
         case S.GOING_HOME:
           retire(this, s, true);
+          break;
+        case S.TO_POST:
+          returnToPost(this, s);
           break;
         case S.TO_WORKPLACE:
           s.state = S.INSIDE;

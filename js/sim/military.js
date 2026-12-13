@@ -6,8 +6,13 @@
 // (weaponsmith -> swords, barracks -> soldiers) and send them to capture its
 // buildings. Capturing the stronghold wins the game; losing your headquarters
 // loses it. Fights are decided by deterministic dice, so saves still replay.
+//
+// Defense: Watchtower archers shoot enemy soldiers in range, and a guard tower
+// (yours or theirs) holding more than one soldier sends the rest out to meet
+// enemies who come near.
 import { S } from './settler.js';
 import { add, cnt } from './building.js';
+import { troopOf } from '../data.js';
 import { FIRST_BUILD, stockEnemy } from './enemy.js';
 import { remove } from './demolish.js';
 
@@ -16,6 +21,10 @@ export const ATTACKER_HP = 3;
 export const GOLD_HP = 2;    // what a paid soldier has on top, attacking or defending
 const ROUND_TICKS = 5;      // fights advance every 5 ticks (half a second)
 const HIT_CHANCE = 0.5;
+export const ARCHER_HP = 2;  // archers are weak up close
+export const SHOOT_TICKS = 20;   // every archer looses an arrow this often, for 1 damage
+export const SORTIE_RANGE = 5;   // an enemy this close to a guard tower brings its soldiers out
+export const LEASH = 8;          // how far from their tower they will chase
 export const MILITIA = 3;   // the headquarters always has a few militia
 const FIRST_RAID = 7200;    // 12 minutes in
 const RAID_EVERY = 2400;    // then every 4 minutes
@@ -106,7 +115,13 @@ export function updateMilitary(world) {
   const e = world.enemy;
   if (!e) return;
   if (!world.result && world.tick >= e.nextRaid) launchRaid(world);
-  if (world.tick % ROUND_TICKS === 0) runFights(world);
+  if (world.tick % SHOOT_TICKS === 0) shoot(world);
+  if (world.tick % ROUND_TICKS === 0 && !world.result) sendSorties(world);
+  chase(world);
+  if (world.tick % ROUND_TICKS === 0) {
+    runSkirmishes(world);
+    runFights(world);
+  }
 }
 
 // --- Sending soldiers ---------------------------------------------------------------
@@ -131,7 +146,7 @@ function launchRaid(world) {
   let target = world.hq();
   let bestD = Infinity;
   for (const b of world.buildings) {
-    if (b.player !== 1 || b.kind !== 'military' || !b.claimed) continue;
+    if (b.player !== 1 || !troopOf(b.def) || !b.claimed) continue;
     const d = world.dist2(b.cell, from.cell);
     if (d < bestD) { bestD = d; target = b; }
   }
@@ -176,15 +191,19 @@ export function attack(world, targetId, count) {
   return '';
 }
 
-/** Player command: move one soldier from the headquarters into a tower. */
+/** Soldiers of this tower who are out fighting; they keep their places in it. */
+export const awayFrom = (world, b) => world.settlers.filter((s) => !s.retired && s.post === b.id).length;
+
+/** Player command: move one soldier or archer from the headquarters into a tower. */
 export function reinforce(world, id) {
   const b = world.buildings[id];
   const hq = world.hq();
-  if (!b || b.player !== 1 || b.kind !== 'military' || !b.claimed) return 'Only manned towers can be reinforced';
-  if (b.garrison.length >= b.def.capacity) return 'The tower is full';
-  if (hq.availableOut('soldier') <= 0) return 'No soldiers in the headquarters';
-  add(hq.stockOut, 'soldier', -1);
-  b.garrison.push(DEFENDER_HP + pay(world));
+  const troop = b ? troopOf(b.def) : '';
+  if (!b || b.player !== 1 || !troop || !b.claimed) return 'Only manned towers can be reinforced';
+  if (b.garrison.length + awayFrom(world, b) >= b.def.capacity) return 'The tower is full';
+  if (hq.availableOut(troop) <= 0) return `No ${troop}s in the headquarters`;
+  add(hq.stockOut, troop, -1);
+  b.garrison.push((troop === 'archer' ? ARCHER_HP : DEFENDER_HP) + pay(world));
   return '';
 }
 
@@ -211,6 +230,145 @@ export function retire(world, s, survived) {
   s.pathPos = 0;
   if (!survived) return;
   add(world.hq(s.player).stockOut, 'soldier', 1);
+}
+
+// --- Watchtowers ------------------------------------------------------------------
+const isSoldier = (s) => s.role === 'soldier' && !s.retired && s.state !== S.INSIDE;
+
+function fall(world, s) {
+  retire(world, s, false);
+  const stat = s.player === 1 ? 'yourKilled' : 'enemyKilled';
+  world.stats[stat] = (world.stats[stat] || 0) + 1;
+}
+
+function shoot(world) {
+  for (const b of world.buildings) {
+    if (b.kind !== 'watch' || !b.claimed || b.razed || b.demolished) continue;
+    for (let k = 0; k < b.garrison.length; k++) {
+      let best = null;
+      let bestD = b.def.range ** 2 + 1;
+      for (const s of world.settlers) {
+        if (!isSoldier(s) || s.player === b.player) continue;
+        const d = world.dist2(s.cell, b.cell);
+        if (d < bestD) { bestD = d; best = s; }
+      }
+      if (!best) break;
+      world.shots.push({ from: b.cell, to: best.cell });
+      if (--best.hp <= 0) fall(world, best);
+    }
+  }
+}
+
+// --- Sorties ----------------------------------------------------------------------
+const INCOMING = [S.ATTACKING, S.FIGHTING, S.SKIRMISH];
+/** An enemy soldier on the attack (not one of another tower's defenders, nor one going home). */
+const isIntruder = (s, player) => isSoldier(s) && s.player !== player && s.post < 0 && INCOMING.includes(s.state);
+
+function sendSorties(world) {
+  for (const b of world.buildings) {
+    if (b.kind !== 'military' || !b.claimed || b.razed || b.demolished || b.garrison.length < 2) continue;
+    if (!world.settlers.some((s) => isIntruder(s, b.player) && world.dist2(s.cell, b.cell) <= SORTIE_RANGE ** 2)) continue;
+    b.garrison.sort((p, q) => q - p); // the fittest go out, one stays to hold the tower
+    for (const hp of b.garrison.splice(0, b.garrison.length - 1)) {
+      const s = world._spawn(b.door);
+      s.role = 'soldier';
+      s.player = b.player;
+      s.hp = hp;
+      s.post = b.id;
+      s.state = S.INTERCEPT;
+    }
+  }
+}
+
+/** Is this soldier's tower still standing and still theirs? */
+function holds(world, s) {
+  const b = world.buildings[s.post];
+  return !b.razed && !b.demolished && b.player === s.player;
+}
+
+function abandon(world, s) {
+  s.post = -1;
+  s.foe = -1;
+  goHome(world, s);
+}
+
+/** Tower soldiers pick an enemy, walk up to them and engage; with nobody left in reach they go back. */
+function chase(world) {
+  for (const s of world.settlers) {
+    if (s.retired || s.post < 0 || (s.state !== S.INTERCEPT && s.state !== S.TO_POST)) continue;
+    if (!holds(world, s)) { abandon(world, s); continue; }
+    if (s.progress > 0 && s.isMoving()) continue; // change course only between steps
+    if (world.tick % ROUND_TICKS !== 0 && s.isMoving()) continue;
+    const tower = world.buildings[s.post];
+    // enemies nobody is fighting yet come first, then the nearest
+    let foe = null;
+    let best = Infinity;
+    for (const e of world.settlers) {
+      if (!isIntruder(e, s.player) || world.dist2(e.cell, tower.cell) > LEASH ** 2) continue;
+      const score = world.dist2(s.cell, e.cell) + (e.state === S.SKIRMISH ? 10000 : 0);
+      if (score < best) { best = score; foe = e; }
+    }
+    if (foe && world.dist2(s.cell, foe.cell) <= 2) {
+      s.state = S.SKIRMISH;
+      s.foe = foe.id;
+      s.halt();
+      if (foe.state !== S.SKIRMISH) { foe.state = S.SKIRMISH; foe.halt(); }
+      continue;
+    }
+    const p = foe && world.paths.find(s.cell, foe.cell);
+    if (p) {
+      s.state = S.INTERCEPT;
+      s.foe = foe.id;
+      s.setPath(p);
+    } else if (s.state !== S.TO_POST) {
+      const back = world.paths.find(s.cell, tower.door);
+      if (back === null) { abandon(world, s); continue; }
+      s.state = S.TO_POST;
+      s.foe = -1;
+      s.setPath(back);
+    }
+  }
+}
+
+/** A tower soldier arrives back and steps inside. */
+export function returnToPost(world, s) {
+  const b = world.buildings[s.post];
+  if (!holds(world, s) || b.garrison.length >= b.def.capacity) { abandon(world, s); return; }
+  b.garrison.push(s.hp);
+  s.post = -1;
+  retire(world, s, false);
+}
+
+/** Fights in the open. Each attacker trades blows with one defender; any others strike for free. */
+function runSkirmishes(world) {
+  const fighting = world.settlers.filter((s) => !s.retired && s.state === S.SKIRMISH);
+  if (fighting.length === 0) return;
+  const attackers = fighting.filter((s) => s.post < 0);
+  const defenders = fighting.filter((s) => s.post >= 0);
+  for (const a of attackers) {
+    defenders.filter((d) => d.foe === a.id && !d.retired).forEach((d, k) => {
+      if (a.retired) return;
+      if (k === 0) {
+        // the tower's soldiers charge, so they get the first blow
+        if (world.rng.next() < HIT_CHANCE) a.hp--;
+        if (a.hp > 0 && world.rng.next() < HIT_CHANCE) d.hp--;
+      } else if (world.rng.next() < HIT_CHANCE) a.hp--;
+      if (d.hp <= 0) fall(world, d);
+      if (a.hp <= 0) fall(world, a);
+    });
+  }
+  // whoever has nobody left to fight moves on
+  for (const d of defenders) {
+    const foe = world.settlers[d.foe];
+    if (!d.retired && (!foe || foe.retired || foe.state !== S.SKIRMISH)) d.state = S.INTERCEPT;
+  }
+  for (const a of attackers) {
+    if (a.retired || defenders.some((d) => !d.retired && d.state === S.SKIRMISH && d.foe === a.id)) continue;
+    const p = world.paths.find(a.cell, world.buildings[a.target].door);
+    if (p === null) { goHome(world, a); continue; }
+    a.state = S.ATTACKING;
+    a.setPath(p);
+  }
 }
 
 function defendersOf(world, b) {
@@ -245,7 +403,7 @@ function runFights(world) {
       if (world.rng.next() < HIT_CHANCE) defs[i].hp--;
       if (defs[i].hp > 0 && world.rng.next() < HIT_CHANCE) att[i].hp--;
     }
-    for (const a of att) if (a.hp <= 0) { a.retired = true; a.state = S.INSIDE; a.path = []; a.pathPos = 0; }
+    for (const a of att) if (a.hp <= 0) retire(world, a, false);
     const lost = defs.filter((d) => d.hp <= 0).length;
     writeBack(world, b, defs);
     if (lost > 0) world.stats[att[0].player === 1 ? 'enemyKilled' : 'yourKilled'] = (world.stats[att[0].player === 1 ? 'enemyKilled' : 'yourKilled'] || 0) + lost;
@@ -272,13 +430,19 @@ function capture(world, b, winners) {
     world.recomputeTerritory();
     return;
   }
-  // an ordinary building is destroyed, not taken over
+  // an ordinary building (or a watchtower) is destroyed, not taken over
   if (b.kind !== 'military') {
+    // your archer is lost with their watchtower; other workers get away
+    if (b.kind === 'watch' && b.workerId >= 0) {
+      world.settlers[b.workerId].retired = true;
+      b.workerId = -1;
+    }
+    const yours = b.player === 1;
     remove(world, b);
     b.razed = true;
     world.recomputeTerritory();
     for (const w of winners) goHome(world, w);
-    world.messages.push(`You destroyed the enemy ${name}`);
+    world.messages.push(yours ? `The enemy destroyed your ${name}!` : `You destroyed the enemy ${name}`);
     return;
   }
   // a tower: the winners move in (up to its capacity), the rest go home

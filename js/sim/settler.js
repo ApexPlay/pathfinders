@@ -14,6 +14,9 @@ export const S = {
   ATTACKING: 8,    // soldier marching on an enemy building
   FIGHTING: 9,     // soldier fighting at the enemy's door
   GOING_HOME: 10,  // surviving soldier walking back to the headquarters
+  INTERCEPT: 11,   // tower soldier marching out to meet an enemy
+  SKIRMISH: 12,    // soldier (either side) fighting in the open
+  TO_POST: 13,     // tower soldier walking back to their tower
 };
 
 export const STEP_TICKS = 3;
@@ -42,6 +45,8 @@ export class Settler {
     this.player = 1;       // 1 = you, 2 = the enemy
     this.hp = 0;           // soldiers only
     this.target = -1;      // building a soldier is attacking
+    this.post = -1;        // guard tower a soldier has marched out of
+    this.foe = -1;         // enemy settler that soldier is after
     this.retired = false;  // gone from the game (dead, or moved into a building)
   }
 
@@ -55,11 +60,19 @@ export class Settler {
 
   isMoving() { return this.pathPos < this.path.length; }
 
+  /** Stops walking: finishes the step under way, if any, and goes no further. */
+  halt() {
+    this.path = this.path.slice(0, this.pathPos + (this.progress > 0 ? 1 : 0));
+    if (!this.isMoving()) this.toCell = this.fromCell = this.cell;
+  }
+
   /** One tick of walking. Without `wear` it is plain ground all the way. */
   advance(wear) {
     if (!this.isMoving()) return;
     // only carriers are quicker on a path; the ground ahead sets the pace
-    this.pace = PACE[wear && this.role === 'carrier' ? wear.level(this.toCell) : 0];
+    // (tower soldiers hurry out, so they can catch whoever is passing)
+    this.pace = this.state === S.INTERCEPT ? PACE[1]
+      : PACE[wear && this.role === 'carrier' ? wear.level(this.toCell) : 0];
     this.progress += this.pace;
     if (this.progress < STEP_LENGTH) return;
     this.progress -= STEP_LENGTH; // the remainder carries into the next step

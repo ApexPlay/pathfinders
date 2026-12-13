@@ -2,9 +2,9 @@
 //
 // A finished building gives back 70% of its materials and of the goods inside
 // it (each good rounded down); a construction site gives back everything that
-// was delivered. Tools and soldiers always come back in full. Losing a guard
+// was delivered. Tools, soldiers and archers always come back in full. Losing a guard
 // tower shrinks your land, and buildings that lose it go too, with no refund.
-import { needsTool, goodName } from '../data.js';
+import { needsTool, goodName, troopOf, isTroop } from '../data.js';
 import { add } from './building.js';
 import { S } from './settler.js';
 import { GRASS } from './map.js';
@@ -20,7 +20,7 @@ export function canDemolish(world, id) {
   if (world.result) return 'The game is over';
   if (b.player !== 1) return "You can't demolish an enemy building";
   if (b.id === world.hqId) return "You can't demolish your headquarters";
-  const underAttack = world.settlers.some((s) => !s.retired && s.player !== 1 && s.state === S.FIGHTING && s.target === b.id);
+  const underAttack = world.settlers.some((s) => !s.retired && s.player !== 1 && (s.state === S.FIGHTING || s.state === S.SKIRMISH) && s.target === b.id);
   if (underAttack) return "You can't demolish a building under attack";
   return '';
 }
@@ -74,12 +74,13 @@ export function refundFor(world, b) {
   for (const good in b.cost) give(good, refund(b.cost[good]));
   const inside = { ...b.stockIn };
   for (const good in b.stockOut) add(inside, good, b.stockOut[good]);
-  for (const good in inside) give(good, good === 'soldier' ? inside[good] : refund(inside[good]));
+  for (const good in inside) give(good, isTroop(good) ? inside[good] : refund(inside[good]));
   const s = b.workerId >= 0 ? world.settlers[b.workerId] : null;
   if (s && s.carrying) give(s.carrying, 1);
-  if (b.kind === 'military') {
-    // manned: the garrison walks out. Not yet: the soldier on the way there.
-    give('soldier', b.claimed ? b.garrison.length : (s ? 1 : 0));
+  if (troopOf(b.def)) {
+    // manned: the garrison walks out. Not yet: the soldier or archer on the way there.
+    // (Soldiers out on a sortie walk back to the headquarters by themselves.)
+    give(troopOf(b.def), b.claimed ? b.garrison.length : (s ? 1 : 0));
   } else if (s && needsTool(b.def)) {
     give(s.tool, 1);
   }
