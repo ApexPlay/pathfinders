@@ -551,6 +551,129 @@ console.log('Military');
     'a save with attack commands loads the same game');
 }
 
+console.log('Archers and watchtowers');
+{
+  const w = new World(20261212);
+  w.enemy.nextRaid = Infinity;
+  const hq = w.hq();
+  const run = (s) => { for (let i = 0; i < ticks(s); i++) w.step(); };
+  const put = (type) => {
+    const s = findSpot(w, type);
+    check(w.place(type, s[0], s[1]) === '', `placed ${type}`);
+    return w.buildings[w.buildings.length - 1];
+  };
+  hq.stockOut.plank = 60;
+  hq.stockOut.stone = 40;
+  const tower = put('watchtower');
+  run(60);
+  check(tower.constructed && !tower.claimed && tower.needs === 'archer', 'a watchtower waits for an archer');
+  const land = w.territory.ownedCount(1);
+  const range = put('archery_range');
+  hq.stockOut.bread = 20;
+  run(150);
+  check(range.constructed && (w.stats.archer || 0) >= 2, 'the archery range trains archers');
+  check(tower.claimed && tower.garrison.length === 1, 'an archer mans the watchtower');
+  check(w.territory.ownedCount(1) === land, 'a watchtower claims no land');
+  w.queue({ type: 'reinforce', id: tower.id });
+  w.step();
+  check(tower.garrison.length === 2, 'a second archer joins');
+
+  // an enemy soldier standing in range is shot
+  const foe = w._spawn(tower.door);
+  Object.assign(foe, { role: 'soldier', player: 2, hp: 3, state: S.FIGHTING, target: w.hqId });
+  foe.state = S.IDLE;
+  run(5);
+  check(foe.retired && w.stats.enemyKilled === 1, 'two archers kill an enemy soldier');
+
+  const had = w.stored('archer');
+  w.queue({ type: 'demolish', id: tower.id });
+  w.step();
+  check(w.stored('archer') === had + 2, 'demolishing returns both archers');
+
+  // raiders overrun a watchtower and it is razed
+  const second = put('watchtower');
+  hq.stockOut.archer = 1;
+  run(90);
+  check(second.claimed, 'the second watchtower is manned');
+  const archer = w.settlers[second.workerId];
+  w.enemy.pool = 6;
+  w.enemy.raids = 4;
+  w.enemy.nextRaid = w.tick + 1;
+  run(120);
+  check(second.razed && archer.retired, 'a raid razes a watchtower, archer and all');
+}
+
+console.log('Sorties');
+{
+  /** A manned tower of yours holding `n` soldiers, with enemies sent at the headquarters from beside it. */
+  const scene = (n, enemies) => {
+    const w = new World(20261212);
+    w.enemy.nextRaid = Infinity;
+    w.enemy.nextBuild = Infinity;
+    const spot = findSpot(w, 'guard_tower');
+    w.place('guard_tower', spot[0], spot[1]);
+    const tower = w.buildings[w.buildings.length - 1];
+    for (let i = 0; i < ticks(90); i++) w.step();
+    while (tower.garrison.length < n) tower.garrison.push(4);
+    const foes = [];
+    for (let k = 0; k < enemies; k++) {
+      const s = w._spawn(tower.door);
+      Object.assign(s, { role: 'soldier', player: 2, hp: 3, target: w.hqId, state: S.ATTACKING });
+      s.setPath(w.paths.find(s.cell, w.hq().door));
+      foes.push(s);
+    }
+    return { w, tower, foes };
+  };
+  const out = (w, t) => w.settlers.filter((s) => !s.retired && s.post === t.id).length;
+  const run = (w, s) => { for (let i = 0; i < ticks(s); i++) w.step(); };
+
+  const a = scene(3, 1);
+  run(a.w, 1);
+  check(a.tower.garrison.length === 1 && out(a.w, a.tower) === 2, 'a tower of three sends two out and keeps one');
+  a.w.queue({ type: 'reinforce', id: a.tower.id });
+  a.w.step();
+  check(a.tower.garrison.length === 1, 'soldiers who are out keep their places');
+  run(a.w, 40);
+  check(a.foes[0].retired && a.tower.garrison.length === 3 && out(a.w, a.tower) === 0, 'they kill the passer-by and go back in');
+
+  const b = scene(1, 1);
+  run(b.w, 1);
+  check(out(b.w, b.tower) === 0, 'a lone soldier stays inside');
+
+  const c = scene(2, 4);
+  run(c.w, 60);
+  check(c.foes.some((f) => !f.retired || c.w.stats.enemyKilled) && out(c.w, c.tower) === 0, 'an outnumbered sortie ends one way or the other');
+
+  const d = scene(3, 1);
+  run(d.w, 1);
+  d.foes[0].retired = true;
+  const before = d.w.stored('soldier');
+  d.w.queue({ type: 'demolish', id: d.tower.id });
+  run(d.w, 60);
+  check(out(d.w, d.tower) === 0 && d.w.stored('soldier') === before + 3, 'soldiers out when their tower goes walk home');
+
+  // the enemy's towers do the same
+  const w = new World(20261212);
+  const et = w.buildings.find((q) => q.player === 2 && q.kind === 'military');
+  w.hq().stockOut.soldier = 4;
+  w.queue({ type: 'attack', target: et.id, count: 4 });
+  let sortied = false;
+  for (let i = 0; i < ticks(90); i++) { w.step(); if (out(w, et) > 0) sortied = true; }
+  check(sortied, 'enemy towers send soldiers out too');
+
+  // a game saved in the middle of a sortie carries on the same
+  const x = new World(42);
+  x.hq().stockOut.soldier = 6;
+  x.queue({ type: 'attack', target: x.buildings.find((q) => q.player === 2 && q.kind === 'military').id, count: 6 });
+  let n = 0;
+  while (!x.settlers.some((s) => s.state === S.SKIRMISH) && n++ < ticks(90)) x.step();
+  check(x.settlers.some((s) => s.state === S.SKIRMISH), 'the two sides meet in the open');
+  const y = loadSave(JSON.parse(JSON.stringify(makeSave(x))));
+  for (let i = 0; i < ticks(30); i++) { x.step(); y.step(); }
+  const state = (q) => q.settlers.filter((s) => !s.retired && s.role === 'soldier').map((s) => [s.cell, s.hp, s.state].join(':')).join();
+  check(state(x) === state(y) && JSON.stringify(x.stats) === JSON.stringify(y.stats), 'and a save loads mid-fight');
+}
+
 console.log('Other seeds');
 for (const seed of [1, 42, 777, 123456, 99999]) {
   const w = buildTown(seed);
@@ -633,6 +756,8 @@ console.log('Demolishing');
   }
   check(!!outside, 'built a house on the land only the tower holds');
   const land = w.territory.ownedCount(1);
+  const range = put('archery_range');
+  hq.stockOut.bread = 20;
   const soldiers = hq.stockOut.soldier;
   const houseStone = () => hq.stockOut.stone;
   const stone = houseStone();
