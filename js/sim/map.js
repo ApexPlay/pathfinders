@@ -11,6 +11,9 @@ export const ROCK_STONE = 4;  // stone one rock pile gives
 export const COAL = 1;
 export const IRON = 2;
 export const COPPER = 3;
+export const GOLD = 4;
+export const GOLD_SEAMS = 3; // at least this many on every island, all away from the start
+export const START_GAME = 4; // herds within reach of the start
 export const START_SEAMS = 2; // seams of each kind every island offers inside the starting land
 export const START_SHOALS = 5; // shoals beside the starting land, where it reaches water
 export const NEIGHBORS = [[1, 0], [-1, 0], [0, 1], [0, -1]];
@@ -27,6 +30,7 @@ export class GameMap {
     this.deposits = new Uint8Array(n); // 0 = none, COAL, IRON or COPPER; only on mountain cells a mine fits on
     this.rich = new Uint8Array(n);     // 1 = that deposit is a rich one
     this.fish = new Uint8Array(n);   // 1 = a shoal in this water cell, next to the shore
+    this.game = new Uint8Array(n);   // 1 = wild deer graze on this grass cell
     this.version = 0;                // bumps whenever trees or rocks change
   }
 
@@ -172,6 +176,71 @@ export class GameMap {
       if (shoalsNearStart >= START_SHOALS) break;
       this.fish[i] = 1;
       shoalsNearStart++;
+    }
+  }
+
+  /** A few rich-looking yellow seams, well away from the starting land: worth expanding for. */
+  placeGold(seed, center) {
+    const rng = new Rng(seed ^ 0x601d);
+    const cx = center % this.width;
+    const cy = (center / this.width) | 0;
+    const far = (x, y) => Math.hypot(x - cx, y - cy);
+    const mountains = [];
+    const meadows = [];
+    for (let y = 2; y < this.height - 3; y++) {
+      for (let x = 2; x < this.width - 3; x++) {
+        const d = far(x, y);
+        if (d < 12) continue;
+        if (this.mineable(x, y)) mountains.push([rng.next(), x, y]);
+        else if (d < 20 && this.isGrass(x, y) && this.isGrass(x + 1, y + 1)) meadows.push([rng.next(), x, y]);
+      }
+    }
+    mountains.sort((a, b) => a[0] - b[0]);
+    meadows.sort((a, b) => a[0] - b[0]);
+    let n = 0;
+    for (const [, x, y] of [...mountains, ...meadows]) {
+      if (n >= GOLD_SEAMS) break;
+      const i = this.idx(x, y);
+      // do not bury a door, or a seam that is already someone's only one
+      if (!this.isGrass(x + 1, y + 1) || this.deposits[i]) continue;
+      if (this.terrain[i] !== MOUNTAIN) {
+        if (!this.isGrass(x, y) || (this.inBounds(x - 1, y - 1) && this.deposits[this.idx(x - 1, y - 1)])) continue;
+        this.terrain[i] = MOUNTAIN;
+        this.trees[i] = this.rocks[i] = 0;
+      }
+      this.trees[this.idx(x + 1, y + 1)] = this.rocks[this.idx(x + 1, y + 1)] = 0;
+      this.deposits[i] = GOLD;
+      this.rich[i] = rng.next() < 0.5 ? 1 : 0;
+      n++;
+    }
+    this.version++;
+  }
+
+  /** Herds of deer on grass at the edges of the forests, with a few sure to be near the start. */
+  placeGame(seed, owned) {
+    const rng = new Rng(seed ^ 0x0dee7);
+    const herds = new Noise(seed + 505, 0.15, 2);
+    const nearStart = [];
+    let near = 0;
+    for (let y = 1; y < this.height - 1; y++) {
+      for (let x = 1; x < this.width - 1; x++) {
+        const i = this.idx(x, y);
+        if (!this.isClear(i)) continue;
+        let woods = 0;
+        for (let dy = -2; dy <= 2; dy++) {
+          for (let dx = -2; dx <= 2; dx++) if (this.inBounds(x + dx, y + dy) && this.trees[this.idx(x + dx, y + dy)]) woods++;
+        }
+        if (woods > 0 && herds.get(x, y) > 0.08 && rng.next() < 0.14) this.game[i] = 1;
+        if (!owned(x, y)) continue;
+        if (this.game[i]) near++;
+        else nearStart.push([-woods + rng.next(), i]);
+      }
+    }
+    nearStart.sort((a, b) => a[0] - b[0]);
+    for (const [, i] of nearStart) {
+      if (near >= START_GAME) break;
+      this.game[i] = 1;
+      near++;
     }
   }
 

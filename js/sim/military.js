@@ -12,6 +12,7 @@ import { FIRST_BUILD, trainingTime, updateEnemyTown } from './enemy.js';
 
 export const DEFENDER_HP = 4;
 export const ATTACKER_HP = 3;
+export const GOLD_HP = 2;    // what a paid soldier has on top, attacking or defending
 const ROUND_TICKS = 5;      // fights advance every 5 ticks (half a second)
 const HIT_CHANCE = 0.5;
 export const MILITIA = 3;   // the headquarters always has a few militia
@@ -152,6 +153,14 @@ function launchRaid(world) {
   world.messages.push(`Enemy soldiers are marching on your ${target.name}!`);
 }
 
+/** Pays one of your soldiers a piece of gold if there is any; returns the extra hit points it buys. */
+function pay(world) {
+  const src = world.sourceOf('gold');
+  if (!src) return 0;
+  add(src.stockOut, 'gold', -1);
+  return GOLD_HP;
+}
+
 /** Player command: send up to `count` soldiers from the headquarters to attack `targetId`. */
 export function attack(world, targetId, count) {
   const t = world.buildings[targetId];
@@ -162,7 +171,7 @@ export function attack(world, targetId, count) {
   let sent = 0;
   for (let k = 0; k < n; k++) {
     const s = spawnSoldier(world, 1, hq, t);
-    if (s) sent++;
+    if (s) { sent++; s.hp += pay(world); }
     else { world.settlers[world.settlers.length - 1].retired = true; }
   }
   if (sent === 0) return "Your soldiers can't reach it";
@@ -179,7 +188,7 @@ export function reinforce(world, id) {
   if (b.garrison.length >= b.def.capacity) return 'The tower is full';
   if (hq.availableOut('soldier') <= 0) return 'No soldiers in the headquarters';
   add(hq.stockOut, 'soldier', -1);
-  b.garrison.push(DEFENDER_HP);
+  b.garrison.push(DEFENDER_HP + pay(world));
   return '';
 }
 

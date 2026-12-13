@@ -30,10 +30,13 @@ maps, text and interface. Never use or trace assets from the original games.
   - **Fisher:** fishes from the shore beside the shoals you can see in the water.
   - **Farm:** sows fields, waits for them to ripen, harvests grain.
   - **Mill:** grinds grain into flour. **Bakery:** bakes flour into bread.
+  - **Hunter:** hunts the deer that graze by the forests, for meat.
   - **Pig Farm:** raises pigs on grain. **Butcher:** turns a pig into two pieces of meat.
   - **Coal / Iron / Copper Mine:** built on a seam you can see on the mountainside
     (black lumps are coal, silver is iron, rust is copper). Seams with many lumps are rich
     and dig faster. The miner eats bread, meat or fish to dig, and digs 20% faster on bread.
+  - **Gold Mine:** gold seams are yellow, rare and outside your starting land.
+    Each soldier you send out or post to a tower is paid 1 gold and fights tougher.
   - **Smelter:** iron ore + coal become iron. **Toolsmith:** copper + planks become tools.
   - **Weaponsmith:** iron + coal become swords. **Barracks:** a sword + bread train a soldier. **Guard Tower:** needs a trained soldier to claim land (holds 3).
   - **The enemy** (blue) lives on the far side of the island with a stronghold and two towers. Its town grows: a new building every few minutes, and more towers pushing towards you. Send soldiers to destroy its buildings (without a barracks it cannot train; without a farm it trains more slowly), though it rebuilds in time. It raids you every few minutes after the first 12. Tap an enemy building and press Send to attack; capture the stronghold to win. Use the Enemy button to jump there.

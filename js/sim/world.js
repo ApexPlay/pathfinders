@@ -66,6 +66,8 @@ export class World {
     const mine = (x, y) => this.territory.ownerAt(x, y) === 1;
     this.map.placeDeposits(this.seed, start, mine);
     this.map.placeFish(this.seed, mine);
+    this.map.placeGold(this.seed, start);
+    this.map.placeGame(this.seed, mine);
   }
 
   get width() { return this.map.width; }
@@ -189,6 +191,7 @@ export class World {
       if (s.cell === cell || s.toCell === cell) return 'Someone is standing there';
     }
     if (this.paths.find(this.hq().door, m.idx(x + 1, y + 1)) === null) return "Settlers can't reach that spot";
+    if (def.resource === 'game' && !this._hasGame(x, y, def.radius)) return 'Needs deer nearby';
     if (def.resource === 'fish' && !this._hasShore(x, y, def.radius)) return 'Needs fish nearby';
     return '';
   }
@@ -216,6 +219,7 @@ export class World {
     this.occupancy.set(b.cell, b.id);
     this.occupancy.set(b.door, b.id);
     this.paths.setBlocked(b.cell, true);
+    this.map.game[b.cell] = this.map.game[b.door] = 0; // the deer move off
     this.wear.clear(b.cell); // a building replaces any path under it
     this.buildingsVersion++;
     return b;
@@ -272,6 +276,18 @@ export class World {
       for (let dx = -r; dx <= r; dx++) {
         if (dx * dx + dy * dy > r * r || !m.isGrass(x + dx, y + dy)) continue;
         if (m.nextToFish(x + dx, y + dy)) return true;
+      }
+    }
+    return false;
+  }
+
+  _hasGame(x, y, r) {
+    const m = this.map;
+    for (let dy = -r; dy <= r; dy++) {
+      for (let dx = -r; dx <= r; dx++) {
+        if (dx * dx + dy * dy > r * r || !m.inBounds(x + dx, y + dy)) continue;
+        const i = m.idx(x + dx, y + dy);
+        if (m.game[i] && m.isClear(i) && !this.occupancy.has(i)) return true;
       }
     }
     return false;
@@ -439,6 +455,7 @@ export class World {
   _isWorkTarget(b, i) {
     if (b.def.resource === 'tree') return this.map.trees[i] > 0;
     if (b.def.resource === 'rock') return this.map.rocks[i] > 0;
+    if (b.def.resource === 'game') return this.map.game[i] > 0 && this.map.isClear(i);
     if (b.def.resource === 'fish') return this.map.isClear(i) && this.map.nextToFish(i % this.map.width, (i / this.map.width) | 0);
     if (b.kind === 'farm') return this._isFarmTarget(b, i);
     if (b.kind === 'plant') return this.map.isClear(i) && this.wear.level(i) < FAINT && this.dist2(i, b.cell) >= 4 && !this._nextToBuilding(i);
@@ -588,7 +605,7 @@ export class World {
     this.reserved.delete(target);
     if (b.def.resource === 'tree' && this.map.takeTree(target)) s.carrying = b.def.output;
     if (b.def.resource === 'rock' && this.map.takeRock(target)) s.carrying = b.def.output;
-    if (b.def.resource === 'fish') s.carrying = b.def.output;
+    if (b.def.resource === 'fish' || b.def.resource === 'game') s.carrying = b.def.output;
     if (b.kind === 'farm') this._tendField(s, b, target);
     if (b.kind === 'plant' && this.map.isClear(target) && !this.occupancy.has(target)) {
       this.map.plantTree(target);

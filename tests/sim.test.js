@@ -4,7 +4,7 @@ import { World, TICKS_PER_SECOND } from '../js/sim/world.js';
 import { makeSave, loadSave } from '../js/sim/save.js';
 import { demolish, canDemolish, doomedBy } from '../js/sim/demolish.js';
 import { toWorld, toCell } from '../js/view/iso.js';
-import { GRASS, WATER, MOUNTAIN, COAL, IRON, COPPER, START_SEAMS } from '../js/sim/map.js';
+import { GRASS, WATER, MOUNTAIN, COAL, IRON, COPPER, GOLD, GOLD_SEAMS, START_SEAMS } from '../js/sim/map.js';
 import { S, Settler, STEP_TICKS } from '../js/sim/settler.js';
 import { Wear, TREAD, MAX_WEAR, FADE_TICKS, FAINT, TRAIL, TRAIL_WEAR, FAINT_WEAR, SHADES } from '../js/sim/wear.js';
 
@@ -255,6 +255,34 @@ console.log('Meat');
   console.log(`    produced: ${JSON.stringify(w.stats)}`);
   check((w.stats.pig || 0) >= 3 && (w.stats.meat || 0) >= 4, 'grain became pigs, and pigs became meat');
   check(!w.stats.bread && !w.stats.fish && (w.stats.eaten || 0) > 0, 'new settlers eat meat');
+}
+
+console.log('Hunter and gold');
+{
+  let herds = true;
+  let gold = true;
+  for (let seed = 1; seed <= 200; seed++) {
+    const w = new World(seed);
+    const m = w.map;
+    if (![...m.game.keys()].some((i) => m.game[i] && w.territory.owners[i] === 1)) herds = false;
+    const seams = [...m.deposits.keys()].filter((i) => m.deposits[i] === GOLD);
+    if (seams.length < GOLD_SEAMS || seams.some((i) => w.territory.owners[i] === 1)) { gold = false; console.log(`    seed ${seed}: ${seams.length} gold seams`); }
+  }
+  check(herds, 'every island has deer inside the starting land');
+  check(gold, 'every island has gold, all outside the starting land');
+  const w = new World(20261212);
+  w.enemy.nextRaid = Infinity;
+  const spot = findSpot(w, 'hunter');
+  check(!!spot && w.place('hunter', spot[0], spot[1]) === '', 'placed hunter');
+  for (let i = 0; i < ticks(4 * 60); i++) w.step();
+  check((w.stats.meat || 0) >= 2, 'the hunter brought back meat');
+  const target = w.buildings.find((b) => b.player === 2 && b.typeId === 'guard_tower');
+  w.hq().stockOut.soldier = 2;
+  w.hq().stockOut.gold = 1;
+  w.queue({ type: 'attack', target: target.id, count: 2 });
+  w.step();
+  const hp = w.settlers.filter((s) => s.role === 'soldier' && s.player === 1).map((s) => s.hp).sort();
+  check(hp.join() === '3,5' && w.hq().stockOut.gold === 0, 'one piece of gold makes one soldier tougher');
 }
 
 console.log('Ore seams');

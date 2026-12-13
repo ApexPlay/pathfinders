@@ -2,7 +2,7 @@
 // It never changes during a game, so it is painted once into square "chunks"
 // (off-screen images) as they come into view, then stamped each frame. Painting
 // a chunk can be as detailed as we like because it only happens once.
-import { GRASS, WATER, MOUNTAIN, COAL, IRON, NEIGHBORS } from '../sim/map.js';
+import { GRASS, WATER, MOUNTAIN, COAL, IRON, GOLD, NEIGHBORS } from '../sim/map.js';
 import { TILE_W, TILE_H, toWorld, diamond } from './iso.js';
 import * as art from './art.js';
 
@@ -209,6 +209,7 @@ export class Ground {
   _seam(c, x, y, px, py, kind, rich) {
     const [edge, body, shine] = kind === COAL ? ['#000000', '#17171c', '#8d93a8']
       : kind === IRON ? ['#3d4654', '#cfd8e6', '#ffffff'] // silver
+      : kind === GOLD ? ['#7a5200', '#ffd21e', '#fffbd0']
         : ['#5a1e08', '#d2611e', '#ffc078'];              // rust
     // spread over the lower front of the mountain, where neighbours don't hide them
     const spots = [[0, 6], [-11, 3], [11, 2], [-4, -5], [7, -7], [-17, 7], [17, 7], [2, -15], [-9, -10]];

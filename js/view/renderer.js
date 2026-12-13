@@ -21,7 +21,7 @@ export const BACKGROUND = art.css(DEEP_WATER);
 const TREE = 0;
 const ROCK = 1;
 const BUILDING = 2;
-const SETTLER = 3;
+const SETTLER = 3, DEER = 9;
 
 function postBody(c, color = BORDER_C) {
   art.softShadow(c, 1, 1, 5, 2, 0.3);
@@ -129,6 +129,14 @@ export class Renderer {
       if (p.x < view.x0 || p.x > view.x1 || p.y < view.y0 || p.y > view.y1) continue;
       items.push([x + y, map.trees[i] > 0 ? TREE : ROCK, i, p.x, p.y]);
     }
+    for (let i = 0; i < map.game.length; i++) {
+      if (!map.game[i] || !map.isClear(i) || world.occupancy.has(i)) continue;
+      const x = i % W;
+      const y = (i / W) | 0;
+      const p = toWorld(x, y);
+      if (p.x < view.x0 || p.x > view.x1 || p.y < view.y0 || p.y > view.y1) continue;
+      items.push([x + y, DEER, i, p.x, p.y]);
+    }
     for (const b of world.buildings) {
       if (b.razed || b.demolished) continue;
       const p = toWorld(b.x, b.y);
@@ -153,6 +161,9 @@ export class Renderer {
           break;
         case ROCK:
           art.drawRock(ctx, it[3], it[4], map.rocks[it[2]], it[2] % W, (it[2] / W) | 0);
+          break;
+        case DEER:
+          art.drawDeer(ctx, it[3], it[4], it[2] % 2 ? 1 : -1);
           break;
         case BUILDING:
           art.drawBuilding(ctx, it[3], it[4], it[2], time, it[2].id === ui.selectedId);

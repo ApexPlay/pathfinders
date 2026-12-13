@@ -216,6 +216,18 @@ export function drawRock(ctx, px, py, amount, cx, cy) {
   stamp(ctx, spr, px, py);
 }
 
+/** A grazing or watchful deer standing at (x, y). `way` is 1 to face right, -1 left. */
+export function drawDeer(c, x, y, way) {
+  softShadow(c, x, y + 1, 9, 3, 0.25);
+  for (const dx of [-5, -2, 3, 6]) line(c, x + dx * way, y - 6, x + dx * way, y, 'rgb(96,62,36)', 1.4);
+  ellipse(c, x, y - 8, 8, 4.4, 'rgb(172,118,66)');
+  ellipse(c, x - 7 * way, y - 9, 2.2, 2.6, 'rgb(240,230,210)');
+  line(c, x + 5 * way, y - 9, x + 9 * way, y - 15, 'rgb(172,118,66)', 3.4);
+  ellipse(c, x + 10 * way, y - 15.5, 3.4, 2.4, 'rgb(186,132,78)');
+  for (const lean of [-2.6, 1.6]) line(c, x + 9 * way, y - 17, x + (9 + lean) * way, y - 23, 'rgb(230,214,180)', 1.1);
+  circle(c, x + 11 * way, y - 16, 0.7, '#201008');
+}
+
 // --- Goods ------------------------------------------------------------------------
 function goodBody(c, good) {
   switch (good) {
@@ -301,6 +313,14 @@ function goodBody(c, good) {
       ellipse(c, -2, -2.5, 6.4, 5, 'rgb(150,44,40)');
       ellipse(c, -2.6, -3.1, 4.6, 3.4, 'rgb(204,82,66)');
       ellipse(c, -3.6, -4, 1.8, 1.2, 'rgba(255,220,200,0.7)');
+      break;
+    }
+    case 'gold': {
+      softShadow(c, 0, 2, 7, 2.6, 0.28);
+      for (const [x, y] of [[-3.6, 1], [3.4, 1.2], [0, -2.4]]) {
+        polyGrad(c, [[x - 4, y + 1.6], [x - 2.4, y - 1.8], [x + 2.4, y - 1.8], [x + 4, y + 1.6]], 'rgb(255,226,80)', 'rgb(176,124,10)');
+        line(c, x - 2, y - 1.4, x + 1.6, y - 1.4, 'rgba(255,255,230,0.85)', 0.9);
+      }
       break;
     }
     case 'coal':
@@ -493,6 +513,8 @@ const STYLES = {
   bakery: { hw: 22, h: 16, roof: 15, wall: [0.76, 0.5, 0.4], roofCol: [0.46, 0.28, 0.2], tex: 'stone' },
   pig_farm: { hw: 24, h: 13, roof: 13, wall: [0.58, 0.42, 0.28], roofCol: [0.74, 0.44, 0.44], tex: 'plank' },
   butcher: { hw: 21, h: 15, roof: 14, wall: [0.82, 0.76, 0.68], roofCol: [0.56, 0.16, 0.16], tex: 'plaster' },
+  gold_mine: { hw: 19, h: 12, roof: 9, wall: [0.5, 0.44, 0.36], roofCol: [0.82, 0.66, 0.18], tex: 'stone' },
+  hunter: { hw: 19, h: 13, roof: 14, wall: [0.5, 0.36, 0.24], roofCol: [0.34, 0.38, 0.2], tex: 'log' },
   coal_mine: { hw: 19, h: 12, roof: 9, wall: [0.38, 0.35, 0.33], roofCol: [0.27, 0.22, 0.2], tex: 'stone' },
   iron_mine: { hw: 19, h: 12, roof: 9, wall: [0.46, 0.4, 0.36], roofCol: [0.52, 0.28, 0.2], tex: 'stone' },
   copper_mine: { hw: 19, h: 12, roof: 9, wall: [0.5, 0.42, 0.34], roofCol: [0.24, 0.48, 0.42], tex: 'stone' },
@@ -783,8 +805,9 @@ function buildingBody(c, typeId) {
       ellipse(c, x, y - 5, 5, 3, 'rgb(236,204,100)');
     }
   }
-  if (typeId === 'coal_mine' || typeId === 'iron_mine' || typeId === 'copper_mine') {
-    const g = typeId === 'coal_mine' ? 'coal' : typeId === 'iron_mine' ? 'ore' : 'copper';
+  if (typeId === 'hunter') drawDeer(c, hw + 9, 8, 1);
+  if (typeId === 'coal_mine' || typeId === 'iron_mine' || typeId === 'copper_mine' || typeId === 'gold_mine') {
+    const g = { coal_mine: 'coal', iron_mine: 'ore', copper_mine: 'copper', gold_mine: 'gold' }[typeId];
     drawGood(c, -hw - 4, 6, g);
     drawGood(c, -hw + 4, 9, g);
     // timber frame around a dark tunnel mouth, and a cart

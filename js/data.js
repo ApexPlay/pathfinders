@@ -41,6 +41,10 @@ export const BUILDINGS = {
     name: 'Fisher', kind: 'gather', cost: { plank: 2 }, worker: 'fisher',
     resource: 'fish', output: 'fish', radius: 7, workTicks: 45, restTicks: 10,
   },
+  hunter: {
+    name: 'Hunter', kind: 'gather', cost: { plank: 2 }, worker: 'hunter',
+    resource: 'game', output: 'meat', radius: 7, workTicks: 55, restTicks: 40,
+  },
   farm: {
     name: 'Farm', kind: 'farm', cost: { plank: 3, stone: 1 }, worker: 'farmer',
     output: 'grain', radius: 5, workTicks: 30, restTicks: 10, maxFields: 6, growTicks: 220,
@@ -75,6 +79,11 @@ export const BUILDINGS = {
     name: 'Copper Mine', kind: 'convert', cost: { plank: 3, stone: 2 }, worker: 'miner',
     onMountain: true, deposit: 3, seam: 'a rusty copper seam',
     eats: true, input: {}, output: 'copper', yield: 2, workTicks: 70, richTicks: 45, hqLimit: 24,
+  },
+  gold_mine: {
+    name: 'Gold Mine', kind: 'convert', cost: { plank: 4, stone: 4 }, worker: 'miner',
+    onMountain: true, deposit: 4, seam: 'a yellow gold seam',
+    eats: true, input: {}, output: 'gold', yield: 1, workTicks: 90, richTicks: 60, hqLimit: 24,
   },
   smelter: {
     name: 'Smelter', kind: 'convert', cost: { plank: 3, stone: 3 }, worker: 'smelter',
@@ -113,6 +122,7 @@ export const GOODS = {
   ore: { name: 'Iron ore', start: 0 },
   iron: { name: 'Iron', start: 0 },
   copper: { name: 'Copper', start: 0 },
+  gold: { name: 'Gold', start: 0 },
   tool: { name: 'Tools', start: 12 },
   sword: { name: 'Swords', start: 0 },
   soldier: { name: 'Soldiers', start: 4 },
