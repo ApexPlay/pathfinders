@@ -13,7 +13,8 @@ names from the Ubisoft/Blue Byte games are used.
 - A new island each game: grass, lakes, mountains, forests and rock fields.
 - A headquarters with starting planks and stone, plus 10 carriers. New carriers
   arrive over time, up to 40 settlers.
-- Five buildings:
+- Buildings:
+  - **Storage:** (3 planks, 1 stone) holds up to 25 surplus items.
   - **Woodcutter:** cuts trees for logs.
   - **Forester:** plants new trees.
   - **Stonecutter:** breaks rocks for stone.
@@ -28,8 +29,9 @@ names from the Ubisoft/Blue Byte games are used.
   - **Guard Tower:** expands your territory once a soldier moves in.
 - Construction sites. Carriers bring the materials, then the building rises.
 - Workers. A free carrier becomes the woodcutter, sawyer and so on.
-- Carriers move goods between buildings, and anything left over goes to the
-  headquarters.
+- Carriers move goods between buildings. Anything left over goes to the nearest
+  Storage with room, or else to the headquarters. Goods come out of a
+  Storage only when nowhere else has them.
 - Territory. You can only build inside your red border.
 - Pause, and speeds of 1x, 2x and 4x.
 - **Autosave:** close the tab and the town is still there next time, on the

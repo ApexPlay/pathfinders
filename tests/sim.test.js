@@ -162,6 +162,53 @@ console.log('Mines, smelter, toolsmith (14 minutes)');
   check(wc.workerId !== -1 && bare.hq().stockOut.tool === 0, 'a tool is used up when a worker starts');
 }
 
+console.log('Storage');
+{
+  const w = new World(20261212);
+  const spot = findSpot(w, 'storage');
+  check(!!spot && w.place('storage', spot[0], spot[1]) === '', 'placed storage');
+  for (let i = 0; i < ticks(90); i++) w.step();
+  const store = w.stores()[0];
+  check(!!store, 'storage gets built');
+  const hq = w.hq();
+  check(hq.stockOut.plank === 27 && hq.stockOut.stone === 13, 'storage costs 3 planks and 1 stone');
+
+  const place = (type) => {
+    const s = findSpot(w, type);
+    w.place(type, s[0], s[1]);
+    return w.buildings[w.buildings.length - 1];
+  };
+  const cutter = place('woodcutter');
+  for (let i = 0; i < ticks(3 * 60); i++) w.step();
+  check((store.stockOut.log || 0) > 0 && (hq.stockOut.log || 0) === 0, 'surplus goes to storage, not the headquarters');
+
+  store.stockOut = { stone: 24 };
+  const logsAtHq = hq.stockOut.log || 0;
+  place('woodcutter');
+  for (let i = 0; i < ticks(3 * 60); i++) w.step();
+  check(store.totalOut() === 25 && (hq.stockOut.log || 0) > logsAtHq,
+    'storage stops at 25 items and the rest goes to the headquarters');
+
+  store.stockOut.plank = 10;
+  const before = hq.stockOut.plank;
+  const first = place('forester');
+  for (let i = 0; i < ticks(60); i++) w.step();
+  check(first.constructed && store.stockOut.plank === 10 && hq.stockOut.plank === before - 2,
+    'storage is left alone while the goods are available elsewhere');
+
+  hq.stockOut.plank = 0;
+  const second = place('forester');
+  for (let i = 0; i < ticks(60); i++) w.step();
+  check(second.constructed && store.stockOut.plank === 8, 'storage is used when nowhere else has the goods');
+
+  hq.stockOut.tool = 0;
+  store.stockOut.tool = 1;
+  const third = place('woodcutter');
+  for (let i = 0; i < ticks(90); i++) w.step();
+  check(third.workerId !== -1 && store.stockOut.tool === 0, 'a tool can come from storage');
+  check(cutter.constructed && w.stored('log') === (store.stockOut.log || 0) + (hq.stockOut.log || 0), 'stock totals include storage');
+}
+
 console.log('Other seeds');
 for (const seed of [1, 42, 777, 123456, 99999]) {
   const w = buildTown(seed);

@@ -145,6 +145,13 @@ export function buildingModel(typeId) {
       extras.flagAt = new THREE.Vector3(-0.3, 1.1, -0.28);
       extras.smokeAt = new THREE.Vector3(-0.235, 0.95, 0.0);
       break;
+    case 'storage':
+      plinth(parts, 0.92, 0.74);
+      timberHouse(parts, 0.72, 0.56, 0.32, C.wood, C.roofBrown, 0.26);
+      for (let k = 0; k < 4; k++) {
+        parts.push({ geo: box(0.13, 0.11, 0.13), m: T(0.47, 0.05 + Math.floor(k / 2) * 0.11, -0.1 + (k % 2) * 0.16), color: C.woodLight });
+      }
+      break;
     case 'woodcutter':
       plinth(parts, 0.76, 0.66);
       timberHouse(parts, 0.6, 0.5, 0.32, C.wood, C.roofGreen, 0.28, { chimney: true });

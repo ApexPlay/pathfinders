@@ -84,9 +84,8 @@ export class Hud {
     this.refreshLeft -= dt;
     if (this.refreshLeft > 0) return;
     this.refreshLeft = 0.25;
-    const hq = w.hq();
-    const shown = Object.keys(GOODS).filter((g) => cnt(hq.stockOut, g) > 0 || (w.stats[g] || 0) > 0 || ['log', 'plank', 'stone', 'tool'].includes(g));
-    const goods = shown.map((g) => `<b>${goodName(g)}</b> ${cnt(hq.stockOut, g)}`).join('&nbsp; ');
+    const shown = Object.keys(GOODS).filter((g) => w.stored(g) > 0 || (w.stats[g] || 0) > 0 || ['log', 'plank', 'stone', 'tool'].includes(g));
+    const goods = shown.map((g) => `<b>${goodName(g)}</b> ${w.stored(g)}`).join('&nbsp; ');
     const secs = Math.floor(w.tick / TICKS_PER_SECOND);
     const clock = `${Math.floor(secs / 60)}:${String(secs % 60).padStart(2, '0')}`;
     this.stock.innerHTML = `${goods}<span class="sep"></span><b>Settlers</b> ${w.settlers.length} (${w.idleCarriers().length} free)<span class="sep"></span>${clock}`;
@@ -104,8 +103,13 @@ export class Hud {
     if (!b.constructed) {
       const need = Object.entries(b.cost).map(([g, n]) => `${goodName(g)} ${cnt(b.delivered, g)}/${n}`);
       lines.push(`Under construction: ${need.join(', ')}`);
-    } else if (b.isStorage) {
+    } else if (b.id === this.world.hqId) {
       lines.push('Storehouse. New carriers come from here.');
+    } else if (b.isStorage) {
+      const held = Object.entries(b.stockOut).filter(([, n]) => n > 0).map(([g, n]) => `${goodName(g)} ${n}`);
+      lines.push('Keeps surplus goods until they are needed.');
+      lines.push(`Space used: ${b.totalOut()}/${b.def.capacity}`);
+      if (held.length) lines.push(`Holding: ${held.join(', ')}`);
     } else {
       lines.push(this.workerStatus(b));
       const list = (d) => Object.entries(d).filter(([, n]) => n > 0).map(([g, n]) => `${goodName(g)} ${n}`).join(', ');

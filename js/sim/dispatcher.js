@@ -1,7 +1,9 @@
 // The heart of the economy. Matches goods waiting for pickup with buildings
 // that need them, and gives each delivery to the nearest idle carrier.
 //   1. Construction sites and workshops that are asking for something come first.
-//   2. Anything left sitting in a workshop is taken to the headquarters.
+//   2. Anything left sitting in a workshop is taken to the nearest Storage
+//      with room (or else to the headquarters).
+// Goods come out of a Storage only when nowhere else has them.
 import { INPUT_CAP, cnt, add } from './building.js';
 import { S } from './settler.js';
 
@@ -11,30 +13,25 @@ export function runDispatcher(world) {
   const idle = world.idleCarriers();
   if (idle.length === 0) return;
   for (const b of world.buildings) {
-    if (b.isStorage) continue;
+    if (b.isStorage && b.constructed) continue;
     const wants = wantsOf(b);
     for (const want in wants) {
       let n = wants[want];
       while (n > 0 && idle.length > 0) {
         // 'food' means bread if there is any, otherwise fish
         const goods = want === 'food' ? ['bread', 'fish'] : [want];
-        let sent = false;
-        for (const good of goods) {
-          const src = nearestSource(world, good, b);
-          if (src && assign(world, idle, src, b, good)) { sent = true; break; }
-        }
-        if (!sent) break;
+        if (!send(world, idle, goods, b)) break;
         n--;
       }
     }
     if (idle.length === 0) return;
   }
-  const store = world.hq();
   for (const b of world.buildings) {
     if (b.isStorage) continue;
     for (const good of Object.keys(b.stockOut)) {
       while (b.availableOut(good) > 0 && idle.length > 0) {
-        if (!assign(world, idle, b, store, good)) break;
+        // picked per item, so a Storage that just filled up is skipped
+        if (!assign(world, idle, b, world.storeFor(b), good)) break;
       }
     }
     if (idle.length === 0) return;
@@ -61,11 +58,25 @@ function wantsOf(b) {
   return wants;
 }
 
-function nearestSource(world, good, dest) {
+// Sends the first of `goods` that can be found to dest. Every source outside
+// Storage is tried for all of them before any Storage is opened.
+function send(world, idle, goods, dest) {
+  for (const fromStorage of [false, true]) {
+    for (const good of goods) {
+      const src = nearestSource(world, good, dest, fromStorage);
+      if (src && assign(world, idle, src, dest, good)) return true;
+    }
+  }
+  return false;
+}
+
+// The headquarters counts as an ordinary source; only Storage buildings are held back.
+function nearestSource(world, good, dest, fromStorage) {
   let best = null;
   let bestD = Infinity;
   for (const b of world.buildings) {
     if (b === dest || b.availableOut(good) <= 0) continue;
+    if ((b.isStorage && b.id !== world.hqId) !== fromStorage) continue;
     const d = world.dist2(b.door, dest.door);
     if (d < bestD) {
       bestD = d;
