@@ -24,11 +24,13 @@ const ROCK = 1;
 const BUILDING = 2;
 const SETTLER = 3, PLANT = 4, DECOR = 5, DEER = 9;
 
+/** A carved boundary stone with a band of the owner's colour. */
 function postBody(c, color = BORDER_C) {
-  art.softShadow(c, 1, 1, 5, 2, 0.3);
-  art.line(c, 0, 0, 0, -9, art.css([0.3, 0.2, 0.12]), 1.8);
-  art.poly(c, [[0.6, -9], [6.5, -7], [0.6, -4.6]], art.css(color));
-  art.circle(c, 0, -9.4, 1.4, art.css([0.95, 0.8, 0.3]));
+  art.softShadow(c, 1.5, 0.5, 6, 2.4, 0.35);
+  art.poly(c, [[-3.4, 0], [-3, -7.6], [0, -9.8], [0, 1.4]], 'rgb(132,126,116)');
+  art.poly(c, [[0, 1.4], [0, -9.8], [3, -7.6], [3.4, 0]], 'rgb(188,180,166)');
+  art.poly(c, [[-3.1, -6], [0, -4.8], [3.1, -6], [3, -3.4], [0, -2.2], [-3, -3.4]], art.css(color));
+  art.outline(c, [[-3.4, 0], [-3, -7.6], [0, -9.8], [3, -7.6], [3.4, 0], [0, 1.4]], 'rgba(40,36,30,0.6)', 0.8);
 }
 
 const DUST_SECONDS = 0.9;
@@ -270,7 +272,7 @@ export class Renderer {
           const path = who === 1 ? border : who === 3 ? allyBorder : enemyBorder;
           path.moveTo(a[0], a[1]);
           path.lineTo(b[0], b[1]);
-          posts.push([(a[0] + b[0]) / 2, (a[1] + b[1]) / 2 + 1, who]);
+          if ((x + y) % 2 === 0) posts.push([(a[0] + b[0]) / 2, (a[1] + b[1]) / 2 + 1, who]); // every other edge
         }
       }
     }
@@ -287,20 +289,23 @@ export class Renderer {
 
   _drawTerritory(ctx, view) {
     if (this.territoryVersion !== this.world.territory.version) this._buildTerritory();
-    ctx.fillStyle = 'rgba(255,244,200,0.07)';
-    ctx.fill(this.tintPath);
-    ctx.strokeStyle = art.css(BORDER_C, 0.5);
-    ctx.lineWidth = 2;
+    // each side's land: a faint wash, and a ribbon along the border
     ctx.lineCap = 'round';
-    ctx.stroke(this.borderPath);
-    ctx.fillStyle = 'rgba(120,150,255,0.10)';
-    ctx.fill(this.enemyTintPath);
-    ctx.strokeStyle = art.css(ENEMY_BORDER_C, 0.55);
-    ctx.stroke(this.enemyBorderPath);
-    ctx.fillStyle = 'rgba(120,230,130,0.09)';
-    ctx.fill(this.allyTintPath);
-    ctx.strokeStyle = art.css(ALLY_BORDER_C, 0.55);
-    ctx.stroke(this.allyBorderPath);
+    ctx.lineJoin = 'round';
+    for (const [wash, tint, border, color] of [
+      ['rgba(255,244,200,0.07)', this.tintPath, this.borderPath, BORDER_C],
+      ['rgba(120,150,255,0.10)', this.enemyTintPath, this.enemyBorderPath, ENEMY_BORDER_C],
+      ['rgba(120,230,130,0.09)', this.allyTintPath, this.allyBorderPath, ALLY_BORDER_C],
+    ]) {
+      ctx.fillStyle = wash;
+      ctx.fill(tint);
+      ctx.strokeStyle = art.css(color, 0.22);
+      ctx.lineWidth = 8;
+      ctx.stroke(border);
+      ctx.strokeStyle = art.css(color, 0.7);
+      ctx.lineWidth = 2.4;
+      ctx.stroke(border);
+    }
     const spr = sprite('post', 10, 14, 5, postBody);
     const sprE = sprite('post2', 10, 14, 5, (c) => postBody(c, ENEMY_BORDER_C));
     const sprA = sprite('post3', 10, 14, 5, (c) => postBody(c, ALLY_BORDER_C));
