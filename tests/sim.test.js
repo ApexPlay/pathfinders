@@ -2,6 +2,7 @@
 // Exits with the number of failed checks (0 = all good).
 import { check, finish, note, section } from './report.js';
 import { missingInputs } from '../js/sim/building.js';
+import { threatened, raidGap, raidTarget, RAID_GAP_WEAK, RAID_GAP_STRONG } from '../js/sim/enemy.js';
 import { World, TICKS_PER_SECOND } from '../js/sim/world.js';
 import { makeSave, loadSave } from '../js/sim/save.js';
 import { demolish, canDemolish, doomedBy } from '../js/sim/demolish.js';
@@ -138,6 +139,7 @@ section('Mines, smelter, toolsmith, weaponsmith, barracks (14 minutes)');
   if (w) {
     w.hq().stockOut.plank = 60; // enough to build everything without a lumber industry
     w.hq().stockOut.stone = 40;
+    w.hq().stockOut.bread = 30;  // so the miners leave the barracks some
     const order = ['fisher', 'farm', 'mill', 'bakery', 'coal_mine', 'iron_mine', 'copper_mine', 'smelter', 'toolsmith', 'weaponsmith', 'barracks'];
     for (const type of order) {
       const spot = findSpot(w, type);
@@ -200,6 +202,56 @@ section('Enemy town');
   for (let i = 0; i < mins(15); i++) plain.step();
   const again = loadSave(JSON.parse(JSON.stringify(makeSave(plain))));
   check(!!again && JSON.stringify(again.enemyStats) === JSON.stringify(plain.enemyStats) && again.buildings.length === plain.buildings.length, 'loading a save regrows the same enemy town');
+}
+
+section('An enemy that reacts');
+{
+  const mins = (m) => ticks(m * 60);
+  const theirs = (w, type) => w.buildings.filter((b) => b.player === 2 && !b.demolished && b.typeId === type);
+
+  const w = new World(20261212);
+  w.enemy.nextRaid = Infinity;
+  for (let i = 0; i < mins(20); i++) w.step();
+  check(!threatened(w) && theirs(w, 'watchtower').length === 0, 'left alone, it does not fortify');
+  const tower = theirs(w, 'guard_tower').find((b) => b.claimed);
+  tower.garrison.length = 1;
+  w.hq(2).stockOut.soldier = 6;
+  for (let i = 0; i < ticks(60); i++) w.step();
+  check(tower.garrison.length === tower.def.capacity, 'it makes good the losses in a tower');
+  check(raidGap(w) === RAID_GAP_WEAK, 'it raids sooner when you are weak');
+  w.hq().stockOut.soldier = 14;
+  check(threatened(w), 'a big army puts it on its guard');
+  for (let i = 0; i < mins(8); i++) w.step();
+  check(theirs(w, 'archery_range').length === 1 && theirs(w, 'watchtower').length >= 1, 'so it builds an archery range and watchtowers');
+  w.hq().stockOut.soldier = 40;
+  check(raidGap(w) === RAID_GAP_STRONG, 'and waits longer to raid a strong army');
+
+  const r = new World(20261212);
+  const put = (x, y, n) => {
+    const b = r._addBuilding('guard_tower', r.map.idx(x, y));
+    b.constructed = true; b.claimed = true; b.garrison = new Array(n).fill(4);
+    return b;
+  };
+  const home = r.hq();
+  put(home.x - 5, home.y, 3);
+  const weak = put(home.x + 5, home.y, 1);
+  check(raidTarget(r) === weak, 'raids pick your least defended tower');
+}
+
+section('Enemy expansion');
+{
+  for (const seed of [20261212, 1, 42, 777]) {
+    const w = new World(seed);
+    w.enemy.nextRaid = Infinity;
+    const land = [];
+    for (let m = 1; m <= 40; m++) {
+      for (let i = 0; i < ticks(60); i++) w.step();
+      if (m % 10 === 0) land.push(w.territory.ownedCount(2));
+    }
+    const towers = w.buildings.filter((b) => b.player === 2 && !b.demolished && b.typeId === 'guard_tower').length;
+    note(`    seed ${seed}: enemy land at 10/20/30/40 minutes ${land.join(', ')}; ${towers} towers`);
+    check(land[2] > land[0], `the enemy expands its territory (seed ${seed})`);
+  }
 }
 
 section('Fish shoals');
@@ -325,6 +377,21 @@ section('What a workshop is waiting for');
   check(missingInputs(mine, foods).join() === 'food', 'a mine with nothing to eat is short of food');
   mine.stockIn.fish = 1;
   check(missingInputs(mine, foods).length === 0, 'and fed, it is short of nothing');
+}
+
+section('Random starts');
+{
+  const spots = new Set();
+  let enemies = 0;
+  for (let seed = 1; seed <= 100; seed++) {
+    const w = new World(seed);
+    spots.add(w.hq().cell);
+    if (w.enemy) enemies++;
+  }
+  note(`    ${spots.size} different starting spots in 100 maps`);
+  check(spots.size > 40, 'the headquarters starts in different places');
+  check(enemies === 100 && new World(2265204391).enemy !== null, 'every map has an enemy');
+  check(new World(5).hq().cell === new World(5).hq().cell, 'the same seed starts in the same place');
 }
 
 section('Ore seams');

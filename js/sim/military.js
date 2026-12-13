@@ -13,7 +13,7 @@
 import { S } from './settler.js';
 import { add, cnt } from './building.js';
 import { troopOf } from '../data.js';
-import { FIRST_BUILD, stockEnemy } from './enemy.js';
+import { FIRST_BUILD, FIRST_EXPAND, stockEnemy, raidTarget, raidGap } from './enemy.js';
 import { remove } from './demolish.js';
 
 export const DEFENDER_HP = 4;
@@ -27,7 +27,6 @@ export const SORTIE_RANGE = 5;   // an enemy this close to a guard tower brings 
 export const LEASH = 8;          // how far from their tower they will chase
 export const MILITIA = 3;   // the headquarters always has a few militia
 const FIRST_RAID = 7200;    // 12 minutes in
-const RAID_EVERY = 2400;    // then every 4 minutes
 const RAID_RESERVE = 1;     // soldiers the enemy keeps home for its towers
 
 export function placeEnemy(world) {
@@ -45,7 +44,7 @@ export function placeEnemy(world) {
   }
   cands.sort((a, b) => b[0] - a[0]);
   let base = -1;
-  for (let k = 0; k < Math.min(cands.length, 60); k++) {
+  for (let k = 0; k < cands.length; k++) {
     const i = cands[k][1];
     if (world.paths.find(home.door, i + W + 1) !== null) { base = i; break; }
   }
@@ -84,7 +83,10 @@ export function placeEnemy(world) {
     towers.push(i);
   }
   m.version++;
-  world.enemy = { hqId: hq.id, raids: 0, nextRaid: FIRST_RAID, nextBuild: FIRST_BUILD };
+  world.enemy = {
+    hqId: hq.id, raids: 0, nextRaid: FIRST_RAID, nextBuild: FIRST_BUILD,
+    wary: false, towers: 2, nextExpand: FIRST_EXPAND, defenderHp: DEFENDER_HP, archerHp: ARCHER_HP,
+  };
   world.recomputeTerritory();
   stockEnemy(world);
 }
@@ -143,22 +145,16 @@ function launchRaid(world) {
   const from = world.buildings[e.hqId];
   const size = Math.min(from.availableOut('soldier') - RAID_RESERVE, 2 + e.raids);
   if (size < 2) { e.nextRaid = world.tick + 600; return; }
-  let target = world.hq();
-  let bestD = Infinity;
-  for (const b of world.buildings) {
-    if (b.player !== 1 || !troopOf(b.def) || !b.claimed) continue;
-    const d = world.dist2(b.cell, from.cell);
-    if (d < bestD) { bestD = d; target = b; }
-  }
+  const target = raidTarget(world);
   let sent = 0;
   for (let k = 0; k < size; k++) {
     const s = spawnSoldier(world, 2, from, target);
     if (s) sent++;
     else { world.settlers[world.settlers.length - 1].retired = true; }
   }
-  e.nextRaid = world.tick + RAID_EVERY;
-  if (sent === 0) return;
+  if (sent === 0) { e.nextRaid = world.tick + 600; return; }
   add(from.stockOut, 'soldier', -sent);
+  e.nextRaid = world.tick + raidGap(world);
   e.raids++;
   world.stats.raids = (world.stats.raids || 0) + 1;
   world.messages.push(`Enemy soldiers are marching on your ${target.name}!`);

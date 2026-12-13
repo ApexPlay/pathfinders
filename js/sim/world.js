@@ -37,7 +37,7 @@ export class World {
     this.rng = new Rng(this.seed ^ 0x9e3779b9);
     this.map = new GameMap(width, height);
     this.map.generate(this.seed);
-    const start = this.map.findStart();
+    const start = this.map.findStart(new Rng(this.seed ^ 0x57a27));
     this.map.prepareStart(start, this.rng);
     this.wear = new Wear(width * height);
     this.paths = new Pathfinder(this.map, this.wear);
@@ -70,7 +70,7 @@ export class World {
     for (let i = 0; i < START_CARRIERS; i++) this._spawn(hq.door);
     placeEnemy(this);
     const mine = (x, y) => this.territory.ownerAt(x, y) === 1;
-    this.map.placeDeposits(this.seed, start, mine);
+    this.map.placeDeposits(this.seed, start, mine, (cell) => this.paths.find(hq.door, cell) !== null);
     if (this.enemy) {
       const theirs = this.buildings[this.enemy.hqId];
       this.map.occupied = (i) => this.occupancy.has(i);
