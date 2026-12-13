@@ -192,7 +192,10 @@ function advance(dt, most) {
 }
 
 function frame(now) {
-  const dt = Math.min(0.1, (now - last) / 1000);
+  // asked for first, so that a fault further down costs one frame and not the whole game
+  requestAnimationFrame(frame);
+  // the first frame's time can be a little before `last`: never let the clock run backwards
+  const dt = Math.max(0, Math.min(0.1, (now - last) / 1000));
   last = now;
   time += dt;
   advance(dt, MAX_STEPS_PER_FRAME);
@@ -201,7 +204,6 @@ function frame(now) {
   ui.marked = hud.marked;
   if (ui.selectedId >= 0 && world.buildings[ui.selectedId].demolished) ui.selectedId = -1;
   view.frame(Math.min(1, acc / DT), time, ui);
-  requestAnimationFrame(frame);
 }
 
 async function boot() {
