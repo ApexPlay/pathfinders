@@ -3,7 +3,7 @@
 // one item on foot, or several on a horse, camel or carriage: all from one building to
 // one building, though the goods may differ.
 //   1. Construction sites and workshops that are asking for something come first:
-//      sites, then workshops taking turns, the one longest without a delivery
+//      sites (the most needed first, see priority.js), then workshops taking turns, the one longest without a delivery
 //      first (so a mill cannot take all the grain from a stable built after it).
 //   2. Anything left sitting in a workshop is taken to the nearest Storage
 //      with room (or else to the headquarters).
@@ -11,6 +11,7 @@
 import { FOODS, CAPACITY, recipesOf } from '../data.js';
 import { INPUT_CAP, cnt, add } from './building.js';
 import { S, paceOf } from './settler.js';
+import { sitePriority } from './priority.js';
 
 const CARRIERS_TO_TRY = 3;
 
@@ -22,9 +23,11 @@ function dispatch(world, player) {
   const idle = world.idleCarriers(player);
   if (idle.length === 0) return;
   const turn = (b) => (b.constructed ? b.served : -1);
-  let asking = world.buildings
-    .filter((b) => b.player === player && !b.demolished && !(b.isStorage && b.constructed))
-    .sort((p, q) => turn(p) - turn(q))
+  const priority = sitePriority(world, player);
+  const open = world.buildings.filter((b) => b.player === player && !b.demolished && !(b.isStorage && b.constructed));
+  const rank = new Map(open.filter((b) => !b.constructed).map((b) => [b, priority(b)]));
+  let asking = open
+    .sort((p, q) => turn(p) - turn(q) || (rank.get(q) || 0) - (rank.get(p) || 0))
     .map((b) => ({ b, wants: wantsOf(b) }));
   // a site is filled at once; workshops get one trip each, round and round
   while (asking.length > 0 && idle.length > 0) {

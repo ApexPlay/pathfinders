@@ -470,6 +470,47 @@ section('Two players');
   check(v.result === 'won', 'and the other way round');
 }
 
+section('Building what is needed first');
+{
+  // planks for one site only: the woodcutter goes ahead of the house placed before it
+  const w = new World(20261212);
+  const spot = (type) => {
+    const hq = w.hq();
+    for (let r = 3; r < 9; r++) {
+      for (let dy = -r; dy <= r; dy++) {
+        for (let dx = -r; dx <= r; dx++) if (!w.canPlace(type, hq.x + dx, hq.y + dy)) return [hq.x + dx, hq.y + dy];
+      }
+    }
+    return null;
+  };
+  w.hq().stockOut.plank = 2;
+  w.hq().stockOut.stone = 2;
+  for (const type of ['house', 'woodcutter']) {
+    const [x, y] = spot(type);
+    w.place(type, x, y);
+  }
+  for (let i = 0; i < ticks(60); i++) w.step();
+  const [house, cutter] = w.buildings.filter((b) => b.player === 1).slice(-2);
+  check(cutter.constructed && !house.constructed, 'a first woodcutter is built before an earlier house');
+
+  // defence goes ahead of everything, however late it was placed
+  const d = new World(20261212);
+  d.hq().stockOut.plank = 3;
+  d.hq().stockOut.stone = 3;
+  for (const type of ['woodcutter', 'guard_tower']) {
+    const hq = d.hq();
+    let placed = false;
+    for (let r = 3; r < 9 && !placed; r++) {
+      for (let dy = -r; dy <= r && !placed; dy++) {
+        for (let dx = -r; dx <= r && !placed; dx++) placed = d.place(type, hq.x + dx, hq.y + dy) === '';
+      }
+    }
+  }
+  for (let i = 0; i < ticks(60); i++) d.step();
+  const [first, tower] = d.buildings.filter((b) => b.player === 1).slice(-2);
+  check(tower.constructed && !first.constructed, 'a guard tower is built before an earlier woodcutter');
+}
+
 section('Relay packets');
 {
   const small = packet(0x30, [1, 2, 3]);

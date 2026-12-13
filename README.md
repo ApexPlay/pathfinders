@@ -88,6 +88,11 @@ maps, text and interface. Never use or trace assets from the original games.
 
 ## How to play
 
+When several buildings wait for materials, they are supplied in this order:
+defence first (towers, then the weaponsmith, barracks and archery range), then
+whatever your town is missing or another building is waiting on (wood above
+all), then everything else, oldest first.
+
 | Action | iPad / phone | Computer |
 |---|---|---|
 | Move the map | Drag with one finger | Drag, or two-finger scroll on a trackpad |
