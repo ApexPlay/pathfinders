@@ -252,7 +252,7 @@ export class World {
       let err = '';
       if (this.out[player]) err = 'Your headquarters has fallen. You can only watch now.';
       else if (c.type === 'place') err = this.place(c.building, c.x, c.y, player);
-      else if (c.type === 'attack') err = attack(this, c.target, c.count, player);
+      else if (c.type === 'attack') err = attack(this, c.target, { soldier: c.soldiers ?? c.count, archer: c.archers }, player);
       else if (c.type === 'demolish') err = demolish(this, c.id, player);
       else if (c.type === 'reinforce') err = reinforce(this, c.id, player);
       else if (c.type === 'storefilter') err = this.setStoreFilter(c.id, c.group, !!c.on, player);

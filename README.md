@@ -46,16 +46,18 @@ maps, text and interface. Never use or trace assets from the original games.
     (black lumps are coal, silver is iron, rust is copper). Seams with many lumps are rich
     and dig faster. The miner eats bread, meat, fish, butter or fruit to dig, and digs 20% faster on bread.
   - **Gold Mine:** gold seams are yellow, rare and outside your starting land.
-    Each soldier you send out or post to a tower is paid 1 gold and fights tougher.
+    Each soldier or archer you send out or post to a tower is paid 1 gold and fights tougher.
   - **Smelter:** 1 iron ore + 1 coal become 1 iron, or 2 copper ore + 1 coal become 2 copper.
     **Toolsmith:** iron or copper, plus planks, become an iron or a copper tool.
-  - **Beekeeper:** makes honey. **Mage Hut:** gold + honey become spells; each spell shields 3 soldiers you send to attack (+2 hit points). **Healer:** spends honey to mend wounded defenders in towers within 12 tiles.
+  - **Beekeeper:** makes honey. **Mage Hut:** gold + honey become spells; each spell shields 3 soldiers or archers you send to attack (+2 hit points). **Healer:** spends honey to mend wounded defenders in towers within 12 tiles.
     Both make whichever you have least of, out of what has been delivered. Iron is rarer:
     there are 20% more copper seams than iron ones.
   - **Weaponsmith:** iron + coal become swords. **Barracks:** a sword + bread train a soldier. **Guard Tower:** needs a trained soldier to claim land (holds 3).
   - **Archery Range:** 2 planks + bread train an archer. **Watchtower:** holds 2 archers, who shoot enemy soldiers within 6 tiles with endless arrows. It claims no land, and raiders can destroy it.
+  - **Attacking:** tap an enemy building, choose how many soldiers and archers to send with the − and + buttons (or **All**), and press Send. Archers stop 4 tiles short and shoot the defenders and anyone who comes out, but die quickly if reached, and watchtowers outrange them. They can wreck an ordinary building or a watchtower by themselves; only soldiers can take a guard tower or a headquarters.
+  - **Knights and mounted archers:** if there are horses to spare when you send an army, its troops ride: soldiers first, then archers. Spare horses are those waiting at the headquarters and those under carriers standing idle. Riders march 75% faster; a mounted soldier is a **knight** (+2 hit points), a mounted archer gets +1. Those who get home hand the horse back, and a horse is lost with its rider. Camels and carriages stay at home.
   - **Sorties:** a Guard Tower holding more than one soldier sends the rest out to meet enemies who come near, then takes the survivors back. Enemy towers do the same.
-  - **The enemy** (blue) lives on the far side of the island and plays by your rules: it builds, gathers, mines, makes tools and trains soldiers with its own settlers, and pushes guard towers towards you. It raids you after the first 12 minutes, and answers what you do: it reinforces towers you attack, trains archers and builds watchtowers when you mass an army or push towards it, picks on your least defended tower, and raids more often when you are weak. It also keeps pushing its border towards you with new towers. Tap an enemy building and press Send to attack; destroy its buildings to starve it, and capture the stronghold to win. Use the Enemy button to jump there.
+  - **The enemy** (blue) lives on the far side of the island and plays by your rules: it builds, gathers, mines, makes tools and trains soldiers with its own settlers, and pushes guard towers towards you. It raids you after the first 12 minutes, and answers what you do: it reinforces towers you attack, trains archers and builds watchtowers when you mass an army or push towards it, picks on your least defended tower, and raids more often when you are weak. It also keeps pushing its border towards you with new towers. Its raids bring archers and ride its spare horses too. Destroy its buildings to starve it, and capture the stronghold to win. Use the Enemy button to jump there.
   - **Normal or Hard:** when you start a game against the computer, alone or with a friend, you choose how strong it is. On Hard it starts with more goods, carriers and soldiers, builds and pushes its border out faster, and raids from 9 minutes instead of 12 with bigger armies. A saved town remembers which it is.
   - **Tools:** every new worker (not soldiers) takes one tool from the headquarters. You start with 12 iron tools. Workers take iron before copper, and work with a copper tool takes 15% longer (walking doesn't). If no tools are left, the headquarters forges a spare copper one every 2 minutes, so you can't get stuck.
   - **Food:** beyond the first 14 settlers, every new settler eats one bread, meat, fish, butter or fruit from the headquarters, so food grows your population.
@@ -84,7 +86,7 @@ maps, text and interface. Never use or trace assets from the original games.
 - **Demolishing:** tap one of your buildings and press Demolish, or pick the
   hammer at the end of the build bar. Either way it takes a second tap to
   confirm. You get back 70% of the materials and stored goods (rounded down),
-  and everything from an unfinished site; tools and soldiers always come back.
+  and everything from an unfinished site; tools, soldiers and archers always come back.
   Demolishing a guard tower shrinks your land, and buildings left outside it
   are destroyed with no refund.
 - **Breeze:** every 30 to 60 seconds a gust crosses the island: trees sway one

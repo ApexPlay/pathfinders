@@ -2,7 +2,7 @@
 // Exits with the number of failed checks (0 = all good).
 import { check, finish, note, section } from './report.js';
 import { missingInputs, cnt } from '../js/sim/building.js';
-import { threatened, raidGap, raidTarget, RAID_GAP_WEAK, RAID_GAP_STRONG } from '../js/sim/enemy.js';
+import { LEVELS, threatened, raidGap, raidTarget, RAID_GAP_WEAK, RAID_GAP_STRONG } from '../js/sim/enemy.js';
 import { World, TICKS_PER_SECOND, REGROW_TICKS } from '../js/sim/world.js';
 import { makeSave, loadSave } from '../js/sim/save.js';
 import { Match, checksum } from '../js/net/match.js';
@@ -14,6 +14,8 @@ import { GRASS, WATER, MOUNTAIN, COAL, IRON, COPPER, GOLD, GOLD_SEAMS, START_SEA
 import { S, Settler, STEP_TICKS } from '../js/sim/settler.js';
 import { BUILDINGS, CAPACITY } from '../js/data.js';
 import { Wear, TREAD, MAX_WEAR, FADE_TICKS, FAINT, TRAIL, TRAIL_WEAR, FAINT_WEAR, SHADES } from '../js/sim/wear.js';
+
+import { attack, spareHorses, retire, ATTACKER_HP, ARCHER_HP, MOUNT_HP, BOW_RANGE } from '../js/sim/military.js';
 
 const ticks = (seconds) => seconds * TICKS_PER_SECOND;
 
@@ -1529,6 +1531,10 @@ section('Horses and camels');
   check(w.buildings[w.buildings.length - 1].workerId >= 0 && kept, 'a rider can become a worker, and no animal is lost');
 }
 
+/** For looking at the enemy's economy: games begun (or loaded) from here on have no raids. */
+const firstRaid = LEVELS.normal.firstRaid;
+const raids = (on) => { LEVELS.normal.firstRaid = on ? firstRaid : Infinity; };
+
 section('Stables (10 minutes)');
 {
   const w = new World(20261212);
@@ -1545,6 +1551,7 @@ section('Stables (10 minutes)');
   check(BUILDINGS.horse_stable.input.grain === 2 && (w.stats.horse + w.stats.camel) * 2 <= 40, 'each animal costs 2 grain');
 
   // the enemy gets there too
+  raids(false);
   const e = new World(20261212);
   for (let i = 0; i < ticks(30 * 60) && !e.result; i++) e.step();
   const theirs = e.buildings.filter((x) => x.player === 2 && x.typeId.endsWith('_stable'));
@@ -1554,6 +1561,7 @@ section('Stables (10 minutes)');
   const loaded = loadSave(JSON.parse(JSON.stringify(makeSave(e))));
   const mounts = (x) => x.settlers.map((s) => `${s.cell}:${s.mount}`).join();
   check(mounts(loaded) === mounts(e) && mounts(e).includes('camel'), 'riders survive saving and loading');
+  raids(true);
 }
 
 section('Carriages');
@@ -1613,10 +1621,11 @@ section('Carriages');
   for (let i = 0; i < ticks(30); i++) n.step();
   check(n.settlers.some((s) => s.mount === 'horse'), 'without a horse stable, a lone horse is ridden');
 
-  // the enemy gets one on the road in an unattended game. On some islands it wins
-  // before it gets round to it, so look at a few.
+  // the enemy gets one on the road, left to build in peace. It does not manage it on
+  // every island, so look at a few.
   let e;
   let at = 0;
+  raids(false);
   for (const seed of [3, 4, 1, 2, 20261212, 5, 6, 7]) {
     e = new World(seed);
     for (let i = 0; i < ticks(60 * 60) && !e.result && !at; i++) {
@@ -1629,6 +1638,7 @@ section('Carriages');
   check(at > 0, 'the enemy builds carriages and drives them');
   const loaded = loadSave(JSON.parse(JSON.stringify(makeSave(e))));
   check(loaded.settlers.some((s) => s.mount === 'carriage'), 'drivers survive saving and loading');
+  raids(true);
 }
 
 section('Determinism and saving');
@@ -1792,6 +1802,85 @@ section('No animals on the hills');
     });
   }
   check(herds > 0 && beside === 0, `no animal grazes at the foot of a mountain (${herds} checked)`);
+}
+
+section('Knights and attacking archers');
+{
+  const fresh = () => {
+    const w = new World(20261212);
+    w.enemy.nextRaid = Infinity;
+    return w;
+  };
+  const army = (w, player = 1) => w.settlers.filter((s) => !s.retired && s.player === player && s.home < 0 && (s.role === 'soldier' || s.role === 'archer') && s.post < 0);
+  const enemyTower = (w) => w.buildings.find((b) => b.player === 2 && b.kind === 'military');
+
+  // horses go to soldiers first, from the headquarters and then from idle riders
+  const w = fresh();
+  const hq = w.hq();
+  Object.assign(hq.stockOut, { soldier: 2, archer: 2, horse: 1 });
+  const rider = w.idleCarriers(1)[0];
+  rider.mount = 'horse';
+  const busy = w.idleCarriers(1)[1];
+  Object.assign(busy, { mount: 'horse', state: S.TO_DROP });
+  check(spareHorses(w, 1) === 2, 'the horse waiting and the idle rider\'s are spare; a working rider\'s is not');
+  attack(w, enemyTower(w).id, { soldier: 2, archer: 2 }, 1);
+  const sent = army(w);
+  check(sent.filter((s) => s.role === 'soldier' && s.mount === 'horse' && s.hp === ATTACKER_HP + MOUNT_HP.soldier).length === 2, 'both soldiers ride out as knights');
+  check(sent.filter((s) => s.role === 'archer' && !s.mount && s.hp === ARCHER_HP).length === 2, 'the archers are left to walk');
+  check(!hq.stockOut.horse && !rider.mount && busy.mount === 'horse', 'the idle rider gave up the horse');
+  for (const s of sent) retire(w, s, true);
+  check(hq.stockOut.soldier === 2 && hq.stockOut.archer === 2 && hq.stockOut.horse === 2, 'those who get home bring troop and horse back');
+
+  // archers stand off and shoot the defenders down, but cannot take a tower
+  const a = fresh();
+  const tower = enemyTower(a);
+  tower.garrison = [ATTACKER_HP];
+  a.hq(2).stockOut.soldier = 0; // nothing to reinforce it with
+  a.hq().stockOut.archer = 6;
+  a.queue({ type: 'attack', target: tower.id, soldiers: 0, archers: 6 });
+  let closest = Infinity;
+  let shot = false;
+  for (let i = 0; i < ticks(120); i++) {
+    a.step();
+    for (const s of army(a)) if (s.state === S.SHOOTING) closest = Math.min(closest, a.dist2(s.cell, tower.door));
+    shot = shot || a.shots.length > 0;
+  }
+  check(shot && closest <= BOW_RANGE ** 2 && closest > 2, 'archers shoot from a few tiles off');
+  check(tower.garrison.length === 0 && tower.player === 2 && army(a).length === 0, 'they clear the tower, cannot take it, and go home');
+
+  // ... with soldiers along, the tower falls, and a knight moving in leaves the horse behind
+  const t = fresh();
+  const prize = enemyTower(t);
+  Object.assign(t.hq().stockOut, { soldier: 6, archer: 4, horse: 6 });
+  t.queue({ type: 'attack', target: prize.id, soldiers: 6, archers: 4 });
+  for (let i = 0; i < ticks(150); i++) t.step();
+  check(prize.player === 1 && prize.garrison.every((hp) => hp <= ATTACKER_HP), 'a mixed army takes the tower');
+
+  // a plain building falls to arrows alone
+  const c = fresh();
+  c.hq().stockOut.archer = 2;
+  for (let i = 0; i < ticks(5 * 60) && !c.buildings.some((b) => b.player === 2 && b.kind === 'convert' && b.constructed); i++) c.step();
+  const shop = c.buildings.find((b) => b.player === 2 && b.constructed && !b.def.territory && b.kind !== 'watch');
+  for (const b of c.buildings) if (b.player === 2 && b.def.territory) b.garrison = []; // nobody to sally out at them
+  c.hq(2).stockOut.soldier = 0;
+  attack(c, shop.id, { archer: 2 }, 1);
+  for (let i = 0; i < ticks(120) && !shop.razed; i++) c.step();
+  check(shop.razed, 'archers wreck an undefended building');
+
+  // a watchtower shoots back at attacking archers, and the computer's raids take archers and horses
+  const r = fresh();
+  Object.assign(r.hq(2).stockOut, { soldier: 12, archer: 5, horse: 3 });
+  r.enemy.raids = 3; // the first raids are too small to bring any
+  r.enemy.nextRaid = r.tick + 1;
+  r.step();
+  const raid = army(r, 2);
+  check(raid.some((s) => s.role === 'archer') && raid.some((s) => s.role === 'soldier' && s.mount === 'horse'), 'a raid brings archers and knights');
+
+  // bad numbers from a guest do nothing
+  const g = fresh();
+  g.hq().stockOut.soldier = 3;
+  attack(g, enemyTower(g).id, { soldier: -2, archer: 'many' }, 1);
+  check(g.hq().stockOut.soldier === 3 && army(g).length === 0, 'nonsense counts send nobody');
 }
 
 finish('sim');

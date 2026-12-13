@@ -59,6 +59,7 @@ export function stockEnemy(world) {
 
 export const enemyBuildings = (world, typeId) => world.buildings.filter((b) => b.player === 2 && !b.demolished && b.typeId === typeId);
 
+const ARCHERS_BY = 0.75;           // this far towards its first raid it starts on archers
 const RAID_KEEP = 3;                // soldiers held back from the towers, so raids still go out
 const THREAT_RANGE = 22;   // your tower this close to one of theirs counts as pressure
 const BIG_ARMY = 8;        // soldiers at home that count as a threat
@@ -79,19 +80,21 @@ const homes = (world) => people(world).map((p) => world.hq(p));
 /** How far a cell is from the nearest of your headquarters, squared. */
 const toNearestHome = (world, cell) => Math.min(...homes(world).map((h) => world.dist2(cell, h.cell)));
 
-/** Your fighting strength as the enemy sees it: soldiers at home and in towers, allies together. */
+const army = (hq) => cnt(hq.stockOut, 'soldier') + cnt(hq.stockOut, 'archer');
+
+/** Your fighting strength as the enemy sees it: soldiers and archers at home, soldiers in towers, allies together. */
 export function yourStrength(world) {
-  const pools = homes(world).reduce((n, h) => n + cnt(h.stockOut, 'soldier'), 0);
+  const pools = homes(world).reduce((n, h) => n + army(h), 0);
   return peoplesBuildings(world).filter((b) => b.kind === 'military').reduce((n, b) => n + b.garrison.length, pools);
 }
 
 const attackedTargets = (world) => new Set(world.settlers
-  .filter((s) => !s.retired && world.foes(s.player, 2) && s.role === 'soldier' && s.post < 0 && s.target >= 0)
+  .filter((s) => !s.retired && world.foes(s.player, 2) && (s.role === 'soldier' || s.role === 'archer') && s.post < 0 && s.target >= 0)
   .map((s) => s.target));
 
 /** Is the enemy on its guard: under attack, facing a big army, or with your towers close by? */
 export function threatened(world) {
-  if (homes(world).some((h) => cnt(h.stockOut, 'soldier') >= BIG_ARMY)) return true;
+  if (homes(world).some((h) => army(h) >= BIG_ARMY)) return true;
   const theirs = standing(world, 2).filter((b) => b.def.territory);
   if ([...attackedTargets(world)].some((id) => world.buildings[id].player === 2)) return true;
   return peoplesBuildings(world).some((b) => b.kind === 'military' && theirs.some((t) => world.dist2(b.cell, t.cell) <= THREAT_RANGE ** 2));
@@ -122,7 +125,7 @@ export function raidTarget(world) {
 
 export function raidGap(world) {
   const strength = yourStrength(world);
-  const theirs = spare(world, 2);
+  const theirs = spare(world, 2) + spare(world, 2, 'archer');
   const gap = strength < theirs ? RAID_GAP_WEAK : strength >= theirs + BIG_ARMY ? RAID_GAP_STRONG : RAID_GAP;
   return Math.round(gap * levelOf(world).raidGap);
 }
@@ -172,6 +175,8 @@ export function needs(world) {
     want('archery_range', 1);
     if (built('archery_range')) want('watchtower', 2);
   }
+  // archers to raid with, ready before the first raid
+  if (built('bakery') && built('barracks') && world.tick >= levelOf(world).firstRaid * ARCHERS_BY) want('archery_range', 1);
   // expansion, while there are soldiers to man the tower and still raid with
   if (world.tick >= world.enemy.nextExpand && spare(world, 2) >= RAID_KEEP + 3 && addedTowers(world) < levelOf(world).maxExpansions) wanted.push('guard_tower');
   return wanted;

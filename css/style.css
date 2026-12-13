@@ -218,6 +218,13 @@ button.on { background: #3f7a3a; border-color: #7bd06f; }
   background: #b8342b; color: #fff; font: 600 15px system-ui, sans-serif;
 }
 #actions button#addsoldier { background: #2c6bb8; }
+#actions button:disabled { opacity: 0.55; }
+#army { display: flex; flex-wrap: wrap; gap: 6px 14px; justify-content: center; flex-basis: 100%; }
+#army[hidden] { display: none; }
+#army .troop { display: flex; align-items: center; gap: 4px; padding: 3px; border-radius: 12px; background: rgba(20, 28, 46, 0.92); }
+#army .troop span { min-width: 112px; text-align: center; color: #fff; font: 600 15px system-ui, sans-serif; }
+#actions #army button { min-width: 44px; padding: 0 10px; background: #2c6bb8; font-size: 18px; }
+#army p { flex-basis: 100%; margin: 0; text-align: center; color: #fff; font: 600 13px system-ui, sans-serif; text-shadow: 0 1px 3px #000; }
 #actions button#demolish.armed { background: #e0261c; box-shadow: 0 0 0 3px #ffd2ce; }
 #result {
   position: absolute; top: 40%; left: 50%; transform: translate(-50%, -50%); padding: 18px 26px;
