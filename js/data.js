@@ -41,7 +41,7 @@ export const BUILDINGS = {
     name: 'Sawmill', kind: 'convert', cost: { plank: 2, stone: 2 }, worker: 'sawyer',
     input: { log: 1 }, output: 'plank', workTicks: 40,
   },
-  storage: { name: 'Storage', kind: 'storage', cost: { plank: 3, stone: 1 }, capacity: 25 },
+  storage: { name: 'Storage', kind: 'storage', cost: { plank: 3 }, capacity: 25 },
   house: { name: 'House', kind: 'housing', cost: { plank: 3, stone: 2 }, housing: 10 },
   fisher: {
     name: 'Fisher', kind: 'gather', cost: { plank: 2 }, worker: 'fisher',

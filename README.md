@@ -25,7 +25,7 @@ maps, text and interface. Never use or trace assets from the original games.
 - A headquarters with starting planks and stone, plus 10 carriers. New carriers
   arrive over time, up to 40 settlers.
 - Buildings:
-  - **Storage:** (3 planks, 1 stone) holds up to 25 surplus items.
+  - **Storage:** (3 planks) holds up to 25 surplus items.
   - **House:** (3 planks, 2 stone) raises the settler limit by 10.
   - **Woodcutter:** cuts trees for logs.
   - **Forester:** plants new trees.

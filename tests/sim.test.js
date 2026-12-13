@@ -687,7 +687,7 @@ section('Storage');
   const store = w.stores()[0];
   check(!!store, 'storage gets built');
   const hq = w.hq();
-  check(hq.stockOut.plank === 27 && hq.stockOut.stone === 13, 'storage costs 3 planks and 1 stone');
+  check(hq.stockOut.plank === 27 && hq.stockOut.stone === 14, 'storage costs 3 planks');
 
   const place = (type) => {
     const s = findSpot(w, type);
