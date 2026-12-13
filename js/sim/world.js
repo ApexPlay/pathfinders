@@ -6,12 +6,12 @@
 //   1. apply queued commands (player actions)
 //   2. buildings build, produce, or send their worker out
 //   3. idle carriers become workers for buildings that need one, and others
-//      go to collect any horse or camel waiting at the headquarters
+//      go to collect any horse, camel or carriage waiting at the headquarters
 //   4. the dispatcher hands out deliveries (every 3rd tick)
 //   5. settlers take a step and act when they arrive, wearing in the ground
 //   6. the headquarters occasionally adds a new carrier
 //   7. unused paths slowly grow over
-import { BUILDINGS, GOODS, FOODS, BREAD_DIG_TIME, TOOLS, COPPER_TOOL_TIME, needsTool, recipesOf, troopOf, staysAtHq, MOUNTS } from '../data.js';
+import { BUILDINGS, GOODS, FOODS, BREAD_DIG_TIME, TOOLS, COPPER_TOOL_TIME, needsTool, recipesOf, troopOf, staysAtHq, MOUNTS, MOUNT_PARTS } from '../data.js';
 import { Rng } from './rng.js';
 import { GameMap, MOUNTAIN } from './map.js';
 import { Pathfinder } from './pathfinding.js';
@@ -476,39 +476,52 @@ export class World {
     }
   }
 
-  /** Sends the nearest carrier on foot to the headquarters for each animal waiting there. */
+  /** Sends the nearest carrier on foot to the headquarters for each mount waiting there. */
   _assignMounts(player) {
     const hq = this.hq(player);
     if (!hq) return;
     for (;;) {
-      // whichever kind there are most of goes first
-      const kind = MOUNTS.reduce((a, b) => (hq.availableOut(b) > hq.availableOut(a) ? b : a));
-      if (hq.availableOut(kind) <= 0) return;
+      const kind = this._nextMount(hq);
+      if (!kind) return;
       const walkers = this.idleCarriers(player).filter((s) => !s.mount)
         .sort((p, q) => this.dist2(p.cell, hq.door) - this.dist2(q.cell, hq.door));
       const s = walkers[0];
       const p = s ? this.paths.find(s.cell, hq.door) : null;
       if (p === null) return;
-      add(hq.reservedOut, kind, 1);
+      for (const [good, n] of Object.entries(MOUNT_PARTS[kind])) add(hq.reservedOut, good, n);
       s.jobGoods = [kind];
       s.state = S.TO_MOUNT;
       s.setPath(p);
     }
   }
 
+  /** The mount to hand out next, or '' if none is ready. */
+  _nextMount(hq) {
+    const ready = (kind) => Object.entries(MOUNT_PARTS[kind]).every(([good, n]) => hq.availableOut(good) >= n);
+    if (ready('carriage')) return 'carriage';
+    // a carriage short of horses keeps them back, as long as a stable can still supply them
+    const saving = hq.availableOut('carriage') > 0
+      && this.buildings.some((b) => b.typeId === 'horse_stable' && b.player === hq.player && b.constructed && !b.demolished);
+    const singles = MOUNTS.filter((kind) => kind !== 'carriage' && ready(kind) && !(saving && kind === 'horse'));
+    // whichever kind there are most of goes first
+    return singles.reduce((a, b) => (!a || hq.availableOut(b) > hq.availableOut(a) ? b : a), '');
+  }
+
   _mount(s) {
     const hq = this.hq(s.player);
     const [kind] = s.jobGoods;
-    add(hq.reservedOut, kind, -1);
-    add(hq.stockOut, kind, -1);
+    for (const [good, n] of Object.entries(MOUNT_PARTS[kind])) {
+      add(hq.reservedOut, good, -n);
+      add(hq.stockOut, good, -n);
+    }
     s.mount = kind;
     this._clearJob(s);
   }
 
-  /** A rider taking up other work hands the animal back to the headquarters. */
+  /** A rider taking up other work hands the mount back to the headquarters. */
   _dismount(s) {
     if (!s.mount) return;
-    add(this.hq(s.player).stockOut, s.mount, 1);
+    for (const [good, n] of Object.entries(MOUNT_PARTS[s.mount])) add(this.hq(s.player).stockOut, good, n);
     s.mount = '';
   }
 

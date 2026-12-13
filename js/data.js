@@ -131,6 +131,10 @@ export const BUILDINGS = {
     name: 'Camel Stable', kind: 'convert', cost: { plank: 3, stone: 2 }, worker: 'stablehand',
     input: { grain: 2 }, output: 'camel', workTicks: 150, hqLimit: 6,
   },
+  carriage_works: {
+    name: 'Carriage Works', kind: 'convert', cost: { plank: 4, stone: 3 }, worker: 'wainwright',
+    input: { plank: 3, iron: 1 }, output: 'carriage', workTicks: 150, hqLimit: 2,
+  },
   // The enemy's base. Not buildable; the game places it on the far side of the island.
   stronghold: { name: 'Enemy Stronghold', kind: 'storage', placeable: false, cost: {}, territory: 9 },
 };
@@ -158,12 +162,16 @@ export const GOODS = {
   archer: { name: 'Archers', start: 0 },
   horse: { name: 'Horses', start: 0 },
   camel: { name: 'Camels', start: 0 },
+  carriage: { name: 'Carriages', start: 0 },
 };
 
-// Animals a carrier can ride, and how many goods a carrier takes per trip.
+// What a carrier can ride or drive, and how many goods a carrier takes per trip.
 // (How fast each one goes is in sim/settler.js.)
-export const MOUNTS = ['horse', 'camel'];
-export const CAPACITY = { '': 1, horse: 2, camel: 3 }; // '' = on foot
+export const MOUNTS = ['carriage', 'horse', 'camel'];
+export const CAPACITY = { '': 1, horse: 2, camel: 3, carriage: 4 }; // '' = on foot
+
+// What a carrier collects from the headquarters to set off on each, and hands back afterwards.
+export const MOUNT_PARTS = { horse: { horse: 1 }, camel: { camel: 1 }, carriage: { carriage: 1, horse: 2 } };
 
 // What miners and new settlers can eat, in the order it is reached for.
 export const FOODS = ['bread', 'meat', 'fish'];
@@ -185,7 +193,7 @@ export const recipesOf = (def) => def.recipes
 export const TROOPS = ['soldier', 'archer'];
 export const isTroop = (good) => TROOPS.includes(good);
 
-// Troops and riding animals are kept at the headquarters only, and never lose
+// Troops, riding animals and carriages are kept at the headquarters only, and never lose
 // any of their number when a building is demolished.
 export const staysAtHq = (good) => isTroop(good) || MOUNTS.includes(good);
 

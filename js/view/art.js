@@ -338,6 +338,28 @@ export function drawCamel(c, x, y, way, step = 0) {
   circle(c, x + 15.4 * way, y - 24, 0.7, '#180c08');
 }
 
+/** The cart alone, centred on (x, y) on the ground. */
+function drawCart(c, x, y, way) {
+  const wood = 'rgb(150,96,50)';
+  const dark = 'rgb(70,44,24)';
+  poly(c, [[x - 11, y - 12], [x + 11, y - 12], [x + 9, y - 5], [x - 9, y - 5]], wood);
+  line(c, x - 11, y - 12, x + 11, y - 12, dark, 1.6);
+  line(c, x + 9 * way, y - 7, x + 19 * way, y - 9, dark, 1.6);
+  for (const dx of [-6, 6]) {
+    circle(c, x + dx, y - 4, 4.4, dark);
+    circle(c, x + dx, y - 4, 2.8, wood);
+    line(c, x + dx - 3, y - 4, x + dx + 3, y - 4, dark, 0.9);
+    line(c, x + dx, y - 7, x + dx, y - 1, dark, 0.9);
+  }
+}
+
+/** A cart behind a pair of horses; (x, y) is the ground under the cart. */
+export function drawCarriage(c, x, y, way, step = 0) {
+  drawHorse(c, x + 24 * way, y - 4, way, -step); // the far horse of the pair
+  drawCart(c, x, y, way);
+  drawHorse(c, x + 21 * way, y + 1, way, step);
+}
+
 const ANIMALS = { horse: drawHorse, camel: drawCamel };
 const SADDLE = { horse: 15, camel: 18 }; // how high a rider sits
 
@@ -418,6 +440,12 @@ export function goodBody(c, good) {
       c.save();
       c.scale(0.52, 0.52);
       drawCamel(c, -2, 11, 1);
+      c.restore();
+      break;
+    case 'carriage':
+      c.save();
+      c.scale(0.6, 0.6);
+      drawCart(c, -2, 8, 1);
       c.restore();
       break;
     case 'pig': {
@@ -541,6 +569,7 @@ export const ROLE_COLORS = {
   baker: [0.95, 0.93, 0.9],
   miner: [0.38, 0.36, 0.42],
   stablehand: [0.52, 0.38, 0.24],
+  wainwright: [0.66, 0.44, 0.22],
   smelter: [0.62, 0.3, 0.2],
   toolsmith: [0.3, 0.32, 0.5],
 };
@@ -557,9 +586,20 @@ export function drawSettler(ctx, x, y, s, t, mapWidth) {
   const col = bySide ? SIDE_COLORS[s.player] : roleColor(s.role);
   const pants = css([0.3, 0.26, 0.36]);
   const ride = ANIMALS[s.mount];
-  if (ride) {
+  const driving = s.mount === 'carriage';
+  let way = 1;
+  if (driving) {
+    way = facing(s, mapWidth);
+    ellipse(ctx, x + 10 * way, y + 0.5, 26, 4.6, 'rgba(0,0,0,0.28)');
+    drawCarriage(ctx, x, y, way, swing);
+    // the load rides in the back, the driver sits at the front
+    s.held().forEach((good, k) => drawGood(ctx, x + (k % 2 ? 0 : -7) * way, y - 15 - (k > 1 ? 6 : 0), good));
+    x += 7 * way;
+    y -= 6;
+    line(ctx, x, y - 8, x + 4 * way, y - 5, pants, 2.8);
+  } else if (ride) {
     ellipse(ctx, x + 1, y + 0.5, 12, 3.6, 'rgba(0,0,0,0.28)');
-    const way = facing(s, mapWidth);
+    way = facing(s, mapWidth);
     ride(ctx, x, y, way, swing);
     y -= SADDLE[s.mount] - 7 + (s.mount === 'camel' ? 2 : 0); // sit up on its back
     line(ctx, x, y - 8 - bob, x + 2 * way, y - 1, pants, 2.8);
@@ -584,7 +624,7 @@ export function drawSettler(ctx, x, y, s, t, mapWidth) {
   if (s.role === 'archer') drawBow(ctx, x, bodyY);
   if (s.role === 'soldier') drawSword(ctx, x, bodyY, s.state === S.FIGHTING || s.state === S.SKIRMISH, t + s.id);
   // a load is stacked side by side, then on top
-  s.held().forEach((good, k, all) => {
+  if (!driving) s.held().forEach((good, k, all) => {
     drawGood(ctx, x + (all.length > 1 && k < 2 ? k * 9 - 4.5 : 0), headY - 8 - (k === 2 ? 7 : 0), good);
   });
 }
@@ -631,6 +671,7 @@ function drawHat(ctx, x, y, role) {
       rect(ctx, x - 5, y - 1, 10, 1.5, css([0.45, 0.45, 0.5]));
       break;
     case 'sawyer':
+    case 'wainwright':
       rect(ctx, x - 4.2, y - 5.4, 8.4, 3.2, css([0.4, 0.28, 0.16]));
       break;
     case 'fisher':
@@ -693,6 +734,7 @@ export const STYLES = {
   pig_farm: { hw: 24, h: 13, roof: 13, wall: [0.58, 0.42, 0.28], roofCol: [0.74, 0.44, 0.44], tex: 'plank' },
   horse_stable: { hw: 27, h: 15, roof: 14, wall: [0.64, 0.42, 0.26], roofCol: [0.44, 0.22, 0.16], tex: 'plank' },
   camel_stable: { hw: 27, h: 16, roof: 11, wall: [0.86, 0.72, 0.5], roofCol: [0.72, 0.5, 0.28], tex: 'stone' },
+  carriage_works: { hw: 27, h: 16, roof: 13, wall: [0.7, 0.54, 0.34], roofCol: [0.24, 0.32, 0.44], tex: 'plank' },
   butcher: { hw: 21, h: 15, roof: 14, wall: [0.82, 0.76, 0.68], roofCol: [0.56, 0.16, 0.16], tex: 'plaster' },
   gold_mine: { hw: 19, h: 12, roof: 9, wall: [0.5, 0.44, 0.36], roofCol: [0.82, 0.66, 0.18], tex: 'stone' },
   hunter: { hw: 19, h: 13, roof: 14, wall: [0.5, 0.36, 0.24], roofCol: [0.34, 0.38, 0.2], tex: 'log' },
@@ -1035,6 +1077,14 @@ function buildingBody(c, typeId) {
     (typeId === 'horse_stable' ? drawHorse : drawCamel)(c, hw + 7, 9, -1);
     for (let k = 0; k < 4; k++) line(c, hw - 6 + k * 8, 14 - k * 2, hw - 6 + k * 8, 8 - k * 2, 'rgb(96,64,36)', 1.4);
     line(c, hw - 6, 10, hw + 18, 4, 'rgb(136,96,58)', 1.4);
+  }
+  if (typeId === 'carriage_works') {
+    // a spare wheel, and a finished cart in the yard
+    circle(c, -hw - 4, 3, 5.4, 'rgb(70,44,24)');
+    circle(c, -hw - 4, 3, 3.6, 'rgb(176,124,70)');
+    line(c, -hw - 8, 3, -hw, 3, 'rgb(70,44,24)', 1);
+    line(c, -hw - 4, -1, -hw - 4, 7, 'rgb(70,44,24)', 1);
+    drawCart(c, hw + 6, 10, -1);
   }
   if (typeId === 'butcher') {
     drawGood(c, -hw - 4, 6, 'meat');
