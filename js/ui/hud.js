@@ -28,6 +28,7 @@ const WAIT_KINDS = [
   ['worker', 'no worker'],
   ['full', 'stock full'],
 ];
+const STUCK_SECONDS = 30; // a building is listed as waiting only after this long, game time
 const FOLDED_KEY = 'settlers-folded-groups';
 const CONFIRM_SECONDS = 3; // how long a first demolish tap waits for the second
 const HOLD_MS = 450; // press this long on a touch screen to read a button instead of choosing it
@@ -401,9 +402,14 @@ export class Hud {
   /** Lists the waiting buildings, grouped by reason, on the amber button and as rings on the map. */
   _updateWaiting() {
     const byKind = { materials: [], worker: [], full: [] };
-    for (const b of this.world.buildings) {
+    const w = this.world;
+    // when each building started waiting; it starts again from zero once the wait ends
+    if (this.waitWorld !== w) { this.waitWorld = w; this.waitSince = new Map(); }
+    for (const b of w.buildings) {
       const k = this.waitingKind(b);
-      if (k) byKind[k].push(b);
+      if (!k) { this.waitSince.delete(b.id); continue; }
+      if (!this.waitSince.has(b.id)) this.waitSince.set(b.id, w.tick);
+      if (w.tick - this.waitSince.get(b.id) >= STUCK_SECONDS * TICKS_PER_SECOND) byKind[k].push(b);
     }
     this.waitingIds = WAIT_KINDS.flatMap(([k]) => byKind[k].map((b) => b.id));
     this.waiting = new Set(this.waitingIds);

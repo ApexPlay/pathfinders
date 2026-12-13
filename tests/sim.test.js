@@ -1026,6 +1026,30 @@ section('Workers go where they are needed most');
     `with one free settler the woodcutter (nothing gets built without wood) is staffed first (got ${staffed.join(',') || 'nobody'})`);
 }
 
+section('Waiting list');
+{
+  const w = { tick: 0, buildings: [{ id: 99, player: 1 }] }; // just what the list looks at
+  let waits = true;
+  const fake = {
+    world: w, waitingKind: () => (waits ? 'materials' : ''), waitingBtn: { hidden: true, textContent: '' },
+    waitingIds: [], waiting: new Set(),
+  };
+  const update = () => Hud.prototype._updateWaiting.call(fake);
+  const idle = (seconds) => { w.tick += ticks(seconds); };
+  update();
+  check(fake.waitingBtn.hidden, 'a building that has only just started waiting is not listed');
+  idle(29); update();
+  check(fake.waitingBtn.hidden, 'still not listed after 29 seconds');
+  idle(2); update();
+  check(!fake.waitingBtn.hidden && fake.waiting.has(99), 'listed once it has waited 30 seconds');
+  waits = false; update();
+  check(fake.waitingBtn.hidden, 'dropped as soon as it has what it needs');
+  waits = true; update(); idle(20); update();
+  check(fake.waitingBtn.hidden, 'the clock starts again from zero when it waits again');
+  idle(11); update();
+  check(!fake.waitingBtn.hidden, 'and it is listed again 30 seconds after that');
+}
+
 section('Other seeds');
 for (const seed of [1, 42, 777, 123456, 99999]) {
   const w = buildTown(seed);
