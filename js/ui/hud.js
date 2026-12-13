@@ -6,7 +6,7 @@ import { S } from '../sim/settler.js';
 import { canDemolish, doomedBy } from '../sim/demolish.js';
 import { awayFrom } from '../sim/military.js';
 import { TICKS_PER_SECOND, SPARE_TOOL_TICKS } from '../sim/world.js';
-import { buildIcon } from './icons.js';
+import { buildIcon, goodIcon } from './icons.js';
 
 const SPEEDS = [1, 2, 4];
 // The build bar, in the order a town usually grows. Within a group, buildings
@@ -21,6 +21,8 @@ const GROUPS = [
   ['Town', ['house', 'storage']],
 ];
 const STOCK_GROUPS = STORE_GROUPS;
+// each group is shown by one of its goods
+const GROUP_ICON = { Materials: 'plank', Food: 'bread', Metal: 'iron', Tools: 'iron_tool', Army: 'sword', Transport: 'horse' };
 const ALWAYS_SHOWN = ['log', 'plank', 'stone', 'iron_tool', 'soldier'];
 // Why a building is waiting, in the order the list shows them.
 const WAIT_KINDS = [
@@ -64,6 +66,25 @@ export class Hud {
     });
     this.stock = $('stock');
     this.waitingBtn = $('waiting');
+    // a name tip for the pictures in the stock bar: on hover with a mouse, on tap with a finger
+    this.tip = document.createElement('div');
+    this.tip.id = 'tip';
+    this.tip.hidden = true;
+    document.body.appendChild(this.tip);
+    const showTip = (e, autoHide) => {
+      const el = e.target.closest && e.target.closest('[data-tip]');
+      if (!el || !this.stock.contains(el)) return;
+      const r = el.getBoundingClientRect();
+      this.tip.textContent = el.dataset.tip;
+      this.tip.hidden = false;
+      this.tip.style.left = `${Math.max(4, Math.min(innerWidth - this.tip.offsetWidth - 4, r.left + r.width / 2 - this.tip.offsetWidth / 2))}px`;
+      this.tip.style.top = `${r.bottom + 6}px`;
+      clearTimeout(this.tipTimer);
+      if (autoHide) this.tipTimer = setTimeout(() => { this.tip.hidden = true; }, 2200);
+    };
+    this.stock.addEventListener('mouseover', (e) => showTip(e, false));
+    this.stock.addEventListener('mouseout', () => { this.tip.hidden = true; });
+    this.stock.addEventListener('click', (e) => showTip(e, true));
     // one toggle per group of goods, for the Storage building that is selected
     const filter = $('storefilter');
     for (const [name] of STORE_GROUPS) {
@@ -376,14 +397,17 @@ export class Hud {
     const goods = groups.map(([title, ids]) => {
       const shown = ids.filter((g) => g in GOODS && (w.stored(g, me) > 0 || (w.statsOf(me)[g] || 0) > 0 || ALWAYS_SHOWN.includes(g)));
       if (shown.length === 0) return '';
-      return `<span class="grp"><i>${title}</i> ${shown.map((g) => `<b>${goodName(g)}</b> ${w.stored(g, me)}`).join('&nbsp; ')}</span>`;
+      const head = GROUP_ICON[title] ? `<img class="gi" src="${goodIcon(GROUP_ICON[title])}" alt="${title}" data-tip="${title}">` : `<i>${title}</i>`;
+      const items = shown.map((g) => `<span class="it" data-tip="${goodName(g)}"><img src="${goodIcon(g)}" alt="${goodName(g)}">${w.stored(g, me)}</span>`);
+      return `<span class="grp">${head}${items.join('')}</span>`;
     }).join('');
     this._updateWaiting();
     const secs = Math.floor(w.tick / TICKS_PER_SECOND);
     const clock = `${Math.floor(secs / 60)}:${String(secs % 60).padStart(2, '0')}`;
     const percent = this.forging();
     const forge = percent === null ? '' : `<span class="sep"></span><b>Forging a tool</b> ${percent}%`;
-    this.stock.innerHTML = `${goods}${forge}<span class="sep"></span><b>Settlers</b> ${w.population(me)}/${w.maxSettlers(me)} (${w.idleCarriers(me).length} free)<span class="sep"></span>${clock}`;
+    const html = `${goods}${forge}<span class="sep"></span><b>Settlers</b> ${w.population(me)}/${w.maxSettlers(me)} (${w.idleCarriers(me).length} free)<span class="sep"></span>${clock}`;
+    if (html !== this.stockHtml) { this.stockHtml = html; this.stock.innerHTML = html; } // leave it alone when nothing changed, so a tip stays put
     this.info.textContent = this.selected ? this.describe(this.selected) : this.hint();
   }
 

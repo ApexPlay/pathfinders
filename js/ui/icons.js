@@ -30,6 +30,14 @@ function cutOut(draw) {
   return out;
 }
 
+const goodPictures = new Map();
+
+/** A small picture of a good (a log, a loaf, a sword...) as an image address, drawn with the map's own art. */
+export function goodIcon(good) {
+  if (!goodPictures.has(good)) goodPictures.set(good, cutOut((c) => drawGood(c, 0, 0, good)).toDataURL());
+  return goodPictures.get(good);
+}
+
 /** Draws `img` as large as fits in the box, centred. */
 function fit(c, img, x, y, w, h) {
   const k = Math.min(w / img.width, h / img.height);
