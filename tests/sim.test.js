@@ -241,6 +241,21 @@ console.log('Spare tools');
   check(w.hq().stockOut.tool === 1, 'and another is forged once it is used');
 }
 
+console.log('Meat');
+{
+  const w = new World(20261212);
+  w.hq().stockOut.plank = 60;
+  w.hq().stockOut.stone = 40;
+  for (const type of ['farm', 'pig_farm', 'butcher']) {
+    const spot = findSpot(w, type);
+    check(!!spot && w.place(type, spot[0], spot[1]) === '', `placed ${type}`);
+  }
+  for (let i = 0; i < ticks(10 * 60); i++) w.step();
+  console.log(`    produced: ${JSON.stringify(w.stats)}`);
+  check((w.stats.pig || 0) >= 3 && (w.stats.meat || 0) >= 4, 'grain became pigs, and pigs became meat');
+  check(!w.stats.bread && !w.stats.fish && (w.stats.eaten || 0) > 0, 'new settlers eat meat');
+}
+
 console.log('Ore seams');
 {
   let enough = true;

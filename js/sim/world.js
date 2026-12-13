@@ -10,7 +10,7 @@
 //   5. settlers take a step and act when they arrive, wearing in the ground
 //   6. the headquarters occasionally adds a new carrier
 //   7. unused paths slowly grow over
-import { BUILDINGS, GOODS, needsTool } from '../data.js';
+import { BUILDINGS, GOODS, FOODS, needsTool } from '../data.js';
 import { Rng } from './rng.js';
 import { GameMap, MOUNTAIN } from './map.js';
 import { Pathfinder } from './pathfinding.js';
@@ -250,12 +250,11 @@ export class World {
       this._spawn(this.hq().door);
       return;
     }
-    // Otherwise the population grows by eating (one settler per 12 seconds): bread first, then fish.
+    // Otherwise the population grows by eating (one settler per 12 seconds): bread, then meat, then fish.
     if (this.tick % (SPAWN_EVERY * 2) !== 0) return;
     const hq = this.hq();
-    const foods = ['bread', 'fish'];
     // Anything at the headquarters is eaten before anything in a Storage.
-    const food = foods.find((g) => hq.availableOut(g) > 0) || foods.find((g) => this.sourceOf(g));
+    const food = FOODS.find((g) => hq.availableOut(g) > 0) || FOODS.find((g) => this.sourceOf(g));
     if (!food) return;
     add(this.sourceOf(food).stockOut, food, -1);
     add(this.stats, 'eaten', 1);
@@ -338,7 +337,7 @@ export class World {
     for (const good in inputs) if (cnt(b.stockIn, good) < inputs[good]) return;
     let meal = '';
     if (b.def.eats) {
-      meal = ['bread', 'fish'].find((g) => cnt(b.stockIn, g) > 0);
+      meal = FOODS.find((g) => cnt(b.stockIn, g) > 0);
       if (!meal) return; // miners won't dig on an empty stomach
     }
     for (const good in inputs) add(b.stockIn, good, -inputs[good]);

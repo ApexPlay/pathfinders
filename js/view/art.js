@@ -284,6 +284,25 @@ function goodBody(c, good) {
       for (const x of [-2.8, 0, 2.8]) line(c, x - 0.8, -3, x + 0.8, 0.4, 'rgba(110,60,20,0.6)', 1);
       break;
     }
+    case 'pig': {
+      softShadow(c, 0, 3, 9, 3, 0.26);
+      for (const x of [-4, -1, 2, 4]) line(c, x, 0, x, 3, 'rgb(180,108,108)', 1.6);
+      ellipse(c, -0.5, -1.5, 7, 4.6, 'rgb(236,160,158)');
+      circle(c, 6, -3, 3.4, 'rgb(244,176,172)');
+      poly(c, [[4.6, -5.4], [5.4, -8.4], [7, -5.8]], 'rgb(210,126,126)');
+      ellipse(c, 9, -2.4, 1.4, 1.8, 'rgb(196,104,110)');
+      circle(c, 6.8, -4, 0.7, '#2a1414');
+      break;
+    }
+    case 'meat': {
+      softShadow(c, 0, 3, 8, 2.8, 0.28);
+      line(c, 1, -1, 8, 4, 'rgb(244,236,220)', 2.4);
+      circle(c, 8, 4.6, 1.6, 'rgb(244,236,220)');
+      ellipse(c, -2, -2.5, 6.4, 5, 'rgb(150,44,40)');
+      ellipse(c, -2.6, -3.1, 4.6, 3.4, 'rgb(204,82,66)');
+      ellipse(c, -3.6, -4, 1.8, 1.2, 'rgba(255,220,200,0.7)');
+      break;
+    }
     case 'coal':
     case 'ore':
     case 'copper': {
@@ -472,6 +491,8 @@ const STYLES = {
   farm: { hw: 28, h: 15, roof: 16, wall: [0.72, 0.3, 0.24], roofCol: [0.82, 0.7, 0.34], tex: 'plank' },
   mill: { hw: 20, h: 26, roof: 12, wall: [0.86, 0.82, 0.74], roofCol: [0.52, 0.34, 0.24], tex: 'stone' },
   bakery: { hw: 22, h: 16, roof: 15, wall: [0.76, 0.5, 0.4], roofCol: [0.46, 0.28, 0.2], tex: 'stone' },
+  pig_farm: { hw: 24, h: 13, roof: 13, wall: [0.58, 0.42, 0.28], roofCol: [0.74, 0.44, 0.44], tex: 'plank' },
+  butcher: { hw: 21, h: 15, roof: 14, wall: [0.82, 0.76, 0.68], roofCol: [0.56, 0.16, 0.16], tex: 'plaster' },
   coal_mine: { hw: 19, h: 12, roof: 9, wall: [0.38, 0.35, 0.33], roofCol: [0.27, 0.22, 0.2], tex: 'stone' },
   iron_mine: { hw: 19, h: 12, roof: 9, wall: [0.46, 0.4, 0.36], roofCol: [0.52, 0.28, 0.2], tex: 'stone' },
   copper_mine: { hw: 19, h: 12, roof: 9, wall: [0.5, 0.42, 0.34], roofCol: [0.24, 0.48, 0.42], tex: 'stone' },
@@ -785,6 +806,15 @@ function buildingBody(c, typeId) {
     poly(c, [[hw - 1, 3], [hw + 11, 3], [hw + 8, -0.6], [hw + 2, -0.6]], 'rgb(66,70,80)');
     poly(c, [[hw + 11, 3], [hw + 14, 1], [hw + 11, 0]], 'rgb(66,70,80)');
     drawGood(c, -hw - 4, 6, 'tool');
+  }
+  if (typeId === 'pig_farm') {
+    // two pigs in the yard
+    drawGood(c, -hw - 4, 6, 'pig');
+    drawGood(c, hw + 7, 5, 'pig');
+  }
+  if (typeId === 'butcher') {
+    drawGood(c, -hw - 4, 6, 'meat');
+    drawGood(c, hw + 6, 5, 'meat');
   }
   if (typeId === 'bakery') {
     drawGood(c, hw + 5, 5, 'bread');

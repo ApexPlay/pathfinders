@@ -4,6 +4,7 @@
 //   2. Anything left sitting in a workshop is taken to the nearest Storage
 //      with room (or else to the headquarters).
 // Goods come out of a Storage only when nowhere else has them.
+import { FOODS } from '../data.js';
 import { INPUT_CAP, cnt, add } from './building.js';
 import { S } from './settler.js';
 
@@ -18,8 +19,8 @@ export function runDispatcher(world) {
     for (const want in wants) {
       let n = wants[want];
       while (n > 0 && idle.length > 0) {
-        // 'food' means bread if there is any, otherwise fish
-        const goods = want === 'food' ? ['bread', 'fish'] : [want];
+        // 'food' means whichever of the foods there is
+        const goods = want === 'food' ? FOODS : [want];
         if (!send(world, idle, goods, b)) break;
         n--;
       }
@@ -51,7 +52,7 @@ function wantsOf(b) {
       if (w > 0) wants[good] = w;
     }
     if (b.def.eats) {
-      const have = cnt(b.stockIn, 'bread') + cnt(b.stockIn, 'fish') + cnt(b.incoming, 'bread') + cnt(b.incoming, 'fish');
+      const have = FOODS.reduce((n, g) => n + cnt(b.stockIn, g) + cnt(b.incoming, g), 0);
       if (have < 2) wants.food = 2 - have;
     }
   }

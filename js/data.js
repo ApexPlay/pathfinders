@@ -53,6 +53,14 @@ export const BUILDINGS = {
     name: 'Bakery', kind: 'convert', cost: { plank: 3, stone: 2 }, worker: 'baker',
     input: { flour: 1 }, output: 'bread', workTicks: 50,
   },
+  pig_farm: {
+    name: 'Pig Farm', kind: 'convert', cost: { plank: 3, stone: 2 }, worker: 'pigfarmer',
+    input: { grain: 1 }, output: 'pig', workTicks: 80,
+  },
+  butcher: {
+    name: 'Butcher', kind: 'convert', cost: { plank: 3, stone: 2 }, worker: 'butcher',
+    input: { pig: 1 }, output: 'meat', yield: 2, workTicks: 50,
+  },
   coal_mine: {
     name: 'Coal Mine', kind: 'convert', cost: { plank: 3, stone: 2 }, worker: 'miner',
     onMountain: true, deposit: 1, seam: 'a black coal seam',
@@ -99,6 +107,8 @@ export const GOODS = {
   grain: { name: 'Grain', start: 0 },
   flour: { name: 'Flour', start: 0 },
   bread: { name: 'Bread', start: 0 },
+  pig: { name: 'Pigs', start: 0 },
+  meat: { name: 'Meat', start: 0 },
   coal: { name: 'Coal', start: 0 },
   ore: { name: 'Iron ore', start: 0 },
   iron: { name: 'Iron', start: 0 },
@@ -107,6 +117,9 @@ export const GOODS = {
   sword: { name: 'Swords', start: 0 },
   soldier: { name: 'Soldiers', start: 4 },
 };
+
+// What miners and new settlers can eat, in the order it is reached for.
+export const FOODS = ['bread', 'meat', 'fish'];
 
 // Every worker except soldiers takes one tool from the headquarters (or a Storage) when they start the job.
 export const needsTool = (def) => !!def.worker && def.kind !== 'military';

@@ -11,7 +11,7 @@ const SPEEDS = [1, 2, 4];
 // follow their supply chain. Anything not listed here lands in "Other".
 const GROUPS = [
   ['Wood & stone', ['woodcutter', 'forester', 'sawmill', 'stonecutter']],
-  ['Food', ['fisher', 'farm', 'mill', 'bakery']],
+  ['Food', ['fisher', 'farm', 'mill', 'bakery', 'pig_farm', 'butcher']],
   ['Metal', ['coal_mine', 'iron_mine', 'copper_mine', 'smelter', 'toolsmith']],
   ['Army', ['weaponsmith', 'barracks', 'guard_tower']],
   ['Town', ['house', 'storage']],
@@ -273,7 +273,7 @@ export class Hud {
     if (s.state === S.WORKING) return 'Working outside';
     if (s.state === S.INSIDE) {
       if (b.kind === 'military') return `Manned by ${b.garrison.length} of ${b.def.capacity} soldiers. The land around it is yours.`;
-      if (b.kind === 'convert') return b.workTimer > 0 ? 'Working' : (b.def.eats ? 'Waiting for food (bread or fish)' : 'Waiting for materials');
+      if (b.kind === 'convert') return b.workTimer > 0 ? 'Working' : (b.def.eats ? 'Waiting for food (bread, meat or fish)' : 'Waiting for materials');
       if (b.totalOut() >= OUTPUT_CAP) return 'Stock is full, waiting for carriers';
       return 'Resting';
     }
