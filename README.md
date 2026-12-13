@@ -15,6 +15,7 @@ names from the Ubisoft/Blue Byte games are used.
   arrive over time, up to 40 settlers.
 - Buildings:
   - **Storage:** (3 planks, 1 stone) holds up to 25 surplus items.
+  - **House:** (3 planks, 2 stone) raises the settler limit by 10.
   - **Woodcutter:** cuts trees for logs.
   - **Forester:** plants new trees.
   - **Stonecutter:** breaks rocks for stone.

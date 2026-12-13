@@ -152,6 +152,10 @@ export function buildingModel(typeId) {
         parts.push({ geo: box(0.13, 0.11, 0.13), m: T(0.47, 0.05 + Math.floor(k / 2) * 0.11, -0.1 + (k % 2) * 0.16), color: C.woodLight });
       }
       break;
+    case 'house':
+      plinth(parts, 0.64, 0.58);
+      timberHouse(parts, 0.56, 0.48, 0.34, C.plaster, C.roofRed, 0.28);
+      break;
     case 'woodcutter':
       plinth(parts, 0.76, 0.66);
       timberHouse(parts, 0.6, 0.5, 0.32, C.wood, C.roofGreen, 0.28, { chimney: true });

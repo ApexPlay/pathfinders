@@ -21,7 +21,7 @@ import { placeEnemy, updateMilitary, attack, reinforce, arrive, retire, DEFENDER
 
 export const TICKS_PER_SECOND = 10;
 const START_CARRIERS = 10;
-const MAX_SETTLERS = 60;
+const BASE_SETTLERS = 40; // the cap before any House is built; each finished House adds its `housing`
 const FREE_SETTLERS = 14; // beyond this, every new settler eats one fish or loaf
 const SPAWN_EVERY = 60;
 
@@ -115,7 +115,13 @@ export class World {
   /** Number of defenders in an enemy building, for the HUD. */
   enemyDefenders(b) { return b.garrison.length; }
 
-  population() { return this.settlers.filter((s) => !s.retired).length; }
+  /** Your living settlers. Enemy soldiers don't count toward your cap or food threshold. */
+  population() { return this.settlers.filter((s) => !s.retired && s.player === 1).length; }
+
+  /** The settler cap: the base plus the `housing` of every finished House of yours. */
+  maxSettlers() {
+    return BASE_SETTLERS + this.buildings.reduce((n, b) => n + (b.constructed && b.player === 1 ? (b.def.housing || 0) : 0), 0);
+  }
 
   /** Rebuilds who owns what from the headquarters and manned towers (after a capture). */
   recomputeTerritory() {
@@ -204,7 +210,7 @@ export class World {
   }
 
   _spawnCarriers() {
-    if (this.tick % SPAWN_EVERY !== 0 || this.population() >= MAX_SETTLERS) return;
+    if (this.tick % SPAWN_EVERY !== 0 || this.population() >= this.maxSettlers()) return;
     if (this.population() < FREE_SETTLERS && this.idleCarriers().length < 4) {
       this._spawn(this.hq().door);
       return;

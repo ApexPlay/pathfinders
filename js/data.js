@@ -15,6 +15,7 @@
 //   farm     - worker sows fields, waits for them to ripen, and brings back the harvest
 //   military - a soldier from the headquarters moves in and the land around it is claimed;
 //              it holds up to `capacity` defenders
+//   housing  - no worker; each finished one raises the settler cap by `housing`
 
 export const BUILDINGS = {
   headquarters: { name: 'Headquarters', kind: 'storage', placeable: false, cost: {}, territory: 9 },
@@ -35,6 +36,7 @@ export const BUILDINGS = {
     input: { log: 1 }, output: 'plank', workTicks: 40,
   },
   storage: { name: 'Storage', kind: 'storage', cost: { plank: 3, stone: 1 }, capacity: 25 },
+  house: { name: 'House', kind: 'housing', cost: { plank: 3, stone: 2 }, housing: 10 },
   fisher: {
     name: 'Fisher', kind: 'gather', cost: { plank: 2 }, worker: 'fisher',
     resource: 'fish', output: 'fish', radius: 7, workTicks: 45, restTicks: 10,
