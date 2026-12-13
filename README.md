@@ -3,8 +3,7 @@
 A Settlers-style economy game that runs in any web browser, including Safari
 on the iPad. There's nothing to install.
 
-**Play:** https://snehaks.github.io/settlers/  
-**3D preview:** https://snehaks.github.io/settlers-3d/
+**Play:** https://snehaks.github.io/settlers/
 
 All art is drawn in code and original to this project. No graphics, sounds or
 names from the Ubisoft/Blue Byte games are used.
