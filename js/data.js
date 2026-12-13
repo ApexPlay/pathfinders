@@ -11,7 +11,7 @@
 //   convert  - worker turns inputs into an output inside the building
 //   fish     - worker fishes from the shore (resource: 'fish' on a grass cell next to water)
 //   hqLimit  - a workshop idles while the headquarters and stores already hold this many of its output
-//   mine     - (kind 'convert' with eats:true) built on a mountain edge; eats food to dig
+//   mine     - (kind 'convert' with eats:true) built on a mountain edge; eats food to dig; bread digs faster
 //   farm     - worker sows fields, waits for them to ripen, and brings back the harvest
 //   military - a soldier from the headquarters moves in and the land around it is claimed;
 //              it holds up to `capacity` defenders
@@ -120,6 +120,9 @@ export const GOODS = {
 
 // What miners and new settlers can eat, in the order it is reached for.
 export const FOODS = ['bread', 'meat', 'fish'];
+
+// A miner who eats bread digs in this fraction of the usual time (meat and fish give no bonus).
+export const BREAD_DIG_TIME = 0.8;
 
 // Every worker except soldiers takes one tool from the headquarters (or a Storage) when they start the job.
 export const needsTool = (def) => !!def.worker && def.kind !== 'military';

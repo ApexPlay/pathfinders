@@ -279,9 +279,16 @@ console.log('Ore seams');
   const mine = w.buildings[w.buildings.length - 1];
   mine.constructed = true;
   mine.workerInside = true;
-  mine.stockIn.bread = 1;
-  w._runWorkshop(mine);
-  check(mine.workTimer === mine.def.richTicks, 'a rich seam digs faster');
+  const dig = (food, rich) => {
+    mine.rich = rich;
+    mine.workTimer = 0;
+    mine.stockIn = { [food]: 1 };
+    w._runWorkshop(mine);
+    return mine.workTimer;
+  };
+  check(dig('fish', false) === 70 && dig('fish', true) === 45, 'a rich seam digs faster');
+  check(dig('meat', false) === 70 && dig('meat', true) === 45, 'meat gives no digging bonus');
+  check(dig('bread', false) === 56 && dig('bread', true) === 36, 'a miner fed bread digs 20% faster than on fish');
 }
 
 console.log('Worn paths');
