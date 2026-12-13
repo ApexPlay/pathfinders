@@ -122,8 +122,11 @@ function treeLook(cx, cy) {
 
 function treeBody(c, kind, tint, size, logs) {
   const s = 0.7 + 0.18 * logs + size * 0.12;
-  const t = tint * 0.035;
+  // deep pine, warm olive or bright spring
+  const [tr, tg0, tb] = [[-0.02, 0, 0.03], [0.11, 0.04, -0.04], [0.06, 0.12, -0.02]][tint];
+  const hue = ([r, g, b]) => [r + tr, g + tg0, b + tb];
   softShadow(c, 4 * s, 1, 12 * s, 4.6 * s, 0.34);
+  ellipse(c, 0, 0.6, 4.4 * s, 1.9 * s, 'rgba(10,25,8,0.38)');
   // trunk, dark on the shaded side
   const tg = c.createLinearGradient(-2.4 * s, 0, 2.4 * s, 0);
   tg.addColorStop(0, css([0.26, 0.17, 0.09]));
@@ -147,8 +150,8 @@ function treeBody(c, kind, tint, size, logs) {
       const ml = [-w * 0.5, y0 + 2.4 * s];
       const mm = [0, y0 + 0.7 * s];
       const mr = [w * 0.5, y0 + 2.4 * s];
-      const dark = [0.08 + t, 0.26 + t, 0.15];
-      const light = [0.24 + t, 0.5 + t, 0.24];
+      const dark = hue([0.08, 0.26, 0.15]);
+      const light = hue([0.24, 0.5, 0.24]);
       polyGrad(c, [l, tip, mm, ml], css(lighten(dark, 0.15)), css(darken(dark, 0.2)));
       polyGrad(c, [mm, tip, r, mr], css(lighten(light, 0.1)), css(darken(light, 0.18)));
       c.strokeStyle = css(lighten(light, 0.45), 0.5);
@@ -161,9 +164,9 @@ function treeBody(c, kind, tint, size, logs) {
   } else {
     // broadleaf: a dark back layer, a mid layer, and a lit top
     const ty = -22 * s;
-    const back = [0.1 + t, 0.3 + t, 0.15];
-    const mid = [0.18 + t, 0.45 + t, 0.2];
-    const top = [0.36 + t, 0.64 + t, 0.28];
+    const back = hue([0.1, 0.3, 0.15]);
+    const mid = hue([0.18, 0.45, 0.2]);
+    const top = hue([0.36, 0.64, 0.28]);
     blob(c, -6.2 * s, ty + 5 * s, 7.5 * s, mid, back);
     blob(c, 6.2 * s, ty + 4.5 * s, 7.5 * s, mid, back);
     blob(c, 0, ty + 6 * s, 8 * s, mid, back);
@@ -331,15 +334,19 @@ function stone(c, x, y, r, seed) {
   const pts = [[-r, 0.1 * r], [-r * 0.72 * j(1), -r * 0.85 * j(2)], [r * 0.1, -r * 1.08 * j(3)],
     [r * 0.82 * j(4), -r * 0.7 * j(5)], [r * 1.02, 0.1 * r], [r * 0.5, r * 0.6], [-r * 0.5, r * 0.55]]
     .map((p) => [p[0] + x, p[1] + y]);
-  polyGrad(c, pts, 'rgb(150,150,156)', 'rgb(88,88,96)');
+  polyGrad(c, pts, 'rgb(218,204,170)', 'rgb(148,130,102)');
   // lit top facet and shaded right facet
-  poly(c, [pts[1], pts[2], pts[3], [x + r * 0.2, y - r * 0.35], [x - r * 0.5, y - r * 0.3]], 'rgba(235,235,240,0.55)');
-  poly(c, [pts[3], pts[4], pts[5], [x + r * 0.15, y + r * 0.1]], 'rgba(40,40,52,0.35)');
-  outline(c, pts, 'rgba(40,40,48,0.4)', 0.8);
+  poly(c, [pts[1], pts[2], pts[3], [x + r * 0.2, y - r * 0.35], [x - r * 0.5, y - r * 0.3]], 'rgba(255,250,232,0.65)');
+  poly(c, [pts[3], pts[4], pts[5], [x + r * 0.15, y + r * 0.1]], 'rgba(78,58,34,0.32)');
+  outline(c, pts, 'rgba(70,52,32,0.55)', 0.8);
 }
 
 function rockBody(c, amount, seed) {
   softShadow(c, 1, 3, 17, 6.5, 0.3);
+  ellipse(c, 0, 3, 15, 6, 'rgba(150,128,92,0.45)'); // trampled earth and chippings
+  for (let k = 0; k < 9; k++) {
+    circle(c, hash01(seed, k, 12) * 30 - 15, hash01(seed, k, 13) * 10 - 1, 1.1, 'rgba(226,214,184,0.9)');
+  }
   const offsets = [[-8, 1], [7, 2], [-1, -6], [3, 5]];
   const order = [2, 0, 1, 3]; // back stones first
   for (const k of order) {
@@ -993,7 +1000,7 @@ export const STYLES = {
   forager: { hw: 20, h: 14, roof: 15, wall: [0.66, 0.5, 0.32], roofCol: [0.56, 0.3, 0.46], tex: 'plank' },
   fisher: { hw: 20, h: 14, roof: 14, wall: [0.62, 0.56, 0.5], roofCol: [0.3, 0.46, 0.6], tex: 'plank' },
   farm: { hw: 28, h: 15, roof: 16, wall: [0.72, 0.3, 0.24], roofCol: [0.82, 0.7, 0.34], tex: 'plank' },
-  mill: { hw: 20, h: 26, roof: 12, wall: [0.86, 0.82, 0.74], roofCol: [0.52, 0.34, 0.24], tex: 'stone' },
+  mill: { hw: 20, h: 32, roof: 12, wall: [0.86, 0.82, 0.74], roofCol: [0.52, 0.34, 0.24], tex: 'stone' },
   bakery: { hw: 22, h: 16, roof: 15, wall: [0.76, 0.5, 0.4], roofCol: [0.46, 0.28, 0.2], tex: 'stone' },
   pig_farm: { hw: 24, h: 13, roof: 13, wall: [0.58, 0.42, 0.28], roofCol: [0.74, 0.44, 0.44], tex: 'plank' },
   horse_stable: { hw: 27, h: 15, roof: 14, wall: [0.64, 0.42, 0.26], roofCol: [0.44, 0.22, 0.16], tex: 'plank' },
@@ -1111,6 +1118,66 @@ function doorOn(c, p0, p1, u0, u1, h) {
   poly(c, [s0, s1, [s1[0], s1[1] + 2], [s0[0], s0[1] + 2]], 'rgb(150,146,138)');
 }
 
+/** Four posts and a floor, with a log on trestles under the roof. */
+function openShed(c, hw, hh, base, h) {
+  const post = (x, y) => {
+    rect(c, x - 2, y - h, 4, h, 'rgb(112,76,40)');
+    rect(c, x - 2, y - h, 1.4, h, 'rgb(160,116,66)');
+  };
+  poly(c, [[-hw, base], [0, base - hh], [hw, base], [0, base + hh]], 'rgb(196,162,112)');
+  post(0, base - hh);
+  // trestles and the log being sawn
+  for (const x of [-7, 9]) {
+    line(c, x - 4, base + 5, x, base - 4, 'rgb(86,56,30)', 1.8);
+    line(c, x + 4, base + 5, x, base - 4, 'rgb(86,56,30)', 1.8);
+  }
+  line(c, -12, base - 6, 13, base - 3, 'rgb(128,86,46)', 7);
+  ellipse(c, 13, base - 3, 2.6, 3.5, 'rgb(226,188,130)');
+  for (let k = 0; k < 3; k++) drawGood(c, hw * 0.45, base + 3 - k * 3, 'plank');
+  post(-hw, base);
+  post(hw, base);
+  post(0, base + hh);
+  line(c, -hw, base - h + 7, -hw + 8, base - h, 'rgb(112,76,40)', 2);
+  line(c, hw, base - h + 7, hw - 8, base - h, 'rgb(112,76,40)', 2);
+}
+
+/** A forge mouth glowing in the right-hand wall. */
+function forgeAt(c, p0, p1, h) {
+  const at = (u, v) => [p0[0] + (p1[0] - p0[0]) * u, p0[1] + (p1[1] - p0[1]) * u - v];
+  const mouth = [at(0.52, 0), at(0.9, 0), at(0.9, h * 0.5), at(0.71, h * 0.72), at(0.52, h * 0.5)];
+  poly(c, mouth, 'rgb(48,20,12)');
+  const m = at(0.71, h * 0.22);
+  softGlow(c, m[0], m[1], 15, 0.75);
+  ellipse(c, m[0], m[1] + 1, 5, 3, 'rgb(255,150,40)');
+  ellipse(c, m[0], m[1] + 1.4, 2.6, 1.6, 'rgb(255,234,150)');
+  outline(c, mouth, 'rgb(62,44,36)', 1.8);
+}
+
+function softGlow(c, x, y, r, a) {
+  const g = c.createRadialGradient(x, y, 0, x, y, r);
+  g.addColorStop(0, `rgba(255,170,60,${a})`);
+  g.addColorStop(1, 'rgba(255,120,30,0)');
+  circle(c, x, y, r, g);
+}
+
+/** A round grain silo with a domed cap. */
+function siloAt(c, x, y) {
+  ellipse(c, x + 3, y + 1, 12, 5, 'rgba(10,25,8,0.35)');
+  const g = c.createLinearGradient(x - 9, 0, x + 9, 0);
+  g.addColorStop(0, 'rgb(138,128,112)');
+  g.addColorStop(0.6, 'rgb(226,216,192)');
+  g.addColorStop(1, 'rgb(168,156,136)');
+  rect(c, x - 9, y - 36, 18, 36, g);
+  ellipse(c, x, y, 9, 3.6, g);
+  for (const at of [9, 21, 31]) line(c, x - 9, y - at, x + 9, y - at, 'rgba(90,70,48,0.55)', 1.2);
+  ellipse(c, x, y - 36, 10, 4, 'rgb(120,44,34)');
+  c.fillStyle = 'rgb(172,62,46)';
+  c.beginPath();
+  c.ellipse(x, y - 36, 10, 10, 0, Math.PI, 0);
+  c.fill();
+  circle(c, x, y - 47, 1.6, 'rgb(230,196,90)');
+}
+
 function chimneyAt(c, x, y) {
   poly(c, [[x - 3.5, y], [x, y + 1.8], [x, y - 9], [x - 3.5, y - 10.8]], 'rgb(112,92,84)');
   poly(c, [[x, y + 1.8], [x + 3.5, y], [x + 3.5, y - 10.8], [x, y - 9]], 'rgb(150,126,114)');
@@ -1187,6 +1254,7 @@ function buildingBody(c, typeId) {
   const wall = st.wall;
   const base = -LIFT;
   softShadow(c, hw * 0.25 + 4, hh * 0.35 + 3, hw * 1.5, hh * 1.5, 0.36);
+  poly(c, [[-hw * 1.2, 0], [0, -hh * 1.2], [hw * 1.2, 0], [0, hh * 1.2]], 'rgba(10,25,8,0.22)'); // where it meets the ground
 
   // props that sit behind or beside the building
   if (typeId === 'woodcutter') {
@@ -1194,6 +1262,8 @@ function buildingBody(c, typeId) {
     drawGood(c, -hw - 3, 8, 'log');
   } else if (typeId === 'stonecutter') {
     for (let k = 0; k < 4; k++) drawGood(c, -hw - 5 + k * 4.5, 5 - (k % 2) * 3.5, 'stone');
+  } else if (typeId === 'farm') {
+    siloAt(c, -hw - 8, 4);
   } else if (typeId === 'sawmill') {
     for (let k = 0; k < 3; k++) drawGood(c, -hw - 6, 7 - k * 3.2, 'log');
     drawGood(c, hw + 4, 4, 'plank');
@@ -1212,6 +1282,9 @@ function buildingBody(c, typeId) {
   const L = [-hw, base];
   const B = [0, base + hh];
   const R = [hw, base];
+  const open = typeId === 'sawmill'; // a timber shed with no walls
+  if (open) openShed(c, hw, hh, base, st.h);
+  else {
   const lc = darken(wall, 0.26);
   polyGrad(c, [L, B, up(B, st.h), up(L, st.h)], css(lighten(lc, 0.05)), css(darken(lc, 0.12)));
   polyGrad(c, [B, R, up(R, st.h), up(B, st.h)], css(lighten(wall, 0.04)), css(darken(wall, 0.1)));
@@ -1232,8 +1305,12 @@ function buildingBody(c, typeId) {
   line(c, B[0], B[1], B[0], B[1] - st.h, css(lighten(wall, 0.35), 0.5), 1);
   outline(c, [L, B, R], 'rgba(30,20,10,0.35)', 1);
 
+  }
+
   // doors and windows
-  if (typeId === 'guard_tower' || typeId === 'watchtower') {
+  if (open) {
+    // nothing to hang a door on
+  } else if (typeId === 'guard_tower' || typeId === 'watchtower') {
     doorOn(c, B, R, 0.18, 0.42, 9);
     for (const [p0, p1, u] of [[L, B, 0.5], [B, R, 0.68]]) {
       const at = (uu, v) => [p0[0] + (p1[0] - p0[0]) * uu, p0[1] + (p1[1] - p0[1]) * uu - v];
@@ -1249,12 +1326,12 @@ function buildingBody(c, typeId) {
   } else {
     doorOn(c, B, R, 0.18, 0.42, Math.min(11, st.h * 0.65));
     windowOn(c, L, B, 0.4, 0.6, st.h * 0.4, st.h * 0.4 + 6);
-    if (typeId === 'sawmill') windowOn(c, B, R, 0.62, 0.78, st.h * 0.4, st.h * 0.4 + 5);
+    if (typeId === 'toolsmith') forgeAt(c, B, R, st.h);
   }
 
   if (st.roof > 0) {
     hipRoof(c, hw, hh, base - st.h, st.roof, st.roofCol, typeId === 'woodcutter' ? 6 : 5);
-    if (typeId === 'headquarters' || typeId === 'stronghold' || typeId === 'weaponsmith' || typeId === 'sawmill' || typeId === 'stonecutter' || typeId === 'bakery' || typeId === 'smelter' || typeId === 'toolsmith') {
+    if (typeId === 'headquarters' || typeId === 'stronghold' || typeId === 'weaponsmith' || typeId === 'stonecutter' || typeId === 'bakery' || typeId === 'smelter' || typeId === 'toolsmith') {
       const a = anchorsOf(typeId).chimney;
       chimneyAt(c, a[0], a[1] + 9 + 3);
     }
@@ -1434,14 +1511,19 @@ export function drawBuilding(ctx, x, y, b, t, selected) {
       break;
     case 'sawmill':
       drawSaw(ctx, x + a.saw[0], y + a.saw[1], b.workTimer > 0, t);
-      if (b.workTimer > 0) drawSmoke(ctx, x + a.chimney[0], y + a.chimney[1], t, b.id);
       break;
     case 'mill':
       drawSails(ctx, x + a.sails[0], y + a.sails[1], b.workTimer > 0, t);
       break;
     case 'smelter':
-    case 'toolsmith':
       if (b.workTimer > 0) drawSmoke(ctx, x + a.chimney[0], y + a.chimney[1], t, b.id);
+      break;
+    case 'toolsmith':
+      if (b.workTimer > 0) {
+        // the fire flares while the smith is at work
+        softGlow(ctx, x + hw * 0.29, y - LIFT + hh * 0.29 - st.h * 0.22, 17 + Math.sin(t * 11 + b.id) * 3, 0.55);
+        drawSmoke(ctx, x + a.chimney[0], y + a.chimney[1], t, b.id);
+      }
       break;
     case 'bakery':
       if (b.workTimer > 0) drawSmoke(ctx, x + a.chimney[0], y + a.chimney[1], t, b.id);
@@ -1498,13 +1580,13 @@ function drawSails(ctx, x, y, working, t) {
   const a0 = t * (working ? 1.6 : 0.35);
   for (let k = 0; k < 4; k++) {
     const a = a0 + k * Math.PI / 2;
-    const ex = x + Math.cos(a) * 17;
-    const ey = y + Math.sin(a) * 8.5; // squashed to sit on the slanted wall
-    line(ctx, x, y, ex, ey, css([0.4, 0.27, 0.14]), 2);
-    const nx = -Math.sin(a) * 3.4;
-    const ny = Math.cos(a) * 1.7;
+    const ex = x + Math.cos(a) * 29;
+    const ey = y + Math.sin(a) * 18; // squashed to sit on the slanted wall // squashed to sit on the slanted wall
+    line(ctx, x, y, ex, ey, css([0.4, 0.27, 0.14]), 2.4);
+    const nx = -Math.sin(a) * 7;
+    const ny = Math.cos(a) * 4.2;
     poly(ctx, [[x + Math.cos(a) * 5, y + Math.sin(a) * 2.5], [ex, ey], [ex + nx, ey + ny],
-      [x + Math.cos(a) * 5 + nx, y + Math.sin(a) * 2.5 + ny]], 'rgba(244,240,226,0.92)');
+      [x + Math.cos(a) * 7 + nx, y + Math.sin(a) * 4 + ny]], 'rgba(244,240,226,0.92)');
   }
   circle(ctx, x, y, 2.4, css([0.35, 0.24, 0.12]));
 }
@@ -1597,13 +1679,17 @@ export function drawField(ctx, x, y, state, cx, cy) {
 
 /** Three fish circling under spreading ripples; now and then one leaps. */
 export function drawShoal(c, x, y, seed, time) {
+  c.save();
+  c.translate(x, y);
+  c.scale(0.58, 0.58); // small against the coastline
+  c.translate(-x, -y);
   const off = hash01(seed, 3, 150) * 100; // so no two shoals move together
   const t = time + off;
   // ripples that spread and fade
   c.lineWidth = 1;
   for (let k = 0; k < 2; k++) {
     const grow = (t * 0.35 + k * 0.5) % 1;
-    c.strokeStyle = `rgba(255,255,255,${(0.5 * (1 - grow)).toFixed(3)})`;
+    c.strokeStyle = `rgba(255,255,255,${(0.35 * (1 - grow)).toFixed(3)})`;
     c.beginPath();
     c.ellipse(x, y, 8 + grow * 15, 4 + grow * 7, 0, 0, Math.PI * 2);
     c.stroke();
@@ -1626,4 +1712,5 @@ export function drawShoal(c, x, y, seed, time) {
     poly(c, [[fx - face * 4, fy], [fx - face * 8.5, fy - 3 + wag], [fx - face * 8.5, fy + 3 + wag]], '#dfeaf2');
     circle(c, fx + face * 2.6, fy - 0.6, 0.8, '#173a52');
   }
+  c.restore();
 }
