@@ -123,12 +123,29 @@ export class Hud {
     });
   }
 
+  /** How many of each building you have, sites included, in the corner of its button. */
+  _updateCounts() {
+    const counts = {};
+    for (const b of this.world.buildings) {
+      if (b.player === this.me && !b.demolished && !b.razed) counts[b.typeId] = (counts[b.typeId] || 0) + 1;
+    }
+    for (const typeId in this.buttons) {
+      if (typeId === 'demolish') continue;
+      const btn = this.buttons[typeId];
+      const n = counts[typeId] || 0;
+      if (btn.dataset.count === String(n)) continue; // nothing to redraw
+      btn.dataset.count = n;
+      btn.setAttribute('aria-label', `${btn.dataset.label}${n ? `, you have ${n}` : ''}`);
+    }
+  }
+
   /** An icon button. Its name and note show on hover, keyboard focus, or a long press. */
   _modeButton(bar, mode, name, note) {
     const btn = document.createElement('button');
     btn.type = 'button';
     btn.dataset.mode = mode;
-    btn.setAttribute('aria-label', `${name}, ${note}`);
+    btn.dataset.label = `${name}, ${note}`;
+    btn.setAttribute('aria-label', btn.dataset.label);
     btn.setAttribute('aria-pressed', 'false');
     btn.appendChild(buildIcon(mode));
 
@@ -314,6 +331,7 @@ export class Hud {
     if (this.refreshLeft > 0) return;
     this.refreshLeft = 0.25;
     this._updateActions();
+    this._updateCounts();
     const me = this.me;
     const shown = Object.keys(GOODS).filter((g) => w.stored(g, me) > 0 || (w.statsOf(me)[g] || 0) > 0 || ['log', 'plank', 'stone', 'iron_tool', 'soldier'].includes(g));
     const goods = shown.map((g) => `<b>${goodName(g)}</b> ${w.stored(g, me)}`).join('&nbsp; ');

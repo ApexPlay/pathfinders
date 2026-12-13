@@ -221,3 +221,12 @@ button.on { background: #3f7a3a; border-color: #7bd06f; }
   -webkit-user-select: text; user-select: text;
 }
 #start button.quiet { background: transparent; }
+
+/* how many you have of each building */
+#build button[data-count] { position: relative; }
+#build button[data-count]:not([data-count="0"])::after {
+  content: attr(data-count);
+  position: absolute; top: -3px; right: -3px; min-width: 17px; box-sizing: border-box; padding: 0 4px;
+  border-radius: 9px; background: #ffe9a8; color: #1c2130;
+  font: 700 12px/17px system-ui, sans-serif; text-align: center; pointer-events: none;
+}
