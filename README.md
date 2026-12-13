@@ -30,7 +30,9 @@ maps, text and interface. Never use or trace assets from the original games.
   - **Fisher:** fishes from the shore (needs water nearby).
   - **Farm:** sows fields, waits for them to ripen, harvests grain.
   - **Mill:** grinds grain into flour. **Bakery:** bakes flour into bread.
-  - **Coal Mine / Iron Mine:** built on a mountainside; the miner eats bread or fish to dig.
+  - **Coal Mine / Iron Mine:** built on a seam you can see on the mountainside
+    (black lumps are coal, rusty orange is iron). Seams with many lumps are rich
+    and dig faster. The miner eats bread or fish to dig.
   - **Smelter:** iron ore + coal become iron. **Toolsmith:** iron + planks become tools.
   - **Weaponsmith:** iron + coal become swords. **Barracks:** a sword + bread train a soldier. **Guard Tower:** needs a trained soldier to claim land (holds 3).
   - **The enemy** (blue) lives on the far side of the island with a stronghold and two towers. It raids you every few minutes after the first 12. Tap an enemy building and press Send to attack; capture the stronghold to win. Use the Enemy button to jump there.

@@ -55,11 +55,13 @@ export const BUILDINGS = {
   },
   coal_mine: {
     name: 'Coal Mine', kind: 'convert', cost: { plank: 3, stone: 2 }, worker: 'miner',
-    onMountain: true, eats: true, input: {}, output: 'coal', yield: 2, workTicks: 60, hqLimit: 24,
+    onMountain: true, deposit: 1, seam: 'a black coal seam',
+    eats: true, input: {}, output: 'coal', yield: 2, workTicks: 70, richTicks: 45, hqLimit: 24,
   },
   iron_mine: {
     name: 'Iron Mine', kind: 'convert', cost: { plank: 3, stone: 2 }, worker: 'miner',
-    onMountain: true, eats: true, input: {}, output: 'ore', yield: 2, workTicks: 60, hqLimit: 24,
+    onMountain: true, deposit: 2, seam: 'a rusty iron seam',
+    eats: true, input: {}, output: 'ore', yield: 2, workTicks: 70, richTicks: 45, hqLimit: 24,
   },
   smelter: {
     name: 'Smelter', kind: 'convert', cost: { plank: 3, stone: 3 }, worker: 'smelter',

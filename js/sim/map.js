@@ -8,6 +8,9 @@ export const WATER = 1;
 export const MOUNTAIN = 2;
 export const TREE_LOGS = 2;   // logs one full-grown tree gives
 export const ROCK_STONE = 4;  // stone one rock pile gives
+export const COAL = 1;
+export const IRON = 2;
+export const START_SEAMS = 2; // seams of each kind every island offers inside the starting land
 export const NEIGHBORS = [[1, 0], [-1, 0], [0, 1], [0, -1]];
 
 export class GameMap {
@@ -19,6 +22,8 @@ export class GameMap {
     this.trees = new Uint8Array(n);  // logs left in the tree on this cell, 0 = none
     this.rocks = new Uint8Array(n);  // stone left on this cell, 0 = none
     this.fields = new Uint8Array(n); // 0 = none, 1 = crop growing, 2 = ripe
+    this.deposits = new Uint8Array(n); // 0 = none, COAL or IRON; only on mountain cells a mine fits on
+    this.rich = new Uint8Array(n);     // 1 = that deposit is a rich one
     this.version = 0;                // bumps whenever trees or rocks change
   }
 
@@ -74,6 +79,60 @@ export class GameMap {
         const i = this.idx(x, y);
         if (this.terrain[i] !== GRASS || this.trees[i] > 0) continue;
         if (this._touches(x, y, MOUNTAIN) && rng.next() < 0.45) this.rocks[i] = ROCK_STONE;
+      }
+    }
+    this.version++;
+  }
+
+  /** A mine covers a mountain cell and opens onto the flat cell diagonally in front of it. */
+  mineable(x, y) {
+    return this.inBounds(x, y) && this.terrain[this.idx(x, y)] === MOUNTAIN && this.isGrass(x + 1, y + 1);
+  }
+
+  /**
+   * Scatters coal and iron along the mountainsides, in patches. Then makes sure
+   * there are START_SEAMS of each whose door is inside the starting land (`owned`),
+   * raising a small outcrop where the island has no mountain there.
+   */
+  placeDeposits(seed, center, owned) {
+    const rng = new Rng(seed ^ 0x0de9051);
+    const kinds = new Noise(seed + 202, 0.13, 2);
+    for (let y = 0; y < this.height; y++) {
+      for (let x = 0; x < this.width; x++) {
+        if (!this.mineable(x, y) || rng.next() >= 0.5) continue;
+        const i = this.idx(x, y);
+        this.deposits[i] = kinds.get(x, y) > 0 ? COAL : IRON;
+        this.rich[i] = rng.next() < 0.3 ? 1 : 0;
+      }
+    }
+    const cx = center % this.width;
+    const cy = (center / this.width) | 0;
+    const spots = []; // every cell near the start, in a shuffled order
+    for (let y = cy - 10; y <= cy + 10; y++) {
+      for (let x = cx - 10; x <= cx + 10; x++) {
+        if (this.isGrass(x + 1, y + 1) && owned(x + 1, y + 1)) spots.push([x, y, rng.next()]);
+      }
+    }
+    spots.sort((a, b) => a[2] - b[2]);
+    // The door stays two cells clear of the headquarters.
+    const roomy = ([x, y]) => Math.max(Math.abs(x + 1 - cx - 0.5), Math.abs(y + 1 - cy - 0.5)) > 2.5;
+    for (const kind of [COAL, IRON]) {
+      let have = spots.filter(([x, y]) => this.mineable(x, y) && this.deposits[this.idx(x, y)] === kind && this.isClear(this.idx(x + 1, y + 1)) && roomy([x, y])).length;
+      // Existing mountainside first, then fresh outcrops away from the middle.
+      const bare = spots.filter(([x, y]) => this.mineable(x, y) && !this.deposits[this.idx(x, y)] && roomy([x, y]));
+      const grass = spots.filter(([x, y]) => this.isGrass(x, y) && Math.hypot(x - cx, y - cy) >= 6);
+      for (const [x, y] of [...bare, ...grass]) {
+        if (have >= START_SEAMS) break;
+        const i = this.idx(x, y);
+        const door = this.idx(x + 1, y + 1);
+        // Earlier outcrops may have changed what is free here.
+        if (this.deposits[i] || !this.isGrass(x + 1, y + 1) || !(this.terrain[i] === MOUNTAIN || this.isGrass(x, y))) continue;
+        if (this.isGrass(x - 1, y - 1) === false && this.deposits[this.idx(x - 1, y - 1)]) continue; // would bury that seam's door
+        this.terrain[i] = MOUNTAIN;
+        this.trees[i] = this.rocks[i] = 0;
+        this.trees[door] = this.rocks[door] = 0;
+        this.deposits[i] = kind;
+        have++;
       }
     }
     this.version++;

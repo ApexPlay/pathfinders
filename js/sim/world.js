@@ -59,6 +59,7 @@ export class World {
     this.territory.claim(hq.x, hq.y, hq.def.territory, 1);
     for (let i = 0; i < START_CARRIERS; i++) this._spawn(hq.door);
     placeEnemy(this);
+    this.map.placeDeposits(this.seed, start, (x, y) => this.territory.ownerAt(x, y) === 1);
   }
 
   get width() { return this.map.width; }
@@ -164,6 +165,7 @@ export class World {
     if (!def || def.placeable === false) return "Can't build that";
     const m = this.map;
     if (def.onMountain && !(m.inBounds(x, y) && m.terrain[m.idx(x, y)] === MOUNTAIN)) return 'Mines go on the mountainside';
+    if (def.deposit && m.deposits[m.idx(x, y)] !== def.deposit) return `Build on ${def.seam}`;
     for (const [cx, cy] of [[x, y], [x + 1, y + 1]]) {
       if (def.onMountain && cx === x) continue;
       if (!m.isGrass(cx, cy)) return 'Needs flat, dry land';
@@ -199,6 +201,7 @@ export class World {
   _addBuilding(typeId, cell) {
     const W = this.map.width;
     const b = new Building(this.buildings.length, typeId, BUILDINGS[typeId], cell % W, (cell / W) | 0, W);
+    if (b.def.deposit) b.rich = this.map.rich[cell] === 1;
     this.buildings.push(b);
     this.occupancy.set(b.cell, b.id);
     this.occupancy.set(b.door, b.id);
@@ -313,7 +316,7 @@ export class World {
     }
     for (const good in inputs) add(b.stockIn, good, -inputs[good]);
     if (meal) { add(b.stockIn, meal, -1); add(this.stats, 'meals', 1); }
-    b.workTimer = b.def.workTicks || 40;
+    b.workTimer = (b.rich && b.def.richTicks) || b.def.workTicks || 40;
   }
 
   _produce(b, good, n = 1) {

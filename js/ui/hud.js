@@ -223,7 +223,7 @@ export class Hud {
   hint() {
     if (this.mode) {
       const def = BUILDINGS[this.mode];
-      return `Tap the map to place a ${def.name} (costs ${costText(def)}). Tap its button again to stop.`;
+      return `Tap ${def.seam || 'the map'} to place a ${def.name} (costs ${costText(def)}). Tap its button again to stop.`;
     }
     return "Tap a building to see what it's doing. Drag to move, pinch to zoom.";
   }
@@ -248,6 +248,7 @@ export class Hud {
       if (held.length) lines.push(`Holding: ${held.join(', ')}`);
     } else {
       lines.push(this.workerStatus(b));
+      if (b.def.deposit) lines.push(b.rich ? 'On a rich seam: digs faster' : 'On a poor seam');
       const list = (d) => Object.entries(d).filter(([, n]) => n > 0).map(([g, n]) => `${goodName(g)} ${n}`).join(', ');
       if (list(b.stockIn)) lines.push(`Waiting to use: ${list(b.stockIn)}`);
       if (list(b.stockOut)) lines.push(`Ready for pickup: ${list(b.stockOut)}`);

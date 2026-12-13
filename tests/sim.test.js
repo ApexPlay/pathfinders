@@ -3,7 +3,7 @@
 import { World, TICKS_PER_SECOND } from '../js/sim/world.js';
 import { makeSave, loadSave } from '../js/sim/save.js';
 import { toWorld, toCell } from '../js/view/iso.js';
-import { GRASS, WATER, MOUNTAIN } from '../js/sim/map.js';
+import { GRASS, WATER, MOUNTAIN, COAL, IRON, START_SEAMS } from '../js/sim/map.js';
 import { S, Settler, STEP_TICKS } from '../js/sim/settler.js';
 import { Wear, TREAD, MAX_WEAR, FADE_TICKS, FAINT, TRAIL, TRAIL_WEAR, FAINT_WEAR, SHADES } from '../js/sim/wear.js';
 
@@ -164,6 +164,33 @@ console.log('Mines, smelter, toolsmith, weaponsmith, barracks (14 minutes)');
   bare.hq().stockOut.tool = 1;
   for (let i = 0; i < ticks(20); i++) bare.step();
   check(wc.workerId !== -1 && bare.hq().stockOut.tool === 0, 'a tool is used up when a worker starts');
+}
+
+console.log('Ore seams');
+{
+  let enough = true;
+  for (let seed = 1; seed <= 200; seed++) {
+    const w = new World(seed);
+    for (const type of ['coal_mine', 'iron_mine']) {
+      let n = 0;
+      for (let y = 0; y < w.map.height; y++) for (let x = 0; x < w.map.width; x++) if (!w.canPlace(type, x, y)) n++;
+      if (n < START_SEAMS) { enough = false; console.log(`    seed ${seed}: ${n} places for ${type}`); }
+    }
+  }
+  check(enough, 'every island (200 seeds) offers coal and iron inside the starting land');
+  const w = new World(20261212);
+  const [x, y] = findSpot(w, 'coal_mine');
+  check(w.map.deposits[w.map.idx(x, y)] === COAL, 'a coal mine sits on coal');
+  check(w.canPlace('iron_mine', x, y) === 'Build on a rusty iron seam', 'an iron mine is refused on coal');
+  w.map.deposits[w.map.idx(x, y)] = IRON;
+  w.map.rich[w.map.idx(x, y)] = 1;
+  w.place('iron_mine', x, y);
+  const mine = w.buildings[w.buildings.length - 1];
+  mine.constructed = true;
+  mine.workerInside = true;
+  mine.stockIn.bread = 1;
+  w._runWorkshop(mine);
+  check(mine.workTimer === mine.def.richTicks, 'a rich seam digs faster');
 }
 
 console.log('Worn paths');

@@ -2,7 +2,7 @@
 // It never changes during a game, so it is painted once into square "chunks"
 // (off-screen images) as they come into view, then stamped each frame. Painting
 // a chunk can be as detailed as we like because it only happens once.
-import { GRASS, WATER, MOUNTAIN, NEIGHBORS } from '../sim/map.js';
+import { GRASS, WATER, MOUNTAIN, COAL, NEIGHBORS } from '../sim/map.js';
 import { TILE_W, TILE_H, toWorld, diamond } from './iso.js';
 import * as art from './art.js';
 
@@ -196,7 +196,27 @@ export class Ground {
     const t = map.terrain[i];
     if (t === GRASS) this._grass(c, map, x, y, px, py);
     else if (t === WATER) this._water(c, map, x, y, px, py);
-    else this._mountain(c, x, y, px, py);
+    else {
+      this._mountain(c, x, y, px, py);
+      if (map.deposits[i]) this._seam(c, x, y, px, py, map.deposits[i], map.rich[i]);
+    }
+  }
+
+  /** Lumps of coal or iron ore on the face of a mountain; a rich seam has far more. */
+  _seam(c, x, y, px, py, kind, rich) {
+    const [edge, body, shine] = kind === COAL
+      ? ['#000000', '#17171c', '#8d93a8']
+      : ['#5a1e08', '#d2611e', '#ffc078'];
+    // spread over the lower front of the mountain, where neighbours don't hide them
+    const spots = [[0, 6], [-11, 3], [11, 2], [-4, -5], [7, -7], [-17, 7], [17, 7], [2, -15], [-9, -10]];
+    for (let k = 0; k < (rich ? 9 : 4); k++) {
+      const sx = px + spots[k][0] + art.hash01(x, y, 120 + k) * 4 - 2;
+      const sy = py + spots[k][1] + art.hash01(x, y, 130 + k) * 4 - 2;
+      const r = 2.6 + art.hash01(x, y, 140 + k) * 1.6;
+      art.poly(c, [[sx - r - 1, sy + 0.5], [sx - 1, sy - r - 0.5], [sx + r + 1, sy - 1], [sx + 1, sy + r]], edge);
+      art.poly(c, [[sx - r, sy], [sx - 1, sy - r], [sx + r, sy - 1], [sx + 0.5, sy + r - 1]], body);
+      art.circle(c, sx - 0.8, sy - 1.2, 0.9, shine);
+    }
   }
 
   /** A point inside the tile's diamond, a and b in 0..1. */
