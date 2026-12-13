@@ -4,9 +4,12 @@ import { BUILDINGS, GOODS, goodName } from '../data.js';
 import { OUTPUT_CAP, cnt } from '../sim/building.js';
 import { S } from '../sim/settler.js';
 import { TICKS_PER_SECOND } from '../sim/world.js';
+import { buildIcon } from './icons.js';
 
 const SPEEDS = [1, 2, 4];
+const HOLD_MS = 450; // press this long on a touch screen to read a button instead of choosing it
 const $ = (id) => document.getElementById(id);
+const costText = (def) => Object.entries(def.cost).map(([g, n]) => `${n} ${goodName(g).toLowerCase()}`).join(', ');
 
 export class Hud {
   constructor({ onBuildMode, onSpeed, onNewGame, onCommand, onShowEnemy }) {
@@ -34,14 +37,19 @@ export class Hud {
     this.buttons = {};
 
     const build = $('build');
+    this.tip = $('tooltip');
+    this.tipOwner = null;
+    build.addEventListener('contextmenu', (e) => e.preventDefault());
+    window.addEventListener('resize', () => this.hideTip());
+    window.addEventListener('blur', () => this.hideTip());
+    window.addEventListener('keydown', (e) => { if (e.key === 'Escape') this.hideTip(); });
     for (const [mode, label, note] of [['road', 'Road', 'flag to flag'], ['unroad', 'Remove road', 'tap a road']]) {
-      this.buttons[mode] = this._modeButton(build, mode, `${label}<small>${note}</small>`);
+      this.buttons[mode] = this._modeButton(build, mode, label, note);
     }
     for (const typeId in BUILDINGS) {
       const def = BUILDINGS[typeId];
       if (def.placeable === false) continue;
-      const cost = Object.entries(def.cost).map(([g, n]) => `${n} ${goodName(g).toLowerCase()}`).join(', ');
-      this.buttons[typeId] = this._modeButton(build, typeId, `${def.name}<small>${cost}</small>`);
+      this.buttons[typeId] = this._modeButton(build, typeId, def.name, costText(def));
     }
     $('pause').addEventListener('click', () => {
       this.paused = !this.paused;
@@ -57,17 +65,75 @@ export class Hud {
     $('newgame').addEventListener('click', () => onNewGame());
   }
 
-  _modeButton(bar, mode, html) {
+  /** An icon button. Its name and note show on hover, keyboard focus, or a long press. */
+  _modeButton(bar, mode, name, note) {
     const btn = document.createElement('button');
-    btn.innerHTML = html;
-    btn.addEventListener('click', () => this.setMode(this.mode === mode ? '' : mode));
+    btn.type = 'button';
+    btn.dataset.mode = mode;
+    btn.setAttribute('aria-label', `${name}, ${note}`);
+    btn.setAttribute('aria-pressed', 'false');
+    btn.appendChild(buildIcon(mode));
+
+    let timer = 0;
+    let held = false;
+    const show = () => this.showTip(btn, name, note);
+    const release = () => {
+      clearTimeout(timer);
+      if (held) this.hideTip(btn);
+    };
+    btn.addEventListener('pointerenter', (e) => { if (e.pointerType !== 'touch') show(); });
+    btn.addEventListener('pointerleave', (e) => { if (e.pointerType !== 'touch') this.hideTip(btn); });
+    btn.addEventListener('pointerdown', (e) => {
+      held = false;
+      clearTimeout(timer);
+      if (e.pointerType === 'mouse') return;
+      this.hideTip();
+      timer = setTimeout(() => { held = true; show(); }, HOLD_MS);
+    });
+    btn.addEventListener('pointerup', release);
+    btn.addEventListener('pointercancel', release);
+    btn.addEventListener('focus', () => { if (btn.matches(':focus-visible')) show(); });
+    btn.addEventListener('blur', () => this.hideTip(btn));
+    btn.addEventListener('click', (e) => {
+      // The click that ends a long press only closes the tooltip. (detail is 0 for keyboard clicks.)
+      const wasHold = held && e.detail !== 0;
+      held = false;
+      if (!wasHold) this.setMode(this.mode === mode ? '' : mode);
+    });
     bar.appendChild(btn);
     return btn;
   }
 
+  /** Puts the tooltip above its button, pushed inwards where it would leave the screen. */
+  showTip(btn, name, note) {
+    const tip = this.tip;
+    this.tipOwner = btn;
+    tip.firstElementChild.textContent = name;
+    tip.lastElementChild.textContent = note;
+    tip.hidden = false;
+    tip.style.left = '0px'; // measure at full width, not squeezed against the edge it was last at
+    tip.style.top = '0px';
+    const b = btn.getBoundingClientRect();
+    const t = tip.getBoundingClientRect();
+    const wide = document.documentElement.clientWidth;
+    const left = Math.max(6, Math.min(wide - t.width - 6, b.left + b.width / 2 - t.width / 2));
+    tip.style.left = `${left}px`;
+    tip.style.top = `${Math.max(6, b.top - t.height - 8)}px`;
+  }
+
+  /** Hides the tooltip; with a button given, only if the tooltip is that button's. */
+  hideTip(btn) {
+    if (btn && btn !== this.tipOwner) return;
+    this.tipOwner = null;
+    this.tip.hidden = true;
+  }
+
   setMode(typeId) {
     this.mode = typeId;
-    for (const id in this.buttons) this.buttons[id].classList.toggle('on', id === typeId);
+    for (const id in this.buttons) {
+      this.buttons[id].classList.toggle('on', id === typeId);
+      this.buttons[id].setAttribute('aria-pressed', String(id === typeId));
+    }
     if (typeId) this.selected = null;
     this.refreshLeft = 0;
     this.onBuildMode(typeId);
@@ -139,7 +205,10 @@ export class Hud {
   hint() {
     if (this.mode === 'road') return 'Tap where the road starts (a building or flag), then where it ends. Tap Road again to stop.';
     if (this.mode === 'unroad') return 'Tap the middle of a road, or a flag you placed, to remove it.';
-    if (this.mode) return `Tap the map to place a ${BUILDINGS[this.mode].name}. Tap its button again to stop.`;
+    if (this.mode) {
+      const def = BUILDINGS[this.mode];
+      return `Tap the map to place a ${def.name} (costs ${costText(def)}). Tap its button again to stop.`;
+    }
     return "Tap a building to see what it's doing. Drag to move, pinch to zoom.";
   }
 
