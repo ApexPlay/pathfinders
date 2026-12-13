@@ -1,6 +1,6 @@
 {
-  "name": "Settlement Explorer",
-  "short_name": "Explorer",
+  "name": "Pathfinders",
+  "short_name": "Pathfinders",
   "start_url": ".",
   "display": "fullscreen",
   "orientation": "any",

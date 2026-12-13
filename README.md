@@ -1,4 +1,4 @@
-# Settlement Explorer
+# Pathfinders
 
 A Settlers-style economy game that runs in any web browser, including Safari
 on the iPad. There's nothing to install.
