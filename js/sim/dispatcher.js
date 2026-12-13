@@ -31,7 +31,7 @@ export function runDispatcher(world) {
     for (const good of Object.keys(b.stockOut)) {
       while (b.availableOut(good) > 0 && idle.length > 0) {
         // picked per item, so a Storage that just filled up is skipped
-        if (!assign(world, idle, b, world.storeFor(b), good)) break;
+        if (!assign(world, idle, b, world.storeFor(b, good), good)) break;
       }
     }
     if (idle.length === 0) return;
@@ -75,7 +75,7 @@ function nearestSource(world, good, dest, fromStorage) {
   let best = null;
   let bestD = Infinity;
   for (const b of world.buildings) {
-    if (b === dest || b.availableOut(good) <= 0) continue;
+    if (b === dest || b.player !== 1 || b.availableOut(good) <= 0) continue;
     if ((b.isStorage && b.id !== world.hqId) !== fromStorage) continue;
     const d = world.dist2(b.door, dest.door);
     if (d < bestD) {

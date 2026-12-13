@@ -55,6 +55,13 @@ const hud = new Hud({
     if (typeId) ui.selectedId = -1;
   },
   onSpeed(s) { speed = s; },
+  onCommand(c) { world.queue(c); },
+  onShowEnemy() {
+    const e = world.buildings[world.enemy.hqId];
+    if (view.centerOnCell) view.centerOnCell(e.x, e.y);
+    ui.selectedId = e.id;
+    hud.select(e);
+  },
   onNewGame() {
     if (!window.confirm('Start a new game on a new island? Your current town will be lost.')) return;
     start(new World((Math.random() * 0xffffffff) >>> 0));
@@ -71,6 +78,8 @@ function start(w) {
   ui.hoverCell = null;
   hud.world = w;
   hud.select(null);
+  hud.resultShown = '';
+  document.getElementById('result').hidden = true;
   hud.setMode('');
   view.setWorld(w);
 }
