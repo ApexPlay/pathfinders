@@ -3,11 +3,13 @@
 // To stay smooth on an iPad the frame is mostly stamping ready-made pictures:
 //   - the ground comes from cached chunks (ground.js)
 //   - trees, rocks, goods and building bodies are sprites (art.js / sprites.js)
-//   - only settlers, flags, the saw and smoke are drawn live
+//   - worn paths are a few stored outlines, rebuilt only when the wear changes
+//   - only settlers, the saw and smoke are drawn live
 // If the device still can't keep up, the canvas resolution is lowered a step.
 import { BUILDINGS } from '../data.js';
 import { S } from '../sim/settler.js';
 import { TILE_W, TILE_H, toWorld, diamond } from './iso.js';
+import { Paths } from './paths.js';
 import { Ground, DEEP_WATER } from './ground.js';
 import * as art from './art.js';
 import { sprite, stamp } from './sprites.js';
@@ -20,21 +22,12 @@ const TREE = 0;
 const ROCK = 1;
 const BUILDING = 2;
 const SETTLER = 3;
-const FLAG = 4;
 
 function postBody(c, color = BORDER_C) {
   art.softShadow(c, 1, 1, 5, 2, 0.3);
   art.line(c, 0, 0, 0, -9, art.css([0.3, 0.2, 0.12]), 1.8);
   art.poly(c, [[0.6, -9], [6.5, -7], [0.6, -4.6]], art.css(color));
   art.circle(c, 0, -9.4, 1.4, art.css([0.95, 0.8, 0.3]));
-}
-
-function flagBody(c) {
-  art.softShadow(c, 1, 1, 6, 2.5, 0.35);
-  art.line(c, 0, 0, 0, -22, art.css([0.3, 0.2, 0.12]), 2.4);
-  const cloth = [[1, -22], [13, -18], [1, -13]];
-  art.poly(c, cloth, '#ffe24a');
-  art.outline(c, cloth, '#3a2a10', 1.2);
 }
 
 export class Renderer {
@@ -45,6 +38,7 @@ export class Renderer {
     this.dpr = 1;
     this.world = null;
     this.ground = new Ground();
+    this.paths = new Paths();
     this.territoryVersion = -1;
     this.tintPath = null;
     this.borderPath = null;
@@ -66,8 +60,7 @@ export class Renderer {
     };
     this.ground.setWorld(world, this.bounds);
     this.territoryVersion = -1;
-    this.roadsVersion = -1;
-    this.preview = { key: '', path: null };
+    this.paths.setWorld(world);
   }
 
   resize() {
@@ -111,11 +104,11 @@ export class Renderer {
 
     this.ground.scale = s > 1.3 ? 2 : 1; // sharp chunks only when zoomed in enough to need them
     this.ground.draw(ctx, view, time);
+    this.paths.draw(ctx);
     this._drawTerritory(ctx, view);
     const map = world.map;
     const W = map.width;
     this._drawFields(ctx, view);
-    this._drawRoads(ctx, ui);
     this._drawCursor(ctx, ui);
 
     const items = [];
@@ -131,13 +124,6 @@ export class Renderer {
       const p = toWorld(b.x, b.y);
       if (p.x < view.x0 || p.x > view.x1 || p.y < view.y0 || p.y > view.y1) continue;
       items.push([b.x + b.y + 0.2, BUILDING, b, p.x, p.y]);
-    }
-    for (const flag of world.roads.flags.values()) {
-      const x = flag.cell % W;
-      const y = (flag.cell / W) | 0;
-      const p = toWorld(x, y);
-      if (p.x < view.x0 || p.x > view.x1 || p.y < view.y0 || p.y > view.y1) continue;
-      items.push([x + y + 0.1, FLAG, flag, p.x, p.y]);
     }
     for (const st of world.settlers) {
       if (st.state === S.INSIDE || st.retired) continue;
@@ -160,9 +146,6 @@ export class Renderer {
           break;
         case BUILDING:
           art.drawBuilding(ctx, it[3], it[4], it[2], time, it[2].id === ui.selectedId);
-          break;
-        case FLAG:
-          this._drawFlag(ctx, it[3], it[4], it[2]);
           break;
         default:
           art.drawSettler(ctx, it[3], it[4], it[2], time);
@@ -233,56 +216,6 @@ export class Renderer {
       if (x < view.x0 || x > view.x1 || y < view.y0 || y > view.y1) continue;
       stamp(ctx, who === 1 ? spr : sprE, x, y);
     }
-  }
-
-  /** Dirt tracks, plus a preview of the road being drawn. */
-  _drawRoads(ctx, ui) {
-    const roads = this.world.roads;
-    if (this.roadsVersion !== roads.version) {
-      this.roadPath = new Path2D();
-      for (const seg of roads.segments.values()) this._trace(this.roadPath, seg.path);
-      this.roadsVersion = roads.version;
-    }
-    ctx.lineCap = 'round';
-    ctx.lineJoin = 'round';
-    ctx.strokeStyle = 'rgba(92,66,36,0.8)';
-    ctx.lineWidth = 9;
-    ctx.stroke(this.roadPath);
-    ctx.strokeStyle = '#c3a271';
-    ctx.lineWidth = 6;
-    ctx.stroke(this.roadPath);
-    if (ui.buildMode !== 'road' || ui.roadStart < 0) return;
-    const W = this.world.map.width;
-    const start = toWorld(ui.roadStart % W, (ui.roadStart / W) | 0);
-    art.outline(ctx, diamond(start.x, start.y), 'rgba(255,224,90,1)', 3);
-    const c = ui.hoverCell;
-    if (!c || !this.world.map.inBounds(c.x, c.y)) return;
-    const to = this.world.map.idx(c.x, c.y);
-    const key = `${ui.roadStart}:${to}:${this.world.tick >> 3}`;
-    if (this.preview.key !== key) this.preview = { key, path: roads.plan(ui.roadStart, to) };
-    if (!this.preview.path) return;
-    const path = new Path2D();
-    this._trace(path, this.preview.path);
-    ctx.strokeStyle = 'rgba(255,255,255,0.65)';
-    ctx.lineWidth = 4;
-    ctx.stroke(path);
-  }
-
-  _trace(path, cells) {
-    const W = this.world.map.width;
-    cells.forEach((cell, k) => {
-      const p = toWorld(cell % W, (cell / W) | 0);
-      if (k === 0) path.moveTo(p.x, p.y);
-      else path.lineTo(p.x, p.y);
-    });
-  }
-
-  /** A flag on its pole, with the goods waiting beside it. */
-  _drawFlag(ctx, x, y, flag) {
-    stamp(ctx, sprite('roadflag', 18, 28, 6, flagBody), x, y);
-    flag.queue.slice(0, 8).forEach((item, k) => {
-      art.drawGood(ctx, x - 12 + (k % 4) * 8, y + 3 + Math.floor(k / 4) * 6, item.good);
-    });
   }
 
   _drawFields(ctx, view) {

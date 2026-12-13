@@ -11,8 +11,8 @@ names from the Ubisoft/Blue Byte games are used.
 ## What works so far
 
 - A new island each game: grass, lakes, mountains, forests and rock fields.
-- A headquarters with starting planks and stone, plus 20 carriers. New carriers
-  arrive over time, up to 80 settlers.
+- A headquarters with starting planks and stone, plus 10 carriers. New carriers
+  arrive over time, up to 60 settlers.
 - Buildings:
   - **Storage:** (3 planks, 1 stone) holds up to 25 surplus items.
   - **Woodcutter:** cuts trees for logs.
@@ -27,15 +27,18 @@ names from the Ubisoft/Blue Byte games are used.
   - **Weaponsmith:** iron + coal become swords. **Barracks:** a sword + bread train a soldier. **Guard Tower:** needs a trained soldier to claim land (holds 3).
   - **The enemy** (blue) lives on the far side of the island with a stronghold and two towers. It raids you every few minutes after the first 12. Tap an enemy building and press Send to attack; capture the stronghold to win. Use the Enemy button to jump there.
   - **Tools:** every new worker (not soldiers) takes one tool from the headquarters. You start with 12.
-  - **Food:** beyond the first 28 settlers, every new settler eats one bread or fish from the headquarters, so food grows your population.
+  - **Food:** beyond the first 14 settlers, every new settler eats one bread or fish from the headquarters, so food grows your population.
   - **Guard Tower:** expands your territory once a soldier moves in.
 - Construction sites. Carriers bring the materials, then the building rises.
 - Workers. A free carrier becomes the woodcutter, sawyer and so on.
-- **Roads and flags:** goods only travel by road. Every building has a flag at
-  its door, each stretch of road between two flags has its own porter, and goods
-  wait at flags for their turn. Anything left over goes to the nearest Storage
-  with room, or else to the headquarters. Goods come out of a Storage only when
-  nowhere else has them.
+- Carriers move goods between buildings. Anything left over goes to the nearest
+  Storage with room, or else to the headquarters. Goods come out of a
+  Storage only when nowhere else has them.
+- **Worn paths:** you don't build roads. Dirt trails wear in where settlers walk
+  often and grow over again when they fall out of use. Carriers are quicker on
+  them (25% on a faint path, 50% on a trail), and everyone leans towards using
+  them, so busy routes settle into shared tracks. A building, field or new tree
+  replaces the path under it.
 - Territory. You can only build inside your red border.
 - Pause, and speeds of 1x, 2x and 4x.
 - **Autosave:** close the tab and the town is still there next time, on the
@@ -49,7 +52,6 @@ names from the Ubisoft/Blue Byte games are used.
 | Zoom | Pinch | Mouse wheel or trackpad pinch |
 | Place a building | Tap its button, then tap the map | Click the button, then click the map |
 | Stop placing | Tap the same button again | Click it again, or press Esc |
-| Build a road | Tap Road, tap the start, tap the end | Same, with clicks |
 | See what a building is doing | Tap it | Click it |
 
 When you're placing a building, the outline shows **green** where it fits and
@@ -60,8 +62,7 @@ the mouse.
 
 A good start:
 
-1. Put two woodcutters next to a forest, and join each to the headquarters
-   with a road. Nothing is delivered to a building without one.
+1. Put two woodcutters next to a forest.
 2. Add a sawmill.
 3. Put a stonecutter near the grey rocks by the mountains.
 4. Add a forester so the woods grow back.
@@ -82,7 +83,7 @@ js/
     map.js, noise.js    terrain, trees, rocks, island generator
     pathfinding.js      A* on the grid
     dispatcher.js       matches goods to the buildings that need them
-    roads.js            roads, flags, porters and routing goods between them
+    wear.js             paths worn in by walking, and how they fade
     building.js         construction, stock, production state
     settler.js          walking and the carrier/worker state machine
     territory.js        who owns which land
@@ -90,6 +91,7 @@ js/
     save.js             save = seed + the player's commands
   view/                 the view: cached ground chunks plus sprites
     renderer.js         ground (cached), then everything else, sorted by depth
+    paths.js            draws the worn dirt trails
     art.js              every picture in the game, drawn in code
     camera.js           pan, zoom, tap (touch, mouse and trackpad)
     iso.js              grid <-> isometric screen math
@@ -107,6 +109,7 @@ godot/                  the earlier Godot version, kept for reference
 4. The dispatcher hands out deliveries.
 5. Settlers take a step.
 6. New carriers arrive.
+7. Unused paths fade a little.
 
 Every player action goes through a command, and all randomness comes from a
 seed. So the same seed and commands always give the same game. That's how

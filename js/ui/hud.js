@@ -34,9 +34,6 @@ export class Hud {
     this.buttons = {};
 
     const build = $('build');
-    for (const [mode, label, note] of [['road', 'Road', 'flag to flag'], ['unroad', 'Remove road', 'tap a road']]) {
-      this.buttons[mode] = this._modeButton(build, mode, `${label}<small>${note}</small>`);
-    }
     for (const typeId in BUILDINGS) {
       const def = BUILDINGS[typeId];
       if (def.placeable === false) continue;
@@ -137,17 +134,12 @@ export class Hud {
   }
 
   hint() {
-    if (this.mode === 'road') return 'Tap where the road starts (a building or flag), then where it ends. Tap Road again to stop.';
-    if (this.mode === 'unroad') return 'Tap the middle of a road, or a flag you placed, to remove it.';
     if (this.mode) return `Tap the map to place a ${BUILDINGS[this.mode].name}. Tap its button again to stop.`;
     return "Tap a building to see what it's doing. Drag to move, pinch to zoom.";
   }
 
   describe(b) {
     const lines = [b.name];
-    const roads = this.world.roads;
-    if (b.player === 1 && !roads.connected(b)) lines.push('Not connected to a road. Tap Road, then this building, then the headquarters or a road.');
-    else if (b.player === 1 && !roads.staffed(b.door, this.world.hq().door)) lines.push('Its road is waiting for a free settler to carry goods.');
     if (b.player === 2) {
       lines[0] = b.name;
       lines.push(`Defenders: ${this.world.enemyDefenders(b)}. Capture it to take its land.`);

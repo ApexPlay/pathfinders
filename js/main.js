@@ -10,7 +10,7 @@ const SAVE_KEY = 'settlers-save-v1';
 const MAX_STEPS_PER_FRAME = 12;
 const DT = 1 / TICKS_PER_SECOND;
 
-const ui = { hoverCell: null, buildMode: '', selectedId: -1, roadStart: -1 };
+const ui = { hoverCell: null, buildMode: '', selectedId: -1 };
 let world = null;
 let speed = 1;
 let acc = 0;
@@ -18,10 +18,6 @@ let acc = 0;
 const callbacks = {
   onTap(cell) {
     ui.hoverCell = cell;
-    if (ui.buildMode === 'road' || ui.buildMode === 'unroad') {
-      if (world.map.inBounds(cell.x, cell.y)) tapRoad(world.map.idx(cell.x, cell.y));
-      return;
-    }
     if (ui.buildMode) {
       world.queue({ type: 'place', building: ui.buildMode, x: cell.x, y: cell.y });
       return;
@@ -35,32 +31,9 @@ const callbacks = {
   },
 };
 
-/** First tap picks where the road starts, the second where it ends. */
-function tapRoad(cell) {
-  if (ui.buildMode === 'unroad') {
-    world.queue({ type: 'unroad', cell });
-    return;
-  }
-  let end = world.roads.anchor(cell);
-  if (!world.roads.canEnd(end)) {
-    // a tap on a building's roof lands on the cell behind it
-    const front = world.buildingAt(cell + world.map.width + 1);
-    if (front && front.player === 1) end = front.door;
-  }
-  if (!world.roads.canEnd(end)) hud.showMessage("A road can't go there");
-  else if (ui.roadStart < 0) ui.roadStart = end;
-  else if (ui.roadStart === end) ui.roadStart = -1;
-  else if (world.roads.plan(ui.roadStart, end)) {
-    world.queue({ type: 'road', from: ui.roadStart, to: end });
-    ui.roadStart = -1;
-    if (speed === 0) hud.showMessage('The road will appear when you press Play');
-  } else hud.showMessage("A road can't go there");
-}
-
 const hud = new Hud({
   onBuildMode(typeId) {
     ui.buildMode = typeId;
-    ui.roadStart = -1;
     if (typeId) ui.selectedId = -1;
   },
   onSpeed(s) { speed = s; },

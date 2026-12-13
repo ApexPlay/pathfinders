@@ -1,13 +1,15 @@
 // A* over the map grid, 8 directions, no cutting corners past obstacles.
 // Water, mountains and buildings are blocked. Trees and rocks can be walked
-// through. Roads (roads.js) matter only for goods.
+// through. Worn paths (wear.js) cost a little less, so walkers tend to share them.
 import { GRASS } from './map.js';
 
 const SQRT2 = Math.SQRT2;
+const COST = [1, 0.9, 0.8]; // per step onto open ground, a faint path, a trail
 const DIRS = [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [1, -1], [-1, 1], [-1, -1]];
 
 export class Pathfinder {
-  constructor(map) {
+  constructor(map, wear) {
+    this.wear = wear;
     this.w = map.width;
     this.h = map.height;
     const n = this.w * this.h;
@@ -37,7 +39,7 @@ export class Pathfinder {
     const heur = (i) => {
       const dx = Math.abs((i % W) - tx);
       const dy = Math.abs(((i / W) | 0) - ty);
-      return dx + dy + (SQRT2 - 2) * Math.min(dx, dy);
+      return (dx + dy + (SQRT2 - 2) * Math.min(dx, dy)) * COST[COST.length - 1];
     };
     this.heapF.length = 0;
     this.heapI.length = 0;
@@ -60,7 +62,7 @@ export class Pathfinder {
         if (this.solid[ni] || this.closed[ni] === gen) continue;
         const diag = dx !== 0 && dy !== 0;
         if (diag && (this.solid[cy * W + nx] || this.solid[ny * W + cx])) continue;
-        const ng = this.g[cur] + (diag ? SQRT2 : 1);
+        const ng = this.g[cur] + (diag ? SQRT2 : 1) * COST[this.wear.level(ni)];
         if (this.seen[ni] !== gen || ng < this.g[ni]) {
           this.seen[ni] = gen;
           this.g[ni] = ng;

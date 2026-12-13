@@ -1,7 +1,7 @@
 // Code-drawn art: trees, rocks, goods, settlers and buildings.
 // Everything that holds still (trees, rocks, goods, building bodies) is painted
 // once into a sprite (see sprites.js) and stamped each frame. Only moving parts
-// (settlers, flags, the saw, smoke) are drawn live. Every picture in the game
+// (settlers, the saw, smoke) are drawn live. Every picture in the game
 // comes from this file, so it can later be swapped for image files.
 import { S } from '../sim/settler.js';
 import { diamond } from './iso.js';

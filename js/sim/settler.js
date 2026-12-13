@@ -1,9 +1,11 @@
 // One settler. Carriers move goods; workers belong to a building.
-// Movement is one grid step every STEP_TICKS ticks; the renderer smooths it.
+// Movement is one grid step every STEP_TICKS ticks; carriers go faster on worn
+// paths. The renderer smooths it.
 
 export const S = {
   IDLE: 0,         // carrier with nothing to do
-  PORTER: 1,       // carrier working one road segment
+  TO_PICKUP: 1,    // carrier walking to collect a good
+  TO_DROP: 2,      // carrier walking to deliver a good
   TO_WORKPLACE: 3, // new worker walking to their building
   INSIDE: 4,       // worker inside their building (not drawn)
   TO_RESOURCE: 5,  // worker walking to a tree, rock or planting spot
@@ -15,6 +17,8 @@ export const S = {
 };
 
 export const STEP_TICKS = 3;
+export const STEP_LENGTH = 12;   // one grid step, in units of progress
+export const PACE = [4, 5, 6];   // units per tick: open ground, faint path, trail
 
 export class Settler {
   constructor(id, cell) {
@@ -24,13 +28,14 @@ export class Settler {
     this.cell = cell;
     this.fromCell = cell;
     this.toCell = cell;
-    this.stepT = 0;
+    this.progress = 0;     // how far along the current step, out of STEP_LENGTH
+    this.pace = PACE[0];
     this.path = [];
     this.pathPos = 0;
     this.carrying = '';
-    this.seg = -1;        // road segment this porter works
-    this.dest = -1;       // flag the porter is carrying a good to
-    this.jobTo = -1;      // building that good is for
+    this.jobFrom = -1;
+    this.jobTo = -1;
+    this.jobGood = '';
     this.home = -1;
     this.timer = 0;
     this.player = 1;       // 1 = you, 2 = the enemy
@@ -42,18 +47,21 @@ export class Settler {
   setPath(p) {
     this.path = p;
     this.pathPos = 0;
-    this.stepT = 0;
+    this.progress = 0;
     this.fromCell = this.cell;
     this.toCell = p.length > 0 ? p[0] : this.cell;
   }
 
   isMoving() { return this.pathPos < this.path.length; }
 
-  advance() {
+  /** One tick of walking. Without `wear` it is plain ground all the way. */
+  advance(wear) {
     if (!this.isMoving()) return;
-    this.stepT++;
-    if (this.stepT < STEP_TICKS) return;
-    this.stepT = 0;
+    // only carriers are quicker on a path; the ground ahead sets the pace
+    this.pace = PACE[wear && this.role === 'carrier' ? wear.level(this.toCell) : 0];
+    this.progress += this.pace;
+    if (this.progress < STEP_LENGTH) return;
+    this.progress -= STEP_LENGTH; // the remainder carries into the next step
     this.cell = this.path[this.pathPos++];
     this.fromCell = this.cell;
     this.toCell = this.isMoving() ? this.path[this.pathPos] : this.cell;
@@ -66,7 +74,7 @@ export class Settler {
     if (this.fromCell === this.toCell) return [fx, fy];
     const tx = this.toCell % mapWidth;
     const ty = (this.toCell / mapWidth) | 0;
-    const t = Math.min(1, Math.max(0, (this.stepT + alpha) / STEP_TICKS));
+    const t = Math.min(1, Math.max(0, (this.progress + alpha * this.pace) / STEP_LENGTH));
     return [fx + (tx - fx) * t, fy + (ty - fy) * t];
   }
 }
