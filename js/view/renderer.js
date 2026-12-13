@@ -31,6 +31,7 @@ function postBody(c, color = BORDER_C) {
 }
 
 const DUST_SECONDS = 0.9;
+const ARROW_SECONDS = 0.35;
 
 function markForDemolition(c, x, y) {
   art.poly(c, diamond(x, y, 1.15), 'rgba(255,60,50,0.3)');
@@ -53,6 +54,7 @@ export class Renderer {
     this.slow = 0;
     this.lastTime = 0;
     this.puffs = [];
+    this.arrows = [];
     this.frameMs = 16;
   }
 
@@ -69,6 +71,7 @@ export class Renderer {
     this.ground.setWorld(world, this.bounds);
     this.territoryVersion = -1;
     this.puffs = [];
+    this.arrows = [];
     this.paths.setWorld(world);
   }
 
@@ -173,7 +176,25 @@ export class Renderer {
           art.drawSettler(ctx, it[3], it[4], it[2], time);
       }
     }
+    this._drawArrows(ctx, time);
     this._drawDust(ctx, time);
+  }
+
+  /** Arrows in flight from the watchtowers. */
+  _drawArrows(ctx, time) {
+    const W = this.world.map.width;
+    const at = (cell) => toWorld(cell % W, (cell / W) | 0);
+    for (const s of this.world.shots.splice(0)) this.arrows.push({ a: at(s.from), b: at(s.to), start: time });
+    this.arrows = this.arrows.filter((r) => time - r.start < ARROW_SECONDS);
+    for (const { a, b, start } of this.arrows) {
+      const t = (time - start) / ARROW_SECONDS;
+      // a shallow arc from the top of the tower to the soldier's chest
+      const pos = (u) => [a.x + (b.x - a.x) * u, (a.y - 46) + (b.y - 12 - (a.y - 46)) * u - Math.sin(u * Math.PI) * 22];
+      const [x0, y0] = pos(Math.max(0, t - 0.12));
+      const [x1, y1] = pos(t);
+      art.line(ctx, x0, y0, x1, y1, 'rgb(64,40,20)', 1.6);
+      art.circle(ctx, x1, y1, 1.4, 'rgb(225,228,236)');
+    }
   }
 
   /** A short cloud where a building has just come down. */
@@ -280,7 +301,7 @@ export class Renderer {
       color = ok ? 'rgba(102,255,102,0.9)' : 'rgba(255,90,77,0.9)';
       const door = toWorld(c.x + 1, c.y + 1);
       art.poly(ctx, diamond(door.x, door.y, 0.6), ok ? 'rgba(102,255,102,0.25)' : 'rgba(255,90,77,0.25)');
-      const radius = BUILDINGS[ui.buildMode].radius || 0;
+      const radius = BUILDINGS[ui.buildMode].radius || BUILDINGS[ui.buildMode].range || 0;
       if (radius > 0) {
         ctx.strokeStyle = 'rgba(255,255,255,0.35)';
         ctx.lineWidth = 1.5;

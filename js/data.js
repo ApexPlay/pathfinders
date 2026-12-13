@@ -15,6 +15,8 @@
 //   farm     - worker sows fields, waits for them to ripen, and brings back the harvest
 //   military - a soldier from the headquarters moves in and the land around it is claimed;
 //              it holds up to `capacity` defenders
+//   watch    - a watchtower: archers from the headquarters move in and shoot enemy soldiers
+//              within `range`; it claims no land
 //   housing  - no worker; each finished one raises the settler cap by `housing`
 
 export const BUILDINGS = {
@@ -104,6 +106,13 @@ export const BUILDINGS = {
   guard_tower: {
     name: 'Guard Tower', kind: 'military', cost: { plank: 3, stone: 3 }, worker: 'soldier', territory: 7, capacity: 3,
   },
+  archery_range: {
+    name: 'Archery Range', kind: 'convert', cost: { plank: 4, stone: 3 }, worker: 'trainer',
+    input: { plank: 2, bread: 1 }, output: 'archer', workTicks: 80, hqLimit: 8,
+  },
+  watchtower: {
+    name: 'Watchtower', kind: 'watch', cost: { plank: 4, stone: 4 }, worker: 'archer', capacity: 2, range: 6,
+  },
   // The enemy's base. Not buildable; the game places it on the far side of the island.
   stronghold: { name: 'Enemy Stronghold', kind: 'storage', placeable: false, cost: {}, territory: 9 },
 };
@@ -126,6 +135,7 @@ export const GOODS = {
   tool: { name: 'Tools', start: 12 },
   sword: { name: 'Swords', start: 0 },
   soldier: { name: 'Soldiers', start: 4 },
+  archer: { name: 'Archers', start: 0 },
 };
 
 // What miners and new settlers can eat, in the order it is reached for.
@@ -134,7 +144,14 @@ export const FOODS = ['bread', 'meat', 'fish'];
 // A miner who eats bread digs in this fraction of the usual time (meat and fish give no bonus).
 export const BREAD_DIG_TIME = 0.8;
 
-// Every worker except soldiers takes one tool from the headquarters (or a Storage) when they start the job.
-export const needsTool = (def) => !!def.worker && def.kind !== 'military';
+// Troops are trained people: they are kept at the headquarters, never in a Storage.
+export const TROOPS = ['soldier', 'archer'];
+export const isTroop = (good) => TROOPS.includes(good);
+
+/** The troop that mans a building of this kind, or '' for an ordinary building. */
+export const troopOf = (def) => (def.kind === 'military' ? 'soldier' : def.kind === 'watch' ? 'archer' : '');
+
+// Every worker except troops takes one tool from the headquarters (or a Storage) when they start the job.
+export const needsTool = (def) => !!def.worker && !troopOf(def);
 
 export const goodName = (good) => (GOODS[good] ? GOODS[good].name : good);
