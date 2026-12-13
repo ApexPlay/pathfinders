@@ -155,7 +155,7 @@ ES modules don't load from `file://`, so serve the folder:
 
 ```
 npm start                        # then open http://localhost:8000
-node tests/sim.test.js           # simulation tests
+npm test                         # data and simulation tests
 ```
 
 ## Publishing

@@ -229,7 +229,7 @@ export function drawDeer(c, x, y, way) {
 }
 
 // --- Goods ------------------------------------------------------------------------
-function goodBody(c, good) {
+export function goodBody(c, good) {
   switch (good) {
     case 'log': {
       softShadow(c, 1, 2.5, 9, 3, 0.3);
@@ -399,7 +399,7 @@ export function drawGood(ctx, x, y, good) {
 
 // --- Settlers ---------------------------------------------------------------------
 const ENEMY_COLOR = [0.22, 0.32, 0.76];
-const ROLE_COLORS = {
+export const ROLE_COLORS = {
   weaponsmith: [0.4, 0.4, 0.46],
   trainer: [0.55, 0.2, 0.2],
   woodcutter: [0.24, 0.48, 0.24],
@@ -530,7 +530,7 @@ function drawTool(ctx, x, bodyY, role, t) {
 
 // --- Buildings --------------------------------------------------------------------
 const LIFT = 3; // height of the stone plinth the walls stand on
-const STYLES = {
+export const STYLES = {
   headquarters: { hw: 30, h: 26, roof: 22, wall: [0.88, 0.84, 0.74], roofCol: [0.74, 0.24, 0.18], tex: 'plaster' },
   storage: { hw: 28, h: 17, roof: 17, wall: [0.66, 0.48, 0.3], roofCol: [0.5, 0.36, 0.24], tex: 'plank' },
   house: { hw: 20, h: 18, roof: 15, wall: [0.8, 0.72, 0.6], roofCol: [0.6, 0.26, 0.2], tex: 'plaster' },
