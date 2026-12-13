@@ -1,30 +1,32 @@
 // Dirt trails: neighbouring worn cells are joined by soft, slightly crooked
 // strokes. There is one stored outline per shade, stacked from faint and wide to
 // dark and narrow, so well-used ground looks deeper. The outlines are rebuilt
-// only when a cell changes shade; each frame just strokes them.
-import { SHADES } from '../sim/wear.js';
+// only now and then; each frame just strokes them.
 import { toWorld } from './iso.js';
 import { hash01 } from './art.js';
 
 // [colour, width] for shade 1 (barely trodden) to 4 (bare earth)
 const LOOK = [
-  ['rgba(150,128,70,0.22)', 14],
-  ['rgba(160,124,72,0.32)', 10],
-  ['rgba(172,134,82,0.45)', 7],
-  ['rgba(204,170,112,0.60)', 4],
+  ['rgba(150,124,68,0.38)', 17],
+  ['rgba(156,118,68,0.55)', 12],
+  ['rgba(170,130,78,0.7)', 8],
+  ['rgba(210,176,118,0.85)', 4.5],
 ];
+// wear at which each look starts: the eye sees a path well before it speeds anyone up
+const SHOWS = [60, 140, 300, 600];
+const REFRESH = 45; // frames between rebuilds
 // right, down, then the two diagonals
 const LINKS = [[1, 0], [0, 1], [1, 1], [-1, 1]];
 
 export class Paths {
   setWorld(world) {
     this.world = world;
-    this.version = -1;
+    this.age = REFRESH;
     this.outlines = [];
   }
 
   draw(ctx) {
-    if (this.version !== this.world.wear.version) this._build();
+    if (++this.age >= REFRESH) this._build();
     ctx.lineCap = 'round';
     ctx.lineJoin = 'round';
     this.outlines.forEach((path, k) => {
@@ -39,13 +41,13 @@ export class Paths {
     const W = map.width;
     const H = map.height;
     const shade = new Uint8Array(W * H);
-    for (let i = 0; i < W * H; i++) shade[i] = wear.shade(i);
+    for (let i = 0; i < W * H; i++) shade[i] = SHOWS.filter((from) => wear.value[i] >= from).length;
     // where the trail passes through a cell: a little off centre, always the same
     const point = (x, y) => {
       const p = toWorld(x, y);
       return [p.x + (hash01(x, y, 131) - 0.5) * 18, p.y + (hash01(x, y, 132) - 0.5) * 9];
     };
-    const outlines = SHADES.map(() => new Path2D());
+    const outlines = SHOWS.map(() => new Path2D());
     for (let y = 0; y < H; y++) {
       for (let x = 0; x < W; x++) {
         const i = y * W + x;
@@ -71,6 +73,6 @@ export class Paths {
       }
     }
     this.outlines = outlines;
-    this.version = wear.version;
+    this.age = 0;
   }
 }

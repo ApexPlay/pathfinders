@@ -33,6 +33,7 @@ function postBody(c, color = BORDER_C) {
   art.outline(c, [[-3.4, 0], [-3, -7.6], [0, -9.8], [3, -7.6], [3.4, 0], [0, 1.4]], 'rgba(40,36,30,0.6)', 0.8);
 }
 
+const PEOPLE = 1.3; // how much larger than life settlers are drawn
 const DUST_SECONDS = 0.9;
 const ARROW_SECONDS = 0.35;
 
@@ -135,6 +136,12 @@ export class Renderer {
     this._drawCursor(ctx, ui);
 
     const items = [];
+    // trees and stones shudder as the blows land
+    const struck = new Set();
+    for (const st of world.settlers) {
+      if (st.state === S.WORKING && !st.retired && art.swingPhase(st.id, time) < 0.2) struck.add(st.cell);
+    }
+    const chips = [];
     for (let i = 0; i < map.trees.length; i++) {
       if (map.trees[i] === 0 && map.rocks[i] === 0) continue;
       const x = i % W;
@@ -169,20 +176,24 @@ export class Renderer {
       if (st.state === S.INSIDE || st.retired) continue;
       const [vx, vy] = st.visual(alpha, W);
       const p = toWorld(vx, vy);
-      const px = p.x + (((st.id * 7) % 9) - 4) * 2;
-      const py = p.y + (((st.id * 5) % 7) - 3) * 1.2;
+      let px = p.x + (((st.id * 7) % 9) - 4) * 2;
+      let py = p.y + (((st.id * 5) % 7) - 3) * 1.2;
+      // someone at work stands beside what they are working on, facing it, and in front of its neighbours
+      const working = st.state === S.WORKING;
+      if (working) { px = p.x - 15; py = p.y + 5; }
       if (px < view.x0 || px > view.x1 || py < view.y0 || py > view.y1) continue;
-      items.push([vx + vy + 0.3, SETTLER, st, px, py]);
+      items.push([vx + vy + (working ? 1.3 : 0.3), SETTLER, st, px, py]);
+      if (working) chips.push([px + 17, py - 4, st]);
     }
     items.sort((a, b) => a[0] - b[0]);
     ctx.imageSmoothingEnabled = true;
     for (const it of items) {
       switch (it[1]) {
         case TREE:
-          art.drawTree(ctx, it[3], it[4], map.trees[it[2]], it[2] % W, (it[2] / W) | 0);
+          art.drawTree(ctx, it[3] + (struck.has(it[2]) ? Math.sin(time * 55) * 2.4 : 0), it[4], map.trees[it[2]], it[2] % W, (it[2] / W) | 0);
           break;
         case ROCK:
-          art.drawRock(ctx, it[3], it[4], map.rocks[it[2]], it[2] % W, (it[2] / W) | 0);
+          art.drawRock(ctx, it[3] + (struck.has(it[2]) ? Math.sin(time * 55) * 1.2 : 0), it[4], map.rocks[it[2]], it[2] % W, (it[2] / W) | 0);
           break;
         case PLANT:
           art.drawPlant(ctx, it[3], it[4], map.plants[it[2]], map.ripe[it[2]], it[2] % W, (it[2] / W) | 0);
@@ -199,9 +210,15 @@ export class Renderer {
           else if (ui.waiting && ui.waiting.has(it[2].id)) markWaiting(ctx, it[3], it[4], time);
           break;
         default:
-          art.drawSettler(ctx, it[3], it[4], it[2], time, map.width);
+          // people are drawn a size up, so they can be seen at a glance
+          ctx.save();
+          ctx.translate(it[3], it[4]);
+          ctx.scale(PEOPLE, PEOPLE);
+          art.drawSettler(ctx, 0, 0, it[2], time, map.width);
+          ctx.restore();
       }
     }
+    for (const [x, y, st] of chips) art.drawChips(ctx, x, y, st, time);
     this._drawArrows(ctx, time);
     this._drawDust(ctx, time);
   }
