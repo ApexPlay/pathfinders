@@ -128,12 +128,13 @@ a new island, with no computer player. One of you is red and the other blue.
 Capture the other headquarters to win. There is no pause or speed-up, and the
 match is not saved: closing the page ends it.
 
-The two browsers connect directly to each other, with no game server. To find each
-other they pass a few notes through [ntfy.sh](https://ntfy.sh), a free public
-relay, under a name made from the code and encrypted with a key made from it. A
-public STUN server (Google's) is asked for each side's network address, and the
-friend can see that address. Some networks, often mobile ones and offices, block
-direct connections; being on the same Wi-Fi is the surest way.
+Everything goes through a free public relay (the MQTT brokers of
+[EMQX](https://www.emqx.io) or [HiveMQ](https://www.hivemq.com)), so it works
+whatever routers the two of you are behind. The players meet under a name made
+from the code, and what they send is encrypted with a key made from it. Neither
+player sees the other's network address. The brokers are meant for trying things
+out and promise nothing, so a match depends on one of them being up. A network
+that blocks unusual ports (some offices do) can block them.
 
 ## Project layout
 
@@ -159,7 +160,8 @@ js/
     art.js              every picture in the game, drawn in code
     camera.js           pan, zoom, tap (touch, mouse and trackpad)
     iso.js              grid <-> isometric screen math
-  net/link.js           the direct connection between two browsers
+  net/link.js           the connection between two players, through a public relay
+  net/mqtt.js           the little of MQTT the relay needs
   net/match.js          keeps two games in step: only orders are sent
   ui/hud.js             top bar, build buttons and their tooltips, info text
   ui/menu.js            the start screen

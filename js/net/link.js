@@ -1,12 +1,15 @@
-// A direct browser-to-browser connection (WebRTC). There is no game server. To find
-// each other, the two browsers pass a few notes through a public relay (ntfy.sh),
-// under a name made from an 8 character code and scrambled with a key made from it,
-// so the relay cannot read them. A public STUN server is asked only for the address
-// each browser can be reached at.
-const ICE_SERVERS = [{ urls: 'stun:stun.l.google.com:19302' }];
-const RELAY = 'https://ntfy.sh';
-const GATHER_MS = 3000;  // long enough to learn the addresses; do not wait for every last one
-const ANSWER_MS = 20000; // how long to wait for the other side to reply
+// The connection between two players. Everything goes through a public relay (an
+// MQTT broker), which any ordinary internet connection can reach, so it does not
+// matter what routers the two are behind. They meet under a name made from an 8
+// character code, and everything sent is scrambled with a key made from it, so the
+// relay cannot read it.
+import { subscribe } from './mqtt.js';
+
+// free public brokers; the guest and host meet on whichever answers both first
+const RELAYS = ['wss://broker.emqx.io:8084/mqtt', 'wss://broker.hivemq.com:8884/mqtt'];
+const ANSWER_MS = 15000; // how long the guest waits to be let in
+const BEAT_MS = 2000;
+const SILENT_MS = 30000; // no sign of life for this long and they have gone
 // no 0 or O, 1, I or L: codes get read out and typed by hand
 const LETTERS = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
 export const CODE_LENGTH = 8;
@@ -22,162 +25,142 @@ export function newCode() {
 }
 
 /** The code in what was typed or pasted (an invite link will do), or '' if there is none. */
-export function readCode(text) {
-  const code = text.replace(/^.*#join=/, '').replace(/[\s-]/g, '').toUpperCase();
+export function readCode(input) {
+  const code = input.replace(/^.*#join=/, '').replace(/[\s-]/g, '').toUpperCase();
   return code.length === CODE_LENGTH && [...code].every((c) => LETTERS.includes(c)) ? code : '';
 }
 
-async function pipe(bytes, stream) {
-  return new Uint8Array(await new Response(new Blob([bytes]).stream().pipeThrough(stream)).arrayBuffer());
-}
-
-/** Where notes for this code go, and the key that locks them. */
+/** Where messages for this code go, and how they are locked and unlocked. */
 async function meetingPlace(code) {
   const secret = await crypto.subtle.importKey('raw', new TextEncoder().encode(code), 'PBKDF2', false, ['deriveBits']);
   const bits = new Uint8Array(await crypto.subtle.deriveBits(
     { name: 'PBKDF2', hash: 'SHA-256', salt: new TextEncoder().encode('settlers'), iterations: 200000 }, secret, 384));
-  const topic = `settlers-${[...bits.slice(0, 16)].map((n) => n.toString(16).padStart(2, '0')).join('')}`;
+  const name = `settlers/${[...bits.slice(0, 16)].map((n) => n.toString(16).padStart(2, '0')).join('')}`;
   const key = await crypto.subtle.importKey('raw', bits.slice(16), 'AES-GCM', false, ['encrypt', 'decrypt']);
-  let events = null;
   return {
-    async post(note) {
+    hostTopic: `${name}/host`,
+    guestTopic: `${name}/guest`,
+    async lock(note) {
       const iv = crypto.getRandomValues(new Uint8Array(12));
-      const packed = await pipe(new TextEncoder().encode(JSON.stringify(note)), new CompressionStream('deflate-raw'));
-      const locked = new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, key, packed));
-      const body = btoa(String.fromCharCode(...iv, ...locked));
-      const res = await fetch(`${RELAY}/${topic}`, { method: 'POST', body });
-      if (!res.ok) throw new Error('relay');
+      const data = new TextEncoder().encode(JSON.stringify(note));
+      const locked = new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, key, data));
+      return btoa(String.fromCharCode(...iv, ...locked));
     },
-    /** Calls `onNote` for every note, including recent ones: a phone may have been asleep. */
-    listen(onNote) {
-      const seen = new Set();
-      events = new EventSource(`${RELAY}/${topic}/sse?since=10m`);
-      events.onmessage = async (e) => {
-        try {
-          const { id, message } = JSON.parse(e.data);
-          if (seen.has(id)) return;
-          seen.add(id);
-          const bytes = Uint8Array.from(atob(message), (c) => c.charCodeAt(0));
-          const packed = new Uint8Array(await crypto.subtle.decrypt({ name: 'AES-GCM', iv: bytes.slice(0, 12) }, key, bytes.slice(12)));
-          onNote(JSON.parse(new TextDecoder().decode(await pipe(packed, new DecompressionStream('deflate-raw')))));
-        } catch (err) {
-          // not one of ours
-        }
-      };
+    async unlock(message) {
+      const bytes = Uint8Array.from(atob(message), (c) => c.charCodeAt(0));
+      const data = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: bytes.slice(0, 12) }, key, bytes.slice(12));
+      return JSON.parse(new TextDecoder().decode(data));
     },
-    leave() { if (events) events.close(); },
   };
-}
-
-function gathered(pc) {
-  return new Promise((resolve) => {
-    const done = () => { if (pc.iceGatheringState === 'complete') resolve(); };
-    pc.addEventListener('icegatheringstatechange', done);
-    setTimeout(resolve, GATHER_MS);
-    done();
-  });
 }
 
 /**
- * The link the game holds. Handlers: onOpen(link), onMessage(msg), onClose() once
+ * One end of the connection. Handlers: onOpen(link), onMessage(msg), onClose() once
  * connected, and onFail(why) if it never gets that far: 'none', 'version' or 'network'.
  */
-function connection(place, { onOpen, onMessage, onClose, onFail }) {
-  let pc = null;
-  let channel = null;
-  let open = false;
+async function end(isHost, version, code, { onOpen, onMessage, onClose, onFail }) {
+  const place = await meetingPlace(code);
+  const inbox = isHost ? place.hostTopic : place.guestTopic;
+  const outbox = isHost ? place.guestTopic : place.hostTopic;
+  const me = newCode(); // so that a second try is not taken for the first
+  let them = '';
+  let relay = null; // the one both are on, once met
   let over = false;
-  let timer = 0;
+  let heard = 0;
+  let beat = 0;
+  let wait = 0;
+  let goodbye = '';
+  const sockets = new Set();
+  let sending = Promise.resolve(); // messages are locked one at a time, to stay in order
+  let reading = Promise.resolve();
+
+  const post = (socket, note) => {
+    sending = sending.then(async () => socket.publish(outbox, await place.lock(note)));
+  };
   const link = {
-    send(msg) { if (channel && channel.readyState === 'open') channel.send(JSON.stringify(msg)); },
+    send(msg) { if (relay && !over) post(relay, { k: 'data', from: me, m: msg }); },
     close() {
-      over = true; // leaving on purpose is not news to us
-      clearTimeout(timer);
-      place.leave();
-      if (pc) pc.close();
+      if (over) return;
+      over = true;
+      clearInterval(beat);
+      clearTimeout(wait);
+      // ready made, so that it leaves even while the page is closing
+      if (relay && goodbye) relay.publish(outbox, goodbye);
+      for (const socket of sockets) socket.close();
     },
   };
-  const end = (why) => {
+  const finish = (why) => {
     if (over) return;
     link.close();
-    if (open) onClose();
+    if (them) onClose();
     else onFail(why);
   };
-  const use = (c) => {
-    channel = c;
-    c.onopen = () => {
-      open = true;
-      clearTimeout(timer);
-      place.leave();
-      onOpen(link);
-    };
-    c.onmessage = (e) => onMessage(JSON.parse(e.data));
-    c.onclose = () => { if (c === channel) end('network'); };
+
+  const meet = (socket, who) => {
+    them = who;
+    relay = socket;
+    clearTimeout(wait);
+    for (const other of sockets) {
+      if (other !== socket) { other.close(); sockets.delete(other); }
+    }
+    place.lock({ k: 'bye', from: me }).then((message) => { goodbye = message; });
+    heard = performance.now();
+    beat = setInterval(() => {
+      post(relay, { k: 'beat', from: me });
+      if (performance.now() - heard > SILENT_MS) finish('network');
+    }, BEAT_MS);
+    onOpen(link);
   };
-  return {
-    link,
-    end,
-    use,
-    get open() { return open; },
-    get over() { return over; },
-    /** A fresh peer connection, dropping any half-made one. */
-    peer() {
-      channel = null;
-      if (pc) pc.close();
-      const next = new RTCPeerConnection({ iceServers: ICE_SERVERS });
-      next.addEventListener('connectionstatechange', () => { if (next === pc && next.connectionState === 'failed') end('network'); });
-      pc = next;
-      return next;
-    },
-    wait() {
-      clearTimeout(timer);
-      timer = setTimeout(() => end('none'), ANSWER_MS);
-    },
+
+  const receive = (socket, note) => {
+    if (over) return;
+    if (!them) {
+      if (isHost && note.k === 'hello') {
+        if (note.v !== version) { post(socket, { k: 'no', to: note.from, why: 'version' }); return; }
+        post(socket, { k: 'welcome', from: me, to: note.from });
+        meet(socket, note.from);
+      } else if (!isHost && note.to === me) {
+        if (note.k === 'welcome') meet(socket, note.from);
+        else if (note.k === 'no') finish(note.why);
+      }
+      return;
+    }
+    if (note.from !== them) return;
+    heard = performance.now();
+    if (note.k === 'data') onMessage(note.m);
+    else if (note.k === 'bye') finish('network');
   };
+
+  for (const url of RELAYS) {
+    const socket = subscribe(url, inbox, {
+      onReady() {
+        if (!isHost && !them) post(socket, { k: 'hello', v: version, from: me });
+      },
+      onMessage(message) {
+        reading = reading.then(async () => {
+          let note;
+          try { note = await place.unlock(message); } catch (e) { return; } // not one of ours
+          receive(socket, note);
+        });
+      },
+      onDown() {
+        sockets.delete(socket);
+        if (socket === relay || sockets.size === 0) finish('network');
+      },
+    });
+    sockets.add(socket);
+  }
+  if (!isHost) wait = setTimeout(() => finish('none'), ANSWER_MS);
+  return link;
 }
 
 /** The host's side: gives a `code` for the friend, and waits for them to use it. */
 export async function host(version, handlers) {
   const code = newCode();
-  const place = await meetingPlace(code);
-  const conn = connection(place, handlers);
-  place.listen(async (note) => {
-    if (note.type !== 'offer' || conn.open || conn.over) return;
-    try {
-      if (note.v !== version) {
-        await place.post({ type: 'answer', to: note.from, error: 'version' });
-        return;
-      }
-      const pc = conn.peer();
-      pc.addEventListener('datachannel', (e) => conn.use(e.channel));
-      await pc.setRemoteDescription({ type: 'offer', sdp: note.sdp });
-      await pc.setLocalDescription(await pc.createAnswer());
-      await gathered(pc);
-      await place.post({ type: 'answer', to: note.from, sdp: pc.localDescription.sdp });
-    } catch (e) {
-      conn.end('network');
-    }
-  });
-  return { code, link: conn.link };
+  return { code, link: await end(true, version, code, handlers) };
 }
 
 /** The guest's side: calls the host who gave out `code`. */
 export async function join(version, code, handlers) {
-  const place = await meetingPlace(code);
-  const conn = connection(place, handlers);
-  const from = newCode(); // so that a second try is not answered with the first one's reply
-  const pc = conn.peer();
-  conn.use(pc.createDataChannel('settlers', { ordered: true }));
-  place.listen(async (note) => {
-    if (note.type !== 'answer' || note.to !== from || conn.open || conn.over) return;
-    if (note.error) conn.end(note.error);
-    else await pc.setRemoteDescription({ type: 'answer', sdp: note.sdp }).catch(() => conn.end('network'));
-  });
-  await pc.setLocalDescription(await pc.createOffer());
-  await gathered(pc);
-  if (!conn.over) {
-    conn.wait();
-    place.post({ type: 'offer', v: version, from, sdp: pc.localDescription.sdp }).catch(() => conn.end('network'));
-  }
-  return { link: conn.link };
+  return { link: await end(false, version, code, handlers) };
 }

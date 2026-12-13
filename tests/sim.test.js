@@ -6,6 +6,7 @@ import { threatened, raidGap, raidTarget, RAID_GAP_WEAK, RAID_GAP_STRONG } from 
 import { World, TICKS_PER_SECOND, REGROW_TICKS } from '../js/sim/world.js';
 import { makeSave, loadSave } from '../js/sim/save.js';
 import { Match, checksum } from '../js/net/match.js';
+import { packet, unpackets } from '../js/net/mqtt.js';
 import { demolish, canDemolish, doomedBy } from '../js/sim/demolish.js';
 import { toWorld, toCell } from '../js/view/iso.js';
 import { Hud } from '../js/ui/hud.js';
@@ -467,6 +468,17 @@ section('Two players');
   v.queue({ type: 'attack', target: v.hqIds[2], count: 16, player: 1 });
   for (let i = 0; i < ticks(300) && !v.result; i++) v.step();
   check(v.result === 'won', 'and the other way round');
+}
+
+section('Relay packets');
+{
+  const small = packet(0x30, [1, 2, 3]);
+  const big = packet(0x30, new Array(300).fill(7));
+  const all = new Uint8Array([...small, ...big]);
+  const half = unpackets(all.slice(0, 100));
+  const whole = unpackets(new Uint8Array([...half.rest, ...all.slice(100)]));
+  check(half.found.length === 1 && half.found[0].body.length === 3, 'a whole packet is taken, a part one is kept');
+  check(whole.found.length === 1 && whole.found[0].body.length === 300 && whole.rest.length === 0, 'and finished when the rest arrives');
 }
 
 section('Ore seams');

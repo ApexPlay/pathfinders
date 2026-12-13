@@ -7,7 +7,7 @@ const BAD_CODE = `A code is ${CODE_LENGTH} letters and numbers. Check it and try
 const WHY = {
   none: "No game found with that code. Check it, and that your friend's game is still open.",
   version: 'You two have different versions of the game. Both reload the page, then start again.',
-  network: 'Could not connect. Try again, ideally with both of you on the same Wi-Fi.',
+  network: 'Could not reach the relay that carries the game. Check your internet connection and try again.',
 };
 
 export class Menu {
