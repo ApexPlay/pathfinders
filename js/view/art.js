@@ -859,6 +859,10 @@ export function drawBuilding(ctx, x, y, b, t, selected) {
     default:
       break;
   }
+  // the enemy's ordinary buildings fly their colour, so you can tell them from yours
+  if (b.player === 2 && b.typeId !== 'stronghold' && b.typeId !== 'guard_tower') {
+    drawFlag(ctx, x - hw * 0.7, y - st.h - 4, t, b.player);
+  }
   if (!b.isStorage) {
     let i = 0;
     for (const good in b.stockOut) {

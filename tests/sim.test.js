@@ -90,7 +90,7 @@ console.log('Economy (8 minutes of game time)');
   }
   console.log(`    produced: ${JSON.stringify(w.stats)}  settlers: ${w.settlers.length}`);
   check(w.buildings.filter((b) => b.player === 1).length === 7, 'all six buildings were placed (plus the HQ)');
-  check(w.buildings.every((b) => b.constructed), 'every construction site was finished');
+  check(w.buildings.every((b) => b.player !== 1 || b.constructed), 'every construction site was finished');
   check((w.stats.log || 0) >= 10, 'woodcutters cut logs');
   check((w.stats.plank || 0) >= 5, 'sawmill turned logs into planks');
   check((w.stats.stone || 0) >= 5, 'stonecutter cut stone');
@@ -165,6 +165,42 @@ console.log('Mines, smelter, toolsmith, weaponsmith, barracks (14 minutes)');
   bare.hq().stockOut.tool = 1;
   for (let i = 0; i < ticks(20); i++) bare.step();
   check(wc.workerId !== -1 && bare.hq().stockOut.tool === 0, 'a tool is used up when a worker starts');
+}
+
+console.log('Enemy town');
+{
+  const mins = (m) => ticks(m * 60);
+  for (const seed of [20261212, 1, 42, 777]) {
+    const w = new World(seed);
+    w.enemy.nextRaid = Infinity;
+    const home = w.hq();
+    for (let i = 0; i < mins(40); i++) w.step();
+    const town = w.buildings.filter((b) => b.player === 2 && b.planned && b.constructed);
+    const towers = town.filter((b) => b.typeId === 'guard_tower');
+    console.log(`    seed ${seed}: ${town.length} buildings, ${towers.length} new towers`);
+    check(town.length >= 8 && town.some((b) => b.typeId === 'barracks'), `the enemy town grows (seed ${seed})`);
+    check(towers.every((t) => (t.x - home.x) ** 2 + (t.y - home.y) ** 2 >= 17 ** 2), 'its towers stay clear of your headquarters');
+    check(w.buildings.every((b) => b.player !== 2 || Object.keys(b.incoming).length === 0), 'your carriers bring the enemy nothing');
+    check(w.population() === w.settlers.filter((s) => !s.retired && s.player === 1).length && w.settlers.some((s) => s.role === 'villager' && !s.retired), 'enemy villagers walk about');
+  }
+
+  const w = new World(20261212);
+  w.enemy.nextRaid = Infinity;
+  for (let i = 0; i < mins(20); i++) w.step();
+  const barracks = w.buildings.find((b) => b.player === 2 && b.typeId === 'barracks');
+  w.hq().stockOut.soldier = 12;
+  w.queue({ type: 'attack', target: barracks.id, count: 8 });
+  for (let i = 0; i < ticks(100) && !barracks.razed; i++) w.step();
+  check(barracks.razed && w.buildingAt(barracks.cell) === null, 'soldiers destroy an enemy building');
+  const pool = w.enemy.pool;
+  w.enemy.nextBuild = Infinity;
+  for (let i = 0; i < mins(3); i++) w.step();
+  check(w.enemy.pool <= pool, 'without its barracks the enemy trains no soldiers');
+  w.enemy.nextBuild = w.tick + 1;
+  for (let i = 0; i < ticks(60); i++) w.step();
+  check(w.buildings.some((b) => b.player === 2 && b.typeId === 'barracks' && b.constructed), 'the enemy rebuilds it');
+  const again = loadSave(JSON.parse(JSON.stringify(makeSave(new World(5)))));
+  check(again !== null, 'a fresh save still loads');
 }
 
 console.log('Ore seams');

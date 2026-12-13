@@ -211,6 +211,17 @@ export class World {
     return b;
   }
 
+  /** Removes a destroyed building. It keeps its id, but stands nowhere and belongs to nobody. */
+  raze(b) {
+    b.razed = true;
+    b.player = 0;
+    b.constructed = false;
+    this.occupancy.delete(b.cell);
+    this.occupancy.delete(b.door);
+    this.paths.setBlocked(b.cell, false);
+    this.buildingsVersion++;
+  }
+
   _spawn(cell) {
     const s = new Settler(this.settlers.length, cell);
     this.settlers.push(s);

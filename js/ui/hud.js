@@ -168,6 +168,7 @@ export class Hud {
 
   /** Shows the right action buttons for the selected building. The buttons stay in the page, so taps are never lost to a rebuild. */
   _updateActions() {
+    if (this.selected && this.selected.razed) this.selected = null;
     const b = this.selected;
     const w = this.world;
     let kind = '';
@@ -231,8 +232,15 @@ export class Hud {
   describe(b) {
     const lines = [b.name];
     if (b.player === 2) {
-      lines[0] = b.name;
-      lines.push(`Defenders: ${this.world.enemyDefenders(b)}. Capture it to take its land.`);
+      lines[0] = b.typeId === 'stronghold' ? b.name : `Enemy ${b.name}`;
+      if (!b.constructed) lines.push('Under construction');
+      else if (b.kind === 'military' || b.typeId === 'stronghold') {
+        lines.push(`Defenders: ${this.world.enemyDefenders(b)}. Capture it to take its land.`);
+      } else {
+        lines.push(`Defenders: ${this.world.enemyDefenders(b)}. Send soldiers to destroy it.`);
+        if (b.typeId === 'barracks') lines.push('Without it the enemy cannot train soldiers.');
+        if (b.typeId === 'farm') lines.push('It speeds up their soldier training.');
+      }
       return lines.join('\n');
     }
     if (!b.constructed) {

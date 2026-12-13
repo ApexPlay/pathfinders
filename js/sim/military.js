@@ -8,6 +8,7 @@
 // loses it. Fights are decided by deterministic dice, so saves still replay.
 import { S } from './settler.js';
 import { add, cnt } from './building.js';
+import { FIRST_BUILD, trainingTime, updateEnemyTown } from './enemy.js';
 
 export const DEFENDER_HP = 4;
 export const ATTACKER_HP = 3;
@@ -16,7 +17,6 @@ const HIT_CHANCE = 0.5;
 export const MILITIA = 3;   // the headquarters always has a few militia
 const FIRST_RAID = 7200;    // 12 minutes in
 const RAID_EVERY = 2400;    // then every 4 minutes
-const POOL_EVERY = 600;     // the enemy trains a soldier every minute
 const POOL_MAX = 14;
 
 export function placeEnemy(world) {
@@ -70,7 +70,10 @@ export function placeEnemy(world) {
     towers.push(i);
   }
   m.version++;
-  world.enemy = { hqId: hq.id, pool: 3, raids: 0, nextRaid: FIRST_RAID };
+  world.enemy = {
+    hqId: hq.id, pool: 3, raids: 0, nextRaid: FIRST_RAID,
+    stage: 0, nextBuild: FIRST_BUILD, training: 0, hadBarracks: false, defenderHp: DEFENDER_HP,
+  };
   world.recomputeTerritory();
 }
 
@@ -99,7 +102,12 @@ function clearArea(m, cell, r) {
 export function updateMilitary(world) {
   const e = world.enemy;
   if (!e) return;
-  if (world.tick % POOL_EVERY === 0 && e.pool < POOL_MAX) e.pool++;
+  if (!world.result) updateEnemyTown(world);
+  const time = trainingTime(world);
+  if (time > 0 && ++e.training >= time) {
+    e.training = 0;
+    if (e.pool < POOL_MAX) e.pool++;
+  }
   if (!world.result && world.tick >= e.nextRaid) launchRaid(world);
   if (world.tick % ROUND_TICKS === 0) runFights(world);
 }
@@ -178,7 +186,7 @@ export function reinforce(world, id) {
 // --- Arriving, fighting, going home -------------------------------------------------
 export function arrive(world, s) {
   const b = world.buildings[s.target];
-  if (!b || b.player === s.player || world.result) goHome(world, s);
+  if (!b || b.razed || b.player === s.player || world.result) goHome(world, s);
   else s.state = S.FIGHTING;
 }
 
@@ -224,6 +232,7 @@ function runFights(world) {
   }
   for (const [targetId, att] of groups) {
     const b = world.buildings[targetId];
+    if (b.razed) { for (const a of att) goHome(world, a); continue; }
     const defs = defendersOf(world, b);
     const n = Math.min(att.length, defs.length);
     for (let i = 0; i < n; i++) {
@@ -255,6 +264,13 @@ function capture(world, b, winners) {
     world.messages.push(player === 1 ? 'You captured the enemy stronghold. Victory!' : 'The enemy took their stronghold back.');
     for (const w of winners) retire(world, w, false);
     world.recomputeTerritory();
+    return;
+  }
+  // an ordinary building is destroyed, not taken over
+  if (b.kind !== 'military') {
+    world.raze(b);
+    for (const w of winners) goHome(world, w);
+    world.messages.push(`You destroyed the enemy ${name}`);
     return;
   }
   // a tower: the winners move in (up to its capacity), the rest go home

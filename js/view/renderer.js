@@ -121,6 +121,7 @@ export class Renderer {
       items.push([x + y, map.trees[i] > 0 ? TREE : ROCK, i, p.x, p.y]);
     }
     for (const b of world.buildings) {
+      if (b.razed) continue;
       const p = toWorld(b.x, b.y);
       if (p.x < view.x0 || p.x > view.x1 || p.y < view.y0 || p.y > view.y1) continue;
       items.push([b.x + b.y + 0.2, BUILDING, b, p.x, p.y]);
