@@ -75,9 +75,26 @@ export const BUILDINGS = {
     name: 'Pig Farm', kind: 'convert', cost: { plank: 3, stone: 2 }, worker: 'pigfarmer',
     input: { grain: 1 }, output: 'pig', workTicks: 80,
   },
+  // Cattle are milked for butter, or raised for the butcher. Whichever there is less of comes next.
+  cattle_farm: {
+    name: 'Cattle Farm', kind: 'convert', cost: { plank: 4, stone: 2 }, worker: 'cowherd',
+    output: 'cow', workTicks: 80,
+    recipes: [
+      { input: { grain: 1 }, output: 'milk', hqLimit: 12 },
+      { input: { grain: 2 }, output: 'cow', hqLimit: 8 },
+    ],
+  },
+  dairy: {
+    name: 'Dairy', kind: 'convert', cost: { plank: 3, stone: 2 }, worker: 'dairymaid',
+    input: { milk: 1 }, output: 'butter', workTicks: 50,
+  },
   butcher: {
     name: 'Butcher', kind: 'convert', cost: { plank: 3, stone: 2 }, worker: 'butcher',
-    input: { pig: 1 }, output: 'meat', yield: 2, workTicks: 50,
+    output: 'meat', workTicks: 50,
+    recipes: [
+      { input: { pig: 1 }, output: 'meat', yield: 2 },
+      { input: { cow: 1 }, output: 'meat', yield: 3 }, // a cow is a bigger animal
+    ],
   },
   coal_mine: {
     name: 'Coal Mine', kind: 'convert', cost: { plank: 3, stone: 2 }, worker: 'miner',
@@ -170,6 +187,9 @@ export const GOODS = {
   flour: { name: 'Flour', start: 0 },
   bread: { name: 'Bread', start: 0 },
   pig: { name: 'Pigs', start: 0 },
+  cow: { name: 'Cows', start: 0 },
+  milk: { name: 'Milk', start: 0 },
+  butter: { name: 'Butter', start: 0 },
   meat: { name: 'Meat', start: 0 },
   coal: { name: 'Coal', start: 0 },
   ore: { name: 'Iron ore', start: 0 },
@@ -198,7 +218,7 @@ export const CAPACITY = { '': 1, horse: 2, camel: 3, carriage: 4 }; // '' = on f
 export const MOUNT_PARTS = { horse: { horse: 1 }, camel: { camel: 1 }, carriage: { carriage: 1, horse: 2 } };
 
 // What miners and new settlers can eat, in the order it is reached for.
-export const FOODS = ['bread', 'meat', 'fish', 'fruit'];
+export const FOODS = ['bread', 'meat', 'fish', 'butter', 'fruit'];
 
 // A miner who eats bread digs in this fraction of the usual time (other food gives no bonus).
 export const BREAD_DIG_TIME = 0.8;
@@ -232,7 +252,7 @@ export const goodName = (good) => (GOODS[good] ? GOODS[good].name : good);
 /** Goods sorted into groups: the top bar lists them this way, and a Storage can be told which groups to take. */
 export const STORE_GROUPS = [
   ['Materials', ['log', 'plank', 'stone']],
-  ['Food', ['fish', 'fruit', 'grain', 'flour', 'bread', 'pig', 'meat', 'honey']],
+  ['Food', ['fish', 'fruit', 'grain', 'flour', 'bread', 'pig', 'cow', 'milk', 'butter', 'meat', 'honey']],
   ['Metal', ['coal', 'ore', 'iron', 'copper', 'copper_ingot', 'gold']],
   ['Tools', ['iron_tool', 'copper_tool']],
   ['Army', ['sword', 'soldier', 'archer', 'spell']],

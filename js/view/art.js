@@ -620,6 +620,27 @@ export function goodBody(c, good) {
       circle(c, 6.8, -4, 0.7, '#2a1414');
       break;
     }
+    case 'cow':
+      c.save();
+      c.scale(0.62, 0.62);
+      drawCow(c, -1, 8, 1);
+      c.restore();
+      break;
+    case 'milk': {
+      // a metal churn
+      softShadow(c, 0, 3, 6, 2.2, 0.26);
+      polyGrad(c, [[-4.4, 3], [-4.4, -3], [-2.4, -5], [-2.4, -7], [2.4, -7], [2.4, -5], [4.4, -3], [4.4, 3]], 'rgb(236,240,244)', 'rgb(150,160,172)');
+      line(c, -3.2, -7, 3.2, -7, 'rgb(110,118,130)', 1.4);
+      line(c, -4.4, 0, 4.4, 0, 'rgb(110,118,130)', 0.9);
+      break;
+    }
+    case 'butter': {
+      softShadow(c, 0, 3, 8, 2.6, 0.26);
+      poly(c, [[-6, 2.6], [-6, -1.6], [3, -1.6], [3, 2.6]], 'rgb(240,200,70)');
+      poly(c, [[-6, -1.6], [-3, -4.6], [6, -4.6], [3, -1.6]], 'rgb(255,232,130)');
+      poly(c, [[3, -1.6], [6, -4.6], [6, -0.4], [3, 2.6]], 'rgb(204,160,40)');
+      break;
+    }
     case 'meat': {
       softShadow(c, 0, 3, 8, 2.8, 0.28);
       line(c, 1, -1, 8, 4, 'rgb(244,236,220)', 2.4);
@@ -720,6 +741,20 @@ export function drawGood(ctx, x, y, good) {
   stamp(ctx, sprite(`good:${good}`, 12, 12, 8, (c) => goodBody(c, good)), x, y);
 }
 
+/** A black and white dairy cow, facing `way`. */
+export function drawCow(c, x, y, way) {
+  softShadow(c, x, y + 1, 11, 3.4, 0.25);
+  for (const dx of [-7, -4, 3, 6]) line(c, x + dx * way, y - 6, x + dx * way, y, 'rgb(70,56,50)', 2);
+  ellipse(c, x, y - 9, 10, 6, 'rgb(244,240,232)');
+  ellipse(c, x - 3 * way, y - 10, 4, 3, 'rgb(46,38,36)');
+  ellipse(c, x + 4 * way, y - 7, 2.6, 2.2, 'rgb(46,38,36)');
+  ellipse(c, x - 4 * way, y - 4, 3, 2, 'rgb(236,160,158)'); // udder
+  ellipse(c, x + 10 * way, y - 12, 4, 3.6, 'rgb(244,240,232)');
+  ellipse(c, x + 12.6 * way, y - 10.8, 2.4, 2, 'rgb(236,170,160)');
+  for (const lean of [-2, 2]) line(c, x + 10 * way + lean * 0.6, y - 15, x + 10 * way + lean * 1.6, y - 18, 'rgb(222,206,170)', 1.3);
+  circle(c, x + 11 * way, y - 13, 0.8, '#201008');
+}
+
 // --- Settlers ---------------------------------------------------------------------
 const SIDE_COLORS = { 1: [0.72, 0.16, 0.14], 2: [0.22, 0.32, 0.76], 3: [0.2, 0.56, 0.24] };
 const FLAG_COLORS = { 1: [0.86, 0.2, 0.15], 2: [0.2, 0.32, 0.86], 3: [0.22, 0.66, 0.26] };
@@ -733,6 +768,8 @@ export const ROLE_COLORS = {
   healer: [0.62, 0.88, 0.74],
   hunter: [0.46, 0.44, 0.22],
   pigfarmer: [0.9, 0.6, 0.66],
+  cowherd: [0.55, 0.36, 0.22],
+  dairymaid: [0.66, 0.82, 0.94],
   butcher: [0.62, 0.14, 0.2],
   trainer: [0.8, 0.36, 0.22],
   woodcutter: [0.2, 0.4, 0.2],
@@ -939,6 +976,15 @@ function drawHat(ctx, x, y, role) {
       ellipse(ctx, x, y - 2.4, 6.4, 2, css([0.7, 0.5, 0.3]));
       ellipse(ctx, x, y - 3.8, 3.2, 2, css([0.8, 0.6, 0.38]));
       break;
+    case 'cowherd':
+      ellipse(ctx, x, y - 2.4, 6.4, 2, css([0.42, 0.27, 0.16]));
+      ellipse(ctx, x, y - 4.2, 3.4, 2.4, css([0.52, 0.34, 0.2]));
+      break;
+    case 'dairymaid':
+      // a white bonnet
+      circle(ctx, x, y - 2.6, 4.6, css([0.96, 0.96, 0.94]));
+      rect(ctx, x - 5, y - 1.4, 10, 1.4, css([0.85, 0.85, 0.88]));
+      break;
     case 'butcher':
       rect(ctx, x - 4, y - 7.4, 8, 5, css([0.97, 0.97, 0.95]));
       rect(ctx, x - 4.6, y - 3, 9.2, 1.2, css([0.85, 0.85, 0.85]));
@@ -1006,6 +1052,8 @@ export const STYLES = {
   horse_stable: { hw: 27, h: 15, roof: 14, wall: [0.64, 0.42, 0.26], roofCol: [0.44, 0.22, 0.16], tex: 'plank' },
   camel_stable: { hw: 27, h: 16, roof: 11, wall: [0.86, 0.72, 0.5], roofCol: [0.72, 0.5, 0.28], tex: 'stone' },
   carriage_works: { hw: 27, h: 16, roof: 13, wall: [0.7, 0.54, 0.34], roofCol: [0.24, 0.32, 0.44], tex: 'plank' },
+  cattle_farm: { hw: 26, h: 15, roof: 15, wall: [0.7, 0.26, 0.2], roofCol: [0.36, 0.3, 0.28], tex: 'plank' },
+  dairy: { hw: 20, h: 15, roof: 14, wall: [0.92, 0.9, 0.84], roofCol: [0.36, 0.55, 0.74], tex: 'plaster' },
   butcher: { hw: 21, h: 15, roof: 14, wall: [0.82, 0.76, 0.68], roofCol: [0.56, 0.16, 0.16], tex: 'plaster' },
   gold_mine: { hw: 19, h: 12, roof: 9, wall: [0.5, 0.44, 0.36], roofCol: [0.82, 0.66, 0.18], tex: 'stone' },
   hunter: { hw: 19, h: 13, roof: 14, wall: [0.5, 0.36, 0.24], roofCol: [0.34, 0.38, 0.2], tex: 'log' },
@@ -1454,6 +1502,18 @@ function buildingBody(c, typeId) {
     line(c, -hw - 8, 3, -hw, 3, 'rgb(70,44,24)', 1);
     line(c, -hw - 4, -1, -hw - 4, 7, 'rgb(70,44,24)', 1);
     drawCart(c, hw + 6, 10, -1);
+  }
+  if (typeId === 'cattle_farm') {
+    // two cows and a fence
+    drawCow(c, -hw - 6, 8, 1);
+    drawCow(c, hw + 8, 8, -1);
+    for (let k = 0; k < 4; k++) line(c, hw - 6 + k * 8, 14 - k * 2, hw - 6 + k * 8, 8 - k * 2, 'rgb(96,64,36)', 1.4);
+    line(c, hw - 6, 10, hw + 18, 4, 'rgb(136,96,58)', 1.4);
+  }
+  if (typeId === 'dairy') {
+    drawGood(c, -hw - 4, 6, 'milk');
+    drawGood(c, -hw + 3, 9, 'milk');
+    drawGood(c, hw + 6, 5, 'butter');
   }
   if (typeId === 'butcher') {
     drawGood(c, -hw - 4, 6, 'meat');

@@ -13,7 +13,7 @@ const SPEEDS = [1, 2, 4];
 // follow their supply chain. Anything not listed here lands in "Other".
 const GROUPS = [
   ['Wood & stone', ['woodcutter', 'forester', 'sawmill', 'stonecutter']],
-  ['Food', ['forager', 'fisher', 'hunter', 'farm', 'mill', 'bakery', 'pig_farm', 'butcher', 'beekeeper']],
+  ['Food', ['forager', 'fisher', 'hunter', 'farm', 'mill', 'bakery', 'pig_farm', 'cattle_farm', 'dairy', 'butcher', 'beekeeper']],
   ['Metal', ['coal_mine', 'iron_mine', 'copper_mine', 'gold_mine', 'smelter', 'toolsmith']],
   ['Army', ['weaponsmith', 'barracks', 'guard_tower', 'archery_range', 'watchtower']],
   ['Magic', ['mage_hut', 'healer']],
@@ -640,6 +640,8 @@ export class Hud {
       if (held.length) lines.push(`Holding: ${held.join(', ')}`);
     } else {
       lines.push(this.workerStatus(b));
+      if (b.typeId === 'cattle_farm') lines.push('Milk goes to the Dairy and cows to the Butcher.');
+      if (b.typeId === 'dairy') lines.push('Churns milk into butter, which miners eat.');
       if (b.typeId === 'beekeeper') lines.push('Honey goes to the Mage Hut and the Healer.');
       if (b.typeId === 'mage_hut') lines.push('Brews gold and honey into spells. Each spell shields 3 soldiers you send to attack.');
       if (b.typeId === 'healer') lines.push('Spends honey to mend wounded defenders in towers within 12 tiles.');

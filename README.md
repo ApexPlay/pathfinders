@@ -37,10 +37,14 @@ maps, text and interface. Never use or trace assets from the original games.
   - **Farm:** sows fields, waits for them to ripen, harvests grain.
   - **Mill:** grinds grain into flour. **Bakery:** bakes flour into bread.
   - **Hunter:** hunts the deer, rabbits and boar that graze by the forests, for meat.
-  - **Pig Farm:** raises pigs on grain. **Butcher:** turns a pig into two pieces of meat.
+  - **Pig Farm:** raises pigs on grain. **Butcher:** turns a pig into two pieces of meat,
+    or a cow into three.
+  - **Cattle Farm:** (4 planks, 2 stone) feeds grain to cattle for milk (1 grain) or a
+    cow for the butcher (2 grain), whichever you have less of.
+  - **Dairy:** churns milk into butter, which miners and new settlers eat.
   - **Coal / Iron / Copper Mine:** built on a seam you can see on the mountainside
     (black lumps are coal, silver is iron, rust is copper). Seams with many lumps are rich
-    and dig faster. The miner eats bread, meat, fish or fruit to dig, and digs 20% faster on bread.
+    and dig faster. The miner eats bread, meat, fish, butter or fruit to dig, and digs 20% faster on bread.
   - **Gold Mine:** gold seams are yellow, rare and outside your starting land.
     Each soldier you send out or post to a tower is paid 1 gold and fights tougher.
   - **Smelter:** 1 iron ore + 1 coal become 1 iron, or 2 copper ore + 1 coal become 2 copper.
@@ -54,7 +58,7 @@ maps, text and interface. Never use or trace assets from the original games.
   - **The enemy** (blue) lives on the far side of the island and plays by your rules: it builds, gathers, mines, makes tools and trains soldiers with its own settlers, and pushes guard towers towards you. It raids you after the first 12 minutes, and answers what you do: it reinforces towers you attack, trains archers and builds watchtowers when you mass an army or push towards it, picks on your least defended tower, and raids more often when you are weak. It also keeps pushing its border towards you with new towers. Tap an enemy building and press Send to attack; destroy its buildings to starve it, and capture the stronghold to win. Use the Enemy button to jump there.
   - **Normal or Hard:** when you start a game against the computer, alone or with a friend, you choose how strong it is. On Hard it starts with more goods, carriers and soldiers, builds and pushes its border out faster, and raids from 9 minutes instead of 12 with bigger armies. A saved town remembers which it is.
   - **Tools:** every new worker (not soldiers) takes one tool from the headquarters. You start with 12 iron tools. Workers take iron before copper, and work with a copper tool takes 15% longer (walking doesn't). If no tools are left, the headquarters forges a spare copper one every 2 minutes, so you can't get stuck.
-  - **Food:** beyond the first 14 settlers, every new settler eats one bread, meat, fish or fruit from the headquarters, so food grows your population.
+  - **Food:** beyond the first 14 settlers, every new settler eats one bread, meat, fish, butter or fruit from the headquarters, so food grows your population.
   - **Guard Tower:** expands your territory once a soldier moves in.
 - Construction sites. Carriers bring the materials, then the building rises.
 - Workers. A free carrier becomes the woodcutter, sawyer and so on.

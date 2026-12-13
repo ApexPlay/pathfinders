@@ -328,6 +328,22 @@ section('Copper and iron tools');
   check(both.stockOut.iron_tool === 1 && both.stockOut.copper_tool === 1, 'a toolsmith with both makes each in turn');
 }
 
+section('Cattle: milk, butter and meat');
+{
+  const w = new World(20261212);
+  w.enemy.nextRaid = Infinity;
+  w.hq().stockOut.plank = 80;
+  w.hq().stockOut.stone = 60;
+  for (const type of ['farm', 'farm', 'cattle_farm', 'dairy', 'butcher']) {
+    const spot = findSpot(w, type);
+    check(!!spot && w.place(type, spot[0], spot[1]) === '', `placed ${type}`);
+  }
+  for (let i = 0; i < ticks(15 * 60); i++) w.step();
+  note(`    produced: ${JSON.stringify(w.stats)}`);
+  check((w.stats.milk || 0) >= 2 && (w.stats.butter || 0) >= 1, 'grain became milk, and milk became butter');
+  check((w.stats.cow || 0) >= 1 && (w.stats.meat || 0) >= 3, 'cows were raised and became meat');
+}
+
 section('Meat');
 {
   const w = new World(20261212);
