@@ -4,7 +4,7 @@
 //   2. Anything left sitting in a workshop is taken to the nearest Storage
 //      with room (or else to the headquarters).
 // Goods come out of a Storage only when nowhere else has them.
-import { FOODS } from '../data.js';
+import { FOODS, recipesOf } from '../data.js';
 import { INPUT_CAP, cnt, add } from './building.js';
 import { S } from './settler.js';
 
@@ -51,7 +51,7 @@ function wantsOf(b) {
       if (m > 0) wants[good] = m;
     }
   } else if (b.kind === 'convert' && b.workerId !== -1) {
-    for (const good in b.def.input) {
+    for (const good of new Set(recipesOf(b.def).flatMap((r) => Object.keys(r.input)))) {
       const w = INPUT_CAP - cnt(b.stockIn, good) - cnt(b.incoming, good);
       if (w > 0) wants[good] = w;
     }

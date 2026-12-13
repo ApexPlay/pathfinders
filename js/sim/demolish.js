@@ -82,7 +82,7 @@ export function refundFor(world, b) {
     // (Soldiers out on a sortie walk back to the headquarters by themselves.)
     give(troopOf(b.def), b.claimed ? b.garrison.length : (s ? 1 : 0));
   } else if (s && needsTool(b.def)) {
-    give('tool', 1);
+    give(s.tool, 1);
   }
   return back;
 }

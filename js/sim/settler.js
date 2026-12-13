@@ -36,6 +36,7 @@ export class Settler {
     this.path = [];
     this.pathPos = 0;
     this.carrying = '';
+    this.tool = '';        // the tool a worker took with the job: 'iron_tool' or 'copper_tool'
     this.jobFrom = -1;
     this.jobTo = -1;
     this.jobGood = '';

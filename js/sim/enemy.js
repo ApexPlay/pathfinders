@@ -20,7 +20,7 @@ export const PLAN = [
 ];
 
 // What the stronghold starts with: a little more than you, since it cannot plan ahead.
-const START_STOCK = { plank: 45, stone: 30, tool: 24, bread: 6, soldier: 5 };
+const START_STOCK = { plank: 45, stone: 30, iron_tool: 24, bread: 6, soldier: 5 };
 
 export function stockEnemy(world) {
   const hq = world.hq(2);

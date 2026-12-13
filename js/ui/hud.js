@@ -1,6 +1,6 @@
 // The HUD is plain HTML on top of the canvas: stock and controls along the top,
 // build buttons along the bottom, and what the tapped building is doing.
-import { BUILDINGS, GOODS, FOODS, goodName, troopOf } from '../data.js';
+import { BUILDINGS, GOODS, FOODS, goodName, recipesOf, troopOf } from '../data.js';
 import { OUTPUT_CAP, cnt, missingInputs } from '../sim/building.js';
 import { S } from '../sim/settler.js';
 import { canDemolish, doomedBy } from '../sim/demolish.js';
@@ -295,7 +295,7 @@ export class Hud {
     if (this.refreshLeft > 0) return;
     this.refreshLeft = 0.25;
     this._updateActions();
-    const shown = Object.keys(GOODS).filter((g) => w.stored(g) > 0 || (w.stats[g] || 0) > 0 || ['log', 'plank', 'stone', 'tool', 'soldier'].includes(g));
+    const shown = Object.keys(GOODS).filter((g) => w.stored(g) > 0 || (w.stats[g] || 0) > 0 || ['log', 'plank', 'stone', 'iron_tool', 'soldier'].includes(g));
     const goods = shown.map((g) => `<b>${goodName(g)}</b> ${w.stored(g)}`).join('&nbsp; ');
     const secs = Math.floor(w.tick / TICKS_PER_SECOND);
     const clock = `${Math.floor(secs / 60)}:${String(secs % 60).padStart(2, '0')}`;
@@ -343,6 +343,8 @@ export class Hud {
       if (held.length) lines.push(`Holding: ${held.join(', ')}`);
     } else {
       lines.push(this.workerStatus(b));
+      const tool = b.workerId >= 0 ? this.world.settlers[b.workerId].tool : '';
+      if (tool) lines.push(tool === 'copper_tool' ? 'Using a copper tool: works slower' : 'Using an iron tool');
       if (b.def.deposit) lines.push(b.rich ? 'On a rich seam: digs faster' : 'On a poor seam');
       if (b.def.eats) lines.push('Miners dig faster on bread than on other food');
       const list = (d) => Object.entries(d).filter(([, n]) => n > 0).map(([g, n]) => `${goodName(g)} ${n}`).join(', ');
@@ -355,7 +357,7 @@ export class Hud {
   workerStatus(b) {
     if (b.workerId === -1 && b.noTool && b.needs === 'archer') return 'Needs a trained archer. Archers come from an Archery Range (2 planks + bread).';
     if (b.workerId === -1 && b.noTool && b.needs === 'soldier') return 'Needs a trained soldier. Soldiers come from a Barracks (sword + bread).';
-    if (b.workerId === -1 && b.noTool) return `Needs a tool for the ${b.def.worker}. The headquarters is forging a spare; a Toolsmith (copper and planks) makes them faster.`;
+    if (b.workerId === -1 && b.noTool) return `Needs a tool for the ${b.def.worker}. The headquarters is forging a spare; a Toolsmith (iron or copper, and planks) makes them faster.`;
     if (b.workerId === -1) return `Waiting for a free carrier to become the ${b.def.worker}`;
     const s = this.world.settlers[b.workerId];
     if (s.state === S.TO_WORKPLACE) return 'Worker is on the way';
@@ -368,8 +370,10 @@ export class Hud {
       if (b.kind === 'watch') return `Manned by ${b.garrison.length} of ${b.def.capacity} archers, who shoot enemy soldiers nearby.`;
       if (b.kind === 'convert') {
         if (b.workTimer > 0) return 'Working';
-        const short = missingInputs(b, FOODS).map((g) => (g === 'food' ? 'food (bread, meat or fish)' : goodName(g).toLowerCase()));
-        return short.length ? `Waiting for ${short.join(' and ')}` : 'Enough made for now, waiting until it is used';
+        const wanted = recipesOf(b.def).map((r) => missingInputs(b, FOODS, r.input)
+          .map((g) => (g === 'food' ? 'food (bread, meat or fish)' : goodName(g).toLowerCase())).join(' and '));
+        // an empty entry is a recipe with everything in, so it is the limit holding it back
+        return wanted.every(Boolean) ? `Waiting for ${wanted.join(', or ')}` : 'Enough made for now, waiting until it is used';
       }
       if (b.totalOut() >= OUTPUT_CAP) return 'Stock is full, waiting for carriers';
       return 'Resting';

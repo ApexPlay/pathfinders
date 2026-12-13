@@ -12,6 +12,7 @@ export const COAL = 1;
 export const IRON = 2;
 export const COPPER = 3;
 export const GOLD = 4;
+export const COPPER_PER_IRON = 1.2; // copper seams for every iron one
 export const GOLD_SEAMS = 3; // at least this many on every island, all away from the start
 export const START_GAME = 4; // herds within reach of the start
 export const START_SEAMS = 2; // seams of each kind every island offers inside the starting land
@@ -147,7 +148,28 @@ export class GameMap {
         have++;
       }
     }
+    this._balanceMetals(copper, spots);
     this.version++;
+  }
+
+  /**
+   * Re-divides the copper and iron seams so there are COPPER_PER_IRON times as many of
+   * copper. Seams by the start (`spots`) stay as they are, so both are still on offer.
+   */
+  _balanceMetals(noise, spots) {
+    const start = new Set(spots.map(([x, y]) => this.idx(x, y)));
+    const far = [];
+    let total = 0;
+    let startCopper = 0;
+    for (let i = 0; i < this.deposits.length; i++) {
+      if (this.deposits[i] !== COPPER && this.deposits[i] !== IRON) continue;
+      total++;
+      if (!start.has(i)) far.push([noise.get(i % this.width, (i / this.width) | 0), i]);
+      else if (this.deposits[i] === COPPER) startCopper++;
+    }
+    const copper = Math.round((total * COPPER_PER_IRON) / (1 + COPPER_PER_IRON));
+    far.sort((a, b) => b[0] - a[0] || a[1] - b[1]);
+    far.forEach(([, i], k) => { this.deposits[i] = k < copper - startCopper ? COPPER : IRON; });
   }
 
   /**

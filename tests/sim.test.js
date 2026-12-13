@@ -147,26 +147,27 @@ console.log('Mines, smelter, toolsmith, weaponsmith, barracks (14 minutes)');
       check(!!spot && w.place(type, spot[0], spot[1]) === '', `placed ${type}`);
     }
     for (let i = 0; i < ticks(14 * 60); i++) w.step();
-    console.log(`    produced: ${JSON.stringify(w.stats)}  tools in store: ${w.hq().stockOut.tool}`);
+    console.log(`    produced: ${JSON.stringify(w.stats)}  tools in store: ${w.hq().stockOut.iron_tool}`);
     check((w.stats.coal || 0) >= 4 && (w.stats.ore || 0) >= 4, 'mines dug coal and ore');
     check((w.stats.copper || 0) >= 2, 'copper mine dug copper');
     check((w.stats.meals || 0) >= 2, 'miners ate before digging');
     check((w.stats.iron || 0) >= 2, 'smelter made iron');
-    check((w.stats.tool || 0) >= 1, 'toolsmith made tools');
+    check((w.stats.copper_ingot || 0) >= 2, 'smelter made copper');
+    check((w.stats.iron_tool || 0) + (w.stats.copper_tool || 0) >= 1, 'toolsmith made tools');
     check((w.stats.sword || 0) >= 1, 'weaponsmith made swords');
     check((w.stats.soldier || 0) >= 1, 'barracks trained soldiers');
     check(w.buildings.every((b) => !b.def.worker || b.workerId !== -1), 'every building got a worker');
   }
   const bare = new World(20261212);
-  bare.hq().stockOut.tool = 0;
+  bare.hq().stockOut.iron_tool = 0;
   const spot = findSpot(bare, 'woodcutter');
   bare.place('woodcutter', spot[0], spot[1]);
   for (let i = 0; i < ticks(90); i++) bare.step();
   const wc = bare.buildings.find((b) => b.typeId === 'woodcutter');
   check(wc.constructed && wc.workerId === -1 && wc.noTool, 'without tools a finished building waits for one');
-  bare.hq().stockOut.tool = 1;
+  bare.hq().stockOut.iron_tool = 1;
   for (let i = 0; i < ticks(20); i++) bare.step();
-  check(wc.workerId !== -1 && bare.hq().stockOut.tool === 0, 'a tool is used up when a worker starts');
+  check(wc.workerId !== -1 && bare.hq().stockOut.iron_tool === 0, 'a tool is used up when a worker starts');
 }
 
 console.log('Enemy town');
@@ -229,17 +230,50 @@ console.log('Fish shoals');
 console.log('Spare tools');
 {
   const w = new World(20261212);
-  w.hq().stockOut.tool = 0;
+  w.hq().stockOut.iron_tool = 0;
   for (let i = 0; i < ticks(119); i++) w.step();
-  check(w.hq().stockOut.tool === 0, 'no spare tool before 2 minutes');
+  check(w.hq().stockOut.copper_tool === 0, 'no spare tool before 2 minutes');
   for (let i = 0; i < ticks(5 * 60); i++) w.step();
-  check(w.hq().stockOut.tool === 1, 'then exactly one, and no more while it is unused');
+  check(w.hq().stockOut.copper_tool === 1, 'then exactly one, and no more while it is unused');
   const spot = findSpot(w, 'woodcutter');
   w.place('woodcutter', spot[0], spot[1]);
   for (let i = 0; i < ticks(90); i++) w.step();
-  check(w.hq().stockOut.tool === 0 && w.buildings.some((b) => b.typeId === 'woodcutter' && b.workerId >= 0), 'the spare staffs a new building');
+  check(w.hq().stockOut.copper_tool === 0 && w.buildings.some((b) => b.typeId === 'woodcutter' && b.workerId >= 0), 'the spare staffs a new building');
   for (let i = 0; i < ticks(121); i++) w.step();
-  check(w.hq().stockOut.tool === 1, 'and another is forged once it is used');
+  check(w.hq().stockOut.copper_tool === 1, 'and another is forged once it is used');
+}
+
+console.log('Copper and iron tools');
+{
+  const w = new World(20261212);
+  const spot = findSpot(w, 'woodcutter');
+  w.place('woodcutter', spot[0], spot[1]);
+  w.hq().stockOut.iron_tool = 0;
+  w.hq().stockOut.copper_tool = 1;
+  for (let i = 0; i < ticks(90); i++) w.step();
+  const s = w.settlers[w.buildings.find((b) => b.typeId === 'woodcutter').workerId];
+  check(s.tool === 'copper_tool' && w.workTime(s, 100) === 115, 'work with a copper tool takes 15% longer');
+  s.tool = 'iron_tool';
+  check(w.workTime(s, 100) === 100, 'an iron tool works at full speed');
+
+  // a staffed workshop fed by hand, so only the recipe is under test
+  const run = (type, goods) => {
+    const t = new World(20261212);
+    t.hq().stockOut.iron_tool = 0;
+    const b = t._addBuilding(type, t.hq().door + 3);
+    const worker = t._spawn(b.door);
+    worker.tool = 'iron_tool';
+    Object.assign(b, { constructed: true, workerId: worker.id, workerInside: true, stockIn: { ...goods } });
+    for (let i = 0; i < 200; i++) t._runWorkshop(b);
+    return b;
+  };
+  const copper = run('smelter', { copper: 2, coal: 1 });
+  check(copper.stockOut.copper_ingot === 2 && copper.stockIn.coal === 0, 'one coal smelts two copper');
+  const iron = run('smelter', { ore: 2, coal: 1 });
+  check(iron.stockOut.iron === 1 && iron.stockIn.ore === 1, 'but only one iron');
+  check(run('toolsmith', { copper: 1, plank: 1 }).stockOut.copper_tool === undefined, 'raw copper makes no tools');
+  const both = run('toolsmith', { iron: 2, copper_ingot: 2, plank: 2 });
+  check(both.stockOut.iron_tool === 1 && both.stockOut.copper_tool === 1, 'a toolsmith with both makes each in turn');
 }
 
 console.log('Meat');
@@ -297,6 +331,18 @@ console.log('What a workshop is waiting for');
 }
 
 console.log('Ore seams');
+{
+  let copper = 0;
+  let iron = 0;
+  for (let seed = 1; seed <= 200; seed++) {
+    const { deposits } = new World(seed).map;
+    copper += deposits.filter((d) => d === COPPER).length;
+    iron += deposits.filter((d) => d === IRON).length;
+  }
+  const ratio = copper / iron;
+  console.log(`    copper seams per iron seam: ${ratio.toFixed(3)}`);
+  check(ratio > 1.17 && ratio < 1.23, 'there is 20% more copper than iron');
+}
 {
   let enough = true;
   for (let seed = 1; seed <= 200; seed++) {
@@ -479,11 +525,11 @@ console.log('Storage');
   for (let i = 0; i < ticks(60); i++) w.step();
   check(second.constructed && store.stockOut.plank === 8, 'storage is used when nowhere else has the goods');
 
-  hq.stockOut.tool = 0;
-  store.stockOut.tool = 1;
+  hq.stockOut.iron_tool = 0;
+  store.stockOut.iron_tool = 1;
   const third = place('woodcutter');
   for (let i = 0; i < ticks(90); i++) w.step();
-  check(third.workerId !== -1 && store.stockOut.tool === 0, 'a tool can come from storage');
+  check(third.workerId !== -1 && store.stockOut.iron_tool === 0, 'a tool can come from storage');
   check(cutter.constructed && w.stored('log') === (store.stockOut.log || 0) + (hq.stockOut.log || 0), 'stock totals include storage');
 }
 
@@ -722,7 +768,7 @@ console.log('Demolishing');
   check(hq.stockOut.plank === before.plank + 1 && hq.stockOut.stone === before.stone + 1,
     'a sawmill (2 planks, 2 stone) gives back 1 and 1');
   check(hq.stockOut.log === (before.log || 0) + 2, '3 logs inside give back 2');
-  check(hq.stockOut.tool === before.tool + 1, "the worker's tool comes back");
+  check(hq.stockOut.iron_tool === before.iron_tool + 1, "the worker's tool comes back");
   check(worker.role === 'carrier' && mill.demolished && !w.buildingAt(mill.cell), 'the worker is a carrier and the building is gone');
   check(w.canPlace('sawmill', spot[0], spot[1]) !== 'Something is in the way', 'the ground is free again');
 

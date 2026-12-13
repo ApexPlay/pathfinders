@@ -10,7 +10,7 @@
 //   5. settlers take a step and act when they arrive, wearing in the ground
 //   6. the headquarters occasionally adds a new carrier
 //   7. unused paths slowly grow over
-import { BUILDINGS, GOODS, FOODS, BREAD_DIG_TIME, needsTool, troopOf, isTroop } from '../data.js';
+import { BUILDINGS, GOODS, FOODS, BREAD_DIG_TIME, TOOLS, COPPER_TOOL_TIME, needsTool, recipesOf, troopOf, isTroop } from '../data.js';
 import { Rng } from './rng.js';
 import { GameMap, MOUNTAIN } from './map.js';
 import { Pathfinder } from './pathfinding.js';
@@ -117,6 +117,20 @@ export class World {
   sourceOf(good, player = 1) {
     const stores = isTroop(good) ? [] : this.stores(player);
     return [this.hq(player), ...stores].find((b) => b.availableOut(good) > 0) || null;
+  }
+
+  /** The tool a new worker would take, iron before copper: { good, src }, or null if there is none. */
+  toolSource(player = 1) {
+    for (const good of TOOLS) {
+      const src = this.sourceOf(good, player);
+      if (src) return { good, src };
+    }
+    return null;
+  }
+
+  /** How long `ticks` of work takes this settler with the tool in hand. */
+  workTime(s, ticks) {
+    return Math.round(ticks * (s?.tool === 'copper_tool' ? COPPER_TOOL_TIME : 1));
   }
 
   dist2(a, b) {
@@ -243,11 +257,11 @@ export class World {
   /** So that running out of tools can never leave you stuck: new workers need one, and so does the Toolsmith. */
   _forgeSpareTool(player) {
     if (!this.hq(player)) return;
-    if (this.sourceOf('tool', player)) {
+    if (this.toolSource(player)) {
       this.spareTool[player] = 0;
     } else if (++this.spareTool[player] >= SPARE_TOOL_TICKS) {
       this.spareTool[player] = 0;
-      add(this.hq(player).stockOut, 'tool', 1);
+      add(this.hq(player).stockOut, 'copper_tool', 1);
       this.say(player, 'The headquarters has forged a spare tool');
     }
   }
@@ -367,13 +381,24 @@ export class World {
     if (!b.workerInside) return;
     if (b.workTimer > 0) {
       b.workTimer--;
-      if (b.workTimer === 0) this._produce(b, b.def.output, b.def.yield || 1);
+      if (b.workTimer === 0) {
+        const made = recipesOf(b.def)[b.recipe];
+        this._produce(b, made.output, made.yield || 1);
+      }
       return;
     }
     if (b.totalOut() >= OUTPUT_CAP) return;
-    if (b.def.hqLimit && this.stored(b.def.output, b.player) >= b.def.hqLimit) return;
-    const inputs = b.def.input || {};
-    for (const good in inputs) if (cnt(b.stockIn, good) < inputs[good]) return;
+    // of the recipes it has the goods for, make what there is least of
+    let pick = -1;
+    let least = Infinity;
+    recipesOf(b.def).forEach((r, k) => {
+      const have = r.output ? this.stored(r.output, b.player) + cnt(b.stockOut, r.output) : 0;
+      if (r.hqLimit && this.stored(r.output, b.player) >= r.hqLimit) return;
+      if (Object.keys(r.input).some((g) => cnt(b.stockIn, g) < r.input[g])) return;
+      if (have < least) { least = have; pick = k; }
+    });
+    if (pick < 0) return;
+    const inputs = recipesOf(b.def)[pick].input;
     let meal = '';
     if (b.def.eats) {
       meal = FOODS.find((g) => cnt(b.stockIn, g) > 0);
@@ -382,7 +407,8 @@ export class World {
     for (const good in inputs) add(b.stockIn, good, -inputs[good]);
     if (meal) { add(b.stockIn, meal, -1); add(this.statsOf(b.player), 'meals', 1); }
     const time = (b.rich && b.def.richTicks) || b.def.workTicks || 40;
-    b.workTimer = meal === 'bread' ? Math.round(time * BREAD_DIG_TIME) : time;
+    b.recipe = pick;
+    b.workTimer = this.workTime(this.settlers[b.workerId], meal === 'bread' ? time * BREAD_DIG_TIME : time);
   }
 
   _produce(b, good, n = 1) {
@@ -394,7 +420,14 @@ export class World {
     for (const b of this.buildings) {
       if (!b.needsWorker()) continue;
       b.needs = troopOf(b.def) || (needsTool(b.def) ? 'tool' : '');
-      const src = b.needs ? this.sourceOf(b.needs, b.player) : null;
+      let good = b.needs;
+      let src = null;
+      if (b.needs === 'tool') {
+        const found = this.toolSource(b.player);
+        if (found) ({ good, src } = found);
+      } else if (b.needs) {
+        src = this.sourceOf(good, b.player);
+      }
       b.noTool = !!b.needs && !src;
       if (b.noTool) continue;
       let best = null;
@@ -410,7 +443,8 @@ export class World {
       if (!best) continue;
       const p = this.paths.find(best.cell, b.door);
       if (p === null) continue;
-      if (src) add(src.stockOut, b.needs, -1);
+      if (src) add(src.stockOut, good, -1);
+      best.tool = b.needs === 'tool' ? good : '';
       best.role = b.def.worker;
       best.home = b.id;
       best.state = S.TO_WORKPLACE;
@@ -543,7 +577,7 @@ export class World {
           break;
         case S.TO_RESOURCE:
           s.state = S.WORKING;
-          s.timer = this.buildings[s.home].def.workTicks || 30;
+          s.timer = this.workTime(s, this.buildings[s.home].def.workTicks || 30);
           break;
         case S.WORKING:
           s.timer--;
