@@ -32,12 +32,14 @@ const SPAWN_EVERY = 60;
 export const SPARE_TOOL_TICKS = 1200; // with no tool anywhere, the headquarters forges one in 2 minutes
 
 export class World {
-  constructor(seed = 20261212, width = 48, height = 48) {
+  constructor(seed = 20261212, { width = 48, height = 48, versus = false } = {}) {
     this.seed = seed >>> 0;
+    this.versus = versus;       // two people, and no computer player
+    this.viewer = 1;            // whose news is collected in `messages`; the game never depends on it
     this.rng = new Rng(this.seed ^ 0x9e3779b9);
     this.map = new GameMap(width, height);
     this.map.generate(this.seed);
-    const start = this.map.findStart(new Rng(this.seed ^ 0x57a27));
+    let start = this.map.findStart(new Rng(this.seed ^ 0x57a27));
     this.map.prepareStart(start, this.rng);
     this.wear = new Wear(width * height);
     this.paths = new Pathfinder(this.map, this.wear);
@@ -51,7 +53,7 @@ export class World {
     this.messages = [];
     this.dust = [];             // where buildings just came down, for the view to draw
     this.shots = [];            // arrows loosed since the view last looked
-    this.stats = {};            // good -> total produced by you
+    this.stats = {};            // good -> total produced by player 1
     this.enemyStats = {};       // ... and by the enemy
     this.hqIds = [-1, -1, -1];  // headquarters of each player (1 = you, 2 = the enemy)
     this.enemy = null;          // set by placeEnemy: { hqId, raids, nextRaid, nextBuild }
@@ -60,33 +62,56 @@ export class World {
     this.spareTool = [0, 0, 0];   // ticks each headquarters has spent forging a spare tool
     this.tick = 0;
     this.buildingsVersion = 0;
-    const hq = this._addBuilding('headquarters', start);
-    hq.constructed = true;
-    this.hqId = hq.id;
-    this.hqIds[1] = hq.id;
-    for (const good in GOODS) hq.stockOut[good] = GOODS[good].start;
-    hq.garrison = new Array(MILITIA).fill(DEFENDER_HP);
-    this.territory.claim(hq.x, hq.y, hq.def.territory, 1);
-    for (let i = 0; i < START_CARRIERS; i++) this._spawn(hq.door);
-    placeEnemy(this);
-    const mine = (x, y) => this.territory.ownerAt(x, y) === 1;
-    this.map.placeDeposits(this.seed, start, mine, (cell) => this.paths.find(hq.door, cell) !== null);
+    let rival = -1;
+    if (versus) {
+      const door = (cell) => cell + width + 1;
+      rival = this.map.findRival(start, (cell) => this.paths.find(door(start), door(cell)) !== null);
+      if (rival < 0) throw new Error('No room for two on this island');
+      this.map.prepareStart(rival, this.rng);
+      // neither player always gets the middle of the island
+      if (this.rng.next() < 0.5) [start, rival] = [rival, start];
+    }
+    this.hqId = this._addHeadquarters(1, start).id;
+    if (versus) this._addHeadquarters(2, rival);
+    else placeEnemy(this);
+    const startOf = (player) => {
+      const hq = this.hq(player);
+      return {
+        center: hq.cell,
+        owned: (x, y) => this.territory.ownerAt(x, y) === player,
+        reachable: (cell) => this.paths.find(hq.door, cell) !== null,
+      };
+    };
+    const starts = (versus ? [1, 2] : [1]).map(startOf);
+    this.map.placeDeposits(this.seed, starts);
     if (this.enemy) {
       const theirs = this.buildings[this.enemy.hqId];
       this.map.occupied = (i) => this.occupancy.has(i);
       this.map.addSeams(this.seed, theirs.cell, (x, y) => this.territory.ownerAt(x, y) === 2);
     }
-    this.map.placeFish(this.seed, mine);
-    this.map.placeGold(this.seed, start);
-    this.map.placeGame(this.seed, mine);
+    this.map.placeFish(this.seed, starts);
+    this.map.placeGold(this.seed, starts.map((s) => s.center));
+    this.map.placeGame(this.seed, starts);
+  }
+
+  _addHeadquarters(player, cell) {
+    const hq = this._addBuilding('headquarters', cell);
+    hq.player = player;
+    hq.constructed = true;
+    this.hqIds[player] = hq.id;
+    for (const good in GOODS) hq.stockOut[good] = GOODS[good].start;
+    hq.garrison = new Array(MILITIA).fill(DEFENDER_HP);
+    this.territory.claim(hq.x, hq.y, hq.def.territory, player);
+    for (let i = 0; i < START_CARRIERS; i++) this._spawn(hq.door, player);
+    return hq;
   }
 
   get width() { return this.map.width; }
   hq(player = 1) { return this.buildings[this.hqIds[player]]; }
   isHq(b) { return b.id === this.hqIds[1] || b.id === this.hqIds[2]; }
   statsOf(player) { return player === 1 ? this.stats : this.enemyStats; }
-  /** News is only for you: what happens inside the enemy's town is not announced. */
-  say(player, text) { if (player === 1) this.messages.push(text); }
+  /** News is only for the player concerned: what happens in the other town is not announced. */
+  say(player, text) { if (player === this.viewer) this.messages.push(text); }
 
   /** Finished Storage buildings (not counting the headquarters). */
   stores(player = 1) {
@@ -185,19 +210,13 @@ export class World {
   _applyCommands() {
     for (const c of this.commands) {
       this.history.push({ t: this.tick, c });
-      if (c.type === 'place') {
-        const err = this.place(c.building, c.x, c.y);
-        if (err) this.messages.push(err);
-      } else if (c.type === 'attack') {
-        const err = attack(this, c.target, c.count);
-        if (err) this.messages.push(err);
-      } else if (c.type === 'demolish') {
-        const err = demolish(this, c.id);
-        if (err) this.messages.push(err);
-      } else if (c.type === 'reinforce') {
-        const err = reinforce(this, c.id);
-        if (err) this.messages.push(err);
-      }
+      const player = c.player || 1;
+      let err = '';
+      if (c.type === 'place') err = this.place(c.building, c.x, c.y, player);
+      else if (c.type === 'attack') err = attack(this, c.target, c.count, player);
+      else if (c.type === 'demolish') err = demolish(this, c.id, player);
+      else if (c.type === 'reinforce') err = reinforce(this, c.id, player);
+      if (err) this.say(player, err);
     }
     this.commands.length = 0;
   }

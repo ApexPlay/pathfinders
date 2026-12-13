@@ -73,6 +73,7 @@ export class Renderer {
     this.puffs = [];
     this.arrows = [];
     this.paths.setWorld(world);
+    art.setViewer(world.viewer);
   }
 
   resize() {
@@ -297,7 +298,7 @@ export class Renderer {
     const p = toWorld(c.x, c.y);
     let color = ui.buildMode === 'demolish' ? 'rgba(255,90,77,0.9)' : 'rgba(255,255,255,0.5)';
     if (BUILDINGS[ui.buildMode]) {
-      const ok = this.world.canPlace(ui.buildMode, c.x, c.y) === '';
+      const ok = this.world.canPlace(ui.buildMode, c.x, c.y, this.world.viewer) === '';
       color = ok ? 'rgba(102,255,102,0.9)' : 'rgba(255,90,77,0.9)';
       const door = toWorld(c.x + 1, c.y + 1);
       art.poly(ctx, diamond(door.x, door.y, 0.6), ok ? 'rgba(102,255,102,0.25)' : 'rgba(255,90,77,0.25)');

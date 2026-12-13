@@ -1,9 +1,11 @@
 // Wires the simulation to the view and the HUD,
 // runs the simulation at a fixed tick rate independent of frame rate,
-// and saves progress.
+// saves progress against the computer, and runs matches against a friend.
 import { World, TICKS_PER_SECOND } from './sim/world.js';
 import { makeSave, loadSave } from './sim/save.js';
 import { Hud } from './ui/hud.js';
+import { Menu } from './ui/menu.js';
+import { Match } from './net/match.js';
 import { View2D } from './view/view2d.js';
 
 const SAVE_KEY = 'settlers-save-v1';
@@ -14,6 +16,12 @@ const ui = { hoverCell: null, buildMode: '', selectedId: -1, marked: new Set() }
 let world = null;
 let speed = 1;
 let acc = 0;
+let match = null; // set while playing a friend
+let link = null;  // ... and the connection to them
+let heard = 0;    // when the host was last heard from
+
+/** Gives an order: straight to your own game, or through the match. */
+const order = (c) => (match ? match.order(c) : world.queue(c));
 
 const callbacks = {
   onTap(cell) {
@@ -24,7 +32,7 @@ const callbacks = {
       return;
     }
     if (ui.buildMode) {
-      world.queue({ type: 'place', building: ui.buildMode, x: cell.x, y: cell.y });
+      order({ type: 'place', building: ui.buildMode, x: cell.x, y: cell.y });
       return;
     }
     ui.selectedId = b ? b.id : -1;
@@ -41,23 +49,76 @@ const hud = new Hud({
     if (typeId) ui.selectedId = -1;
   },
   onSpeed(s) { speed = s; },
-  onCommand(c) { world.queue(c); },
+  onCommand(c) { order(c); },
   onShowEnemy() {
-    const e = world.buildings[world.enemy.hqId];
+    const e = world.hq(world.viewer === 1 ? 2 : 1);
     if (view.centerOnCell) view.centerOnCell(e.x, e.y);
     ui.selectedId = e.id;
     hud.select(e);
   },
   onNewGame() {
-    if (!window.confirm('Start a new game on a new island? Your current town will be lost.')) return;
-    start(randomWorld());
-    save();
+    if (!match) { save(); menu.open({ canContinue: true }); return; }
+    if (!window.confirm('Leave this match?')) return;
+    endMatch('You left the match.');
   },
 });
 
+// --- The start screen ---------------------------------------------------------------
+let saved = false; // is there a town against the computer to go back to?
+
+const menu = new Menu({
+  onContinue() { menu.close(); },
+  onSolo() {
+    if (saved && !window.confirm('Start a new town on a new island? Your current one will be lost.')) return;
+    if (saved) start(randomWorld());
+    saved = true;
+    menu.close();
+    save();
+  },
+  onConnected(made, isHost) {
+    link = made;
+    if (!isHost) { menu.status('Connected. Waiting for the island…'); return; }
+    const seed = randomSeed();
+    link.send({ k: 'start', seed });
+    startMatch(seed, 1);
+  },
+  onMessage(msg) {
+    heard = performance.now();
+    if (msg.k === 'start' && !match) startMatch(msg.seed, 2);
+    else if (match) match.receive(msg);
+  },
+  onClose() { endMatch('The connection to your friend was lost.'); },
+});
+
+function startMatch(seed, me) {
+  save(); // keep the town you were playing against the computer
+  const w = new World(seed, { versus: true });
+  w.viewer = me;
+  match = new Match(w, me, (msg) => link.send(msg));
+  heard = performance.now();
+  hud.setMatch(true);
+  start(w);
+  menu.close();
+  hud.showMessage(`You are ${me === 1 ? 'red' : 'blue'}. Capture your friend's headquarters to win.`);
+}
+
+/** Drops the connection and goes back to the start screen. */
+function endMatch(notice) {
+  if (!match && !link) return;
+  if (link) link.close();
+  link = null;
+  match = null;
+  hud.setMatch(false);
+  const solo = loadOrNew();
+  saved = solo.saved;
+  start(solo.world);
+  menu.open({ canContinue: saved, notice });
+}
+
 let view = null;
 
-const randomWorld = () => new World(crypto.getRandomValues(new Uint32Array(1))[0]);
+const randomSeed = () => crypto.getRandomValues(new Uint32Array(1))[0];
+const randomWorld = () => new World(randomSeed());
 
 function start(w) {
   world = w;
@@ -75,6 +136,8 @@ function start(w) {
 
 // --- Saving: the seed plus the player's commands (see sim/save.js) ----------------
 function save() {
+  // matches are not saved, and nor is a town nobody has chosen to play yet
+  if (match || !saved) return;
   try {
     localStorage.setItem(SAVE_KEY, JSON.stringify(makeSave(world)));
   } catch (e) {
@@ -86,11 +149,11 @@ function loadOrNew() {
   try {
     const raw = localStorage.getItem(SAVE_KEY);
     const w = raw ? loadSave(JSON.parse(raw)) : null;
-    if (w) return w;
+    if (w) return { world: w, saved: true };
   } catch (e) {
     // Fall through to a new game if the save can't be read.
   }
-  return randomWorld();
+  return { world: randomWorld(), saved: false };
 }
 
 // --- Keep Safari from zooming the page instead of the map --------------------------
@@ -105,18 +168,35 @@ window.addEventListener('keydown', (e) => {
 // --- Main loop --------------------------------------------------------------------
 let last = performance.now();
 let time = 0;
+/** Moves the game on by `dt` seconds, running no more than `most` ticks. */
+function advance(dt, most) {
+  if (!match && menu.isOpen) return; // a town against the computer waits for you
+  acc += match ? dt : dt * speed;
+  let steps = 0;
+  const step = () => {
+    if (match && !match.step()) return false;
+    if (!match) world.step();
+    steps++;
+    return true;
+  };
+  while (acc >= DT && steps < most && step()) acc -= DT;
+  if (!match) {
+    if (steps === most) acc = 0;
+    return;
+  }
+  // the guest runs as fast as it must to stay close behind the host
+  while (match.behind > 3 && steps < most) step();
+  acc = Math.min(acc, DT);
+  match.flush();
+  if (match.broken) endMatch('The two games drifted apart, so the match had to stop.');
+}
+
 function frame(now) {
   const dt = Math.min(0.1, (now - last) / 1000);
   last = now;
   time += dt;
-  acc += dt * speed;
-  let steps = 0;
-  while (acc >= DT && steps < MAX_STEPS_PER_FRAME) {
-    world.step();
-    acc -= DT;
-    steps++;
-  }
-  if (steps === MAX_STEPS_PER_FRAME) acc = 0;
+  advance(dt, MAX_STEPS_PER_FRAME);
+  if (match && !match.host && now - heard > 3000) hud.showMessage('Waiting for your friend…');
   hud.update(dt);
   ui.marked = hud.marked;
   if (ui.selectedId >= 0 && world.buildings[ui.selectedId].demolished) ui.selectedId = -1;
@@ -126,13 +206,34 @@ function frame(now) {
 
 async function boot() {
   view = new View2D(document.getElementById('game'), callbacks);
-  start(loadOrNew());
+  const solo = loadOrNew();
+  saved = solo.saved;
+  start(solo.world);
+  const invited = () => {
+    if (!location.hash.startsWith('#join=') || match) return false;
+    const code = location.hash.slice(6);
+    history.replaceState(null, '', location.pathname);
+    menu.join(code);
+    return true;
+  };
+  if (!invited()) menu.open({ canContinue: saved });
+  window.addEventListener('hashchange', invited);
+  // a hidden page gets no frames, but the host's clock has to keep going for the guest
+  let ticked = performance.now();
+  setInterval(() => {
+    const now = performance.now();
+    if (document.hidden && match && match.host) advance(Math.min(2, (now - ticked) / 1000), 25);
+    ticked = now;
+  }, 200);
   setInterval(() => { if (speed > 0) save(); }, 5000);
   document.addEventListener('visibilitychange', () => { if (document.hidden) save(); });
-  window.addEventListener('pagehide', save);
+  window.addEventListener('pagehide', () => {
+    save();
+    if (link) link.close();
+  });
   document.body.classList.add('ready');
   requestAnimationFrame(frame);
-  window.settlers = { get world() { return world; }, get view() { return view; }, ui, hud, save };
+  window.settlers = { get world() { return world; }, get view() { return view; }, get match() { return match; }, ui, hud, menu, save };
 }
 
 boot();

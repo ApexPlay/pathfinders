@@ -17,7 +17,7 @@ export class View2D {
     this.world = world;
     this.renderer.setWorld(world);
     this.cam.setBounds(world.map.width, world.map.height);
-    const hq = world.hq();
+    const hq = world.hq(world.viewer);
     this.centerOnCell(hq.x, hq.y);
     this.cam.zoom = window.innerWidth < 700 ? 0.8 : 1.1;
   }

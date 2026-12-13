@@ -115,8 +115,8 @@ function clearArea(m, cell, r) {
 
 export function updateMilitary(world) {
   const e = world.enemy;
-  if (!e) return;
-  if (!world.result && world.tick >= e.nextRaid) launchRaid(world);
+  if (!e && !world.versus) return;
+  if (e && !world.result && world.tick >= e.nextRaid) launchRaid(world);
   if (world.tick % SHOOT_TICKS === 0) shoot(world);
   if (world.tick % ROUND_TICKS === 0 && !world.result) sendSorties(world);
   chase(world);
@@ -157,33 +157,34 @@ function launchRaid(world) {
   e.nextRaid = world.tick + raidGap(world);
   e.raids++;
   world.stats.raids = (world.stats.raids || 0) + 1;
-  world.messages.push(`Enemy soldiers are marching on your ${target.name}!`);
+  world.say(target.player, `Enemy soldiers are marching on your ${target.name}!`);
 }
 
 /** Pays one of your soldiers a piece of gold if there is any; returns the extra hit points it buys. */
-function pay(world) {
-  const src = world.sourceOf('gold');
+function pay(world, player) {
+  const src = world.sourceOf('gold', player);
   if (!src) return 0;
   add(src.stockOut, 'gold', -1);
   return GOLD_HP;
 }
 
 /** Player command: send up to `count` soldiers from the headquarters to attack `targetId`. */
-export function attack(world, targetId, count) {
+export function attack(world, targetId, count, player = 1) {
   const t = world.buildings[targetId];
-  if (!t || t.player !== 2 || !t.constructed || world.result) return 'Nothing to attack there';
-  const hq = world.hq();
+  if (!t || t.player === player || !t.constructed || world.result) return 'Nothing to attack there';
+  const hq = world.hq(player);
   const n = Math.min(count, hq.availableOut('soldier'));
   if (n <= 0) return 'No soldiers in the headquarters. Build a Barracks.';
   let sent = 0;
   for (let k = 0; k < n; k++) {
-    const s = spawnSoldier(world, 1, hq, t);
-    if (s) { sent++; s.hp += pay(world); }
+    const s = spawnSoldier(world, player, hq, t);
+    if (s) { sent++; s.hp += pay(world, player); }
     else { world.settlers[world.settlers.length - 1].retired = true; }
   }
   if (sent === 0) return "Your soldiers can't reach it";
   add(hq.stockOut, 'soldier', -sent);
-  world.messages.push(`${sent} soldier${sent > 1 ? 's' : ''} sent to attack the ${t.name}`);
+  world.say(player, `${sent} soldier${sent > 1 ? 's' : ''} sent to attack the ${t.name}`);
+  if (world.versus) world.say(t.player, `Enemy soldiers are marching on your ${t.name}!`);
   return '';
 }
 
@@ -191,15 +192,15 @@ export function attack(world, targetId, count) {
 export const awayFrom = (world, b) => world.settlers.filter((s) => !s.retired && s.post === b.id).length;
 
 /** Player command: move one soldier or archer from the headquarters into a tower. */
-export function reinforce(world, id) {
+export function reinforce(world, id, player = 1) {
   const b = world.buildings[id];
-  const hq = world.hq();
+  const hq = world.hq(player);
   const troop = b ? troopOf(b.def) : '';
-  if (!b || b.player !== 1 || !troop || !b.claimed) return 'Only manned towers can be reinforced';
+  if (!b || b.player !== player || !troop || !b.claimed) return 'Only manned towers can be reinforced';
   if (b.garrison.length + awayFrom(world, b) >= b.def.capacity) return 'The tower is full';
   if (hq.availableOut(troop) <= 0) return `No ${troop}s in the headquarters`;
   add(hq.stockOut, troop, -1);
-  b.garrison.push((troop === 'archer' ? ARCHER_HP : DEFENDER_HP) + pay(world));
+  b.garrison.push((troop === 'archer' ? ARCHER_HP : DEFENDER_HP) + pay(world, player));
   return '';
 }
 
@@ -367,11 +368,14 @@ function runSkirmishes(world) {
   }
 }
 
+/** Do the spare soldiers inside this building defend it? A person's headquarters, yes. */
+const holdsPool = (world, b) => b.id === world.hqId || (world.versus && b.id === world.hqIds[2]);
+
 function defendersOf(world, b) {
   const defs = b.garrison.map((hp) => ({ hp, pool: false }));
-  // Your spare soldiers rush to defend your headquarters. The enemy's are its raiding
+  // Your spare soldiers rush to defend your headquarters. The computer's are its raiding
   // army and do not: otherwise its stronghold would grow too strong to ever take.
-  if (b.id === world.hqId) {
+  if (holdsPool(world, b)) {
     const pool = cnt(b.stockOut, 'soldier');
     for (let k = 0; k < pool; k++) defs.push({ hp: DEFENDER_HP, pool: true });
   }
@@ -380,7 +384,7 @@ function defendersOf(world, b) {
 
 function writeBack(world, b, defs) {
   b.garrison = defs.filter((d) => !d.pool && d.hp > 0).map((d) => d.hp);
-  if (b.id === world.hqId) b.stockOut.soldier = defs.filter((d) => d.pool && d.hp > 0).length;
+  if (holdsPool(world, b)) b.stockOut.soldier = defs.filter((d) => d.pool && d.hp > 0).length;
 }
 
 function runFights(world) {
@@ -411,10 +415,11 @@ function runFights(world) {
 function capture(world, b, winners) {
   const player = winners[0].player;
   const name = b.name;
-  if (b.id === world.hqId) {
-    // the enemy took your headquarters
-    world.result = 'lost';
-    world.messages.push('Your headquarters has fallen. Defeat!');
+  if (holdsPool(world, b)) {
+    // a headquarters is gone: `result` is told from player 1's side
+    world.result = b.player === 1 ? 'lost' : 'won';
+    world.say(b.player, 'Your headquarters has fallen. Defeat!');
+    world.say(player, 'You captured the enemy headquarters. Victory!');
     for (const w of winners) retire(world, w, false);
     return;
   }
@@ -433,18 +438,20 @@ function capture(world, b, winners) {
       world.settlers[b.workerId].retired = true;
       b.workerId = -1;
     }
-    const yours = b.player === 1;
+    const owner = b.player;
     remove(world, b);
     b.razed = true;
     world.recomputeTerritory();
     for (const w of winners) goHome(world, w);
-    world.messages.push(yours ? `The enemy destroyed your ${name}!` : `You destroyed the enemy ${name}`);
+    world.say(owner, `The enemy destroyed your ${name}!`);
+    world.say(player, `You destroyed the enemy ${name}`);
     return;
   }
   // a tower: the winners move in (up to its capacity), the rest go home
   if (b.workerId >= 0) { world.settlers[b.workerId].retired = true; }
   b.constructed = true;
   b.workerId = -2;
+  const owner = b.player;
   b.player = player;
   b.claimed = true;
   b.garrison = [];
@@ -454,5 +461,6 @@ function capture(world, b, winners) {
   });
   world.recomputeTerritory();
   world.stats.captured = (world.stats.captured || 0) + 1;
-  world.messages.push(player === 1 ? `You captured the ${name}! Your land grows.` : `The enemy captured your ${name}!`);
+  world.say(player, `You captured the ${name}! Your land grows.`);
+  world.say(owner, `The enemy captured your ${name}!`);
 }

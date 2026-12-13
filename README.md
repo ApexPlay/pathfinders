@@ -103,6 +103,25 @@ A good start:
 **On the iPad:** open the link in Safari, tap the Share button, and choose
 **Add to Home Screen**. It then opens full-screen like an app.
 
+## Playing against a friend
+
+The start screen (also under **Menu**) offers the computer or a friend. With a
+friend, you each use your own device:
+
+1. One of you picks **Start a game** and sends the other the invite link.
+2. The friend opens the link and sends back the code it shows.
+3. Paste that code and press **Connect**.
+
+You both get a headquarters with the same goods and militia, on opposite parts of
+a new island, with no computer player. One of you is red and the other blue.
+Capture the other headquarters to win. There is no pause or speed-up, and the
+match is not saved: closing the page ends it.
+
+The two browsers connect directly to each other, with no game server. A public
+STUN server (Google's) is asked for each side's network address, and the friend
+can see that address. Some networks, often mobile ones and offices, block direct
+connections; being on the same Wi-Fi is the surest way.
+
 ## Project layout
 
 ```
@@ -127,7 +146,10 @@ js/
     art.js              every picture in the game, drawn in code
     camera.js           pan, zoom, tap (touch, mouse and trackpad)
     iso.js              grid <-> isometric screen math
+  net/link.js           the direct connection between two browsers
+  net/match.js          keeps two games in step: only orders are sent
   ui/hud.js             top bar, build buttons and their tooltips, info text
+  ui/menu.js            the start screen
   ui/icons.js           pictures for the build buttons
 tests/sim.test.js       headless checks for the simulation
 godot/                  the earlier Godot version, kept for reference

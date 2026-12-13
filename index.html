@@ -20,7 +20,7 @@
     <div id="top" class="panel">
       <div id="stock"></div>
       <button id="enemy" type="button">Enemy</button>
-      <button id="newgame" type="button">New game</button>
+      <button id="newgame" type="button">Menu</button>
       <button id="pause" type="button">Pause</button>
       <button id="speed" type="button">1x</button>
     </div>
@@ -37,6 +37,42 @@
       <div id="build" class="panel"></div>
     </div>
     <div id="tooltip" role="tooltip" aria-hidden="true" hidden><b></b><small></small></div>
+  </div>
+  <div id="start" hidden>
+    <div class="card">
+      <h1>Settlers</h1>
+      <div data-page="home">
+        <p id="notice"></p>
+        <button id="continue" type="button">Continue your town</button>
+        <button id="solo" type="button">Play against the computer</button>
+        <button id="friend" type="button">Play against a friend</button>
+      </div>
+      <div data-page="friend" hidden>
+        <p>One of you starts the game and sends an invite to the other.</p>
+        <button id="hostgame" type="button">Start a game</button>
+        <button id="joingame" type="button">I have an invite</button>
+        <button class="back quiet" type="button">Back</button>
+      </div>
+      <div data-page="host" hidden>
+        <label for="invite">1. Send your friend this link</label>
+        <div class="row"><input id="invite" readonly><button type="button" data-copy="invite">Copy</button></div>
+        <label for="replyin">2. Paste the code they send back</label>
+        <textarea id="replyin" rows="3"></textarea>
+        <button id="accept" type="button">Connect</button>
+        <button class="back quiet" type="button">Back</button>
+      </div>
+      <div data-page="join" hidden>
+        <label for="invitein">Paste the invite link</label>
+        <textarea id="invitein" rows="3"></textarea>
+        <button id="join" type="button">Join</button>
+        <div id="replybox" hidden>
+          <label for="reply">Send your friend this code</label>
+          <div class="row"><input id="reply" readonly><button type="button" data-copy="reply">Copy</button></div>
+        </div>
+        <button class="back quiet" type="button">Back</button>
+      </div>
+      <p id="status" role="status"></p>
+    </div>
   </div>
   <noscript><p class="noscript">This game needs JavaScript turned on.</p></noscript>
   <script type="module" src="js/main.js"></script>

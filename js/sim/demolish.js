@@ -14,13 +14,13 @@ export const REFUND_PERCENT = 70;
 const refund = (n) => Math.floor((n * REFUND_PERCENT) / 100);
 
 /** Returns '' when you may demolish building `id`, otherwise the reason you can't. */
-export function canDemolish(world, id) {
+export function canDemolish(world, id, player = 1) {
   const b = world.buildings[id];
   if (!b || b.demolished || b.razed) return 'Nothing to demolish there';
   if (world.result) return 'The game is over';
-  if (b.player !== 1) return "You can't demolish an enemy building";
-  if (b.id === world.hqId) return "You can't demolish your headquarters";
-  const underAttack = world.settlers.some((s) => !s.retired && s.player !== 1 && (s.state === S.FIGHTING || s.state === S.SKIRMISH) && s.target === b.id);
+  if (b.player !== player) return "You can't demolish an enemy building";
+  if (b.id === world.hqIds[player]) return "You can't demolish your headquarters";
+  const underAttack = world.settlers.some((s) => !s.retired && s.player !== b.player && (s.state === S.FIGHTING || s.state === S.SKIRMISH) && s.target === b.id);
   if (underAttack) return "You can't demolish a building under attack";
   return '';
 }
@@ -41,6 +41,7 @@ export const claimsLand = (b) => !b.demolished && b.constructed && !!b.def.terri
 export function doomedBy(world, id) {
   const first = world.buildings[id];
   if (!first || !claimsLand(first)) return [];
+  const owner = first.player;
   const before = territoryWithout(world, new Set());
   const gone = new Set([id]);
   const doomed = [];
@@ -49,11 +50,11 @@ export function doomedBy(world, id) {
     again = false;
     const after = territoryWithout(world, gone);
     for (const b of world.buildings) {
-      if (b.demolished || b.player !== 1 || b.id === world.hqId || gone.has(b.id)) continue;
+      if (b.demolished || b.player !== owner || b.id === world.hqIds[owner] || gone.has(b.id)) continue;
       // the cells that had to be yours to build it (a mine only needs its door)
       const cells = b.def.onMountain ? [[b.x + 1, b.y + 1]] : [[b.x, b.y], [b.x + 1, b.y + 1]];
-      const lost = cells.some(([x, y]) => world.territory.ownerAt(x, y) === 1
-        && before.ownerAt(x, y) === 1 && after.ownerAt(x, y) !== 1);
+      const lost = cells.some(([x, y]) => world.territory.ownerAt(x, y) === owner
+        && before.ownerAt(x, y) === owner && after.ownerAt(x, y) !== owner);
       if (!lost) continue;
       gone.add(b.id);
       doomed.push(b);
@@ -88,13 +89,13 @@ export function refundFor(world, b) {
 }
 
 /** Player command. Returns '' on success, otherwise the reason it can't be done. */
-export function demolish(world, id) {
-  const err = canDemolish(world, id);
+export function demolish(world, id, player = 1) {
+  const err = canDemolish(world, id, player);
   if (err) return err;
   const b = world.buildings[id];
   const doomed = doomedBy(world, id);
   const back = refundFor(world, b);
-  const hq = world.hq();
+  const hq = world.hq(player);
   for (const good in back) add(hq.stockOut, good, back[good]);
   for (const gone of [b, ...doomed]) remove(world, gone);
   world.recomputeTerritory();
@@ -102,7 +103,7 @@ export function demolish(world, id) {
   const list = Object.entries(back).map(([g, n]) => `+${n} ${goodName(g).toLowerCase()}`).join(', ');
   let text = `${b.name} demolished${list ? `: ${list}` : ''}`;
   if (doomed.length) text += `. ${doomed.length} building${doomed.length > 1 ? 's' : ''} lost with it`;
-  world.messages.push(text);
+  world.say(player, text);
   return '';
 }
 

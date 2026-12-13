@@ -522,7 +522,9 @@ export function drawGood(ctx, x, y, good) {
 }
 
 // --- Settlers ---------------------------------------------------------------------
-const ENEMY_COLOR = [0.22, 0.32, 0.76];
+const SIDE_COLORS = { 1: [0.72, 0.16, 0.14], 2: [0.22, 0.32, 0.76] };
+let viewer = 1; // whose screen this is: their settlers are coloured by trade, the others by side
+export const setViewer = (player) => { viewer = player; };
 export const ROLE_COLORS = {
   weaponsmith: [0.4, 0.4, 0.46],
   trainer: [0.55, 0.2, 0.2],
@@ -550,7 +552,9 @@ export function drawSettler(ctx, x, y, s, t, mapWidth) {
   const phase = t * 11 + s.id * 1.7;
   const swing = moving ? Math.sin(phase) * 3 : 0;
   const bob = moving ? Math.abs(Math.sin(phase)) * 1.3 : 0;
-  const col = s.player === 2 ? ENEMY_COLOR : roleColor(s.role);
+  // blue's soldiers stay blue on blue's own screen, or both armies would be red
+  const bySide = s.player !== viewer || (s.role === 'soldier' && viewer === 2);
+  const col = bySide ? SIDE_COLORS[s.player] : roleColor(s.role);
   const pants = css([0.3, 0.26, 0.36]);
   const ride = ANIMALS[s.mount];
   if (ride) {
@@ -1111,7 +1115,7 @@ export function drawBuilding(ctx, x, y, b, t, selected) {
       break;
   }
   // the enemy's ordinary buildings fly their colour, so you can tell them from yours
-  if (b.player === 2 && b.typeId !== 'stronghold' && b.typeId !== 'guard_tower') {
+  if (b.player !== viewer && b.typeId !== 'stronghold' && b.typeId !== 'guard_tower') {
     drawFlag(ctx, x - hw * 0.7, y - st.h - 4, t, b.player);
   }
   if (!b.isStorage) {

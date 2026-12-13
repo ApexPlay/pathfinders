@@ -198,6 +198,21 @@ export class Hud {
     this.onBuildMode(typeId);
   }
 
+  /** The player at this screen. */
+  get me() { return this.world.viewer; }
+
+  /** Playing a friend, the clock is shared: no pausing or speeding up. */
+  setMatch(on) {
+    $('pause').hidden = on;
+    $('speed').hidden = on;
+    this.paused = false;
+    this.speedIndex = 0;
+    $('pause').textContent = 'Pause';
+    $('pause').classList.remove('on');
+    $('speed').textContent = '1x';
+    this.onSpeed(1);
+  }
+
   select(b) {
     if (b !== this.selected) this.disarm();
     this.selected = b;
@@ -206,7 +221,7 @@ export class Hud {
 
   /** The first tap on a building arms it; a second within a few seconds demolishes it. */
   tapDemolish(b) {
-    const err = b ? canDemolish(this.world, b.id) : '';
+    const err = b ? canDemolish(this.world, b.id, this.me) : '';
     if (!b || err) {
       this.disarm();
       if (err) this.showMessage(err);
@@ -243,10 +258,11 @@ export class Hud {
     if (this.selected && this.selected.razed) this.selected = null;
     const b = this.selected;
     const w = this.world;
+    const me = this.me;
     let kind = '';
-    if (b && !w.result && b.constructed && b.player === 2 && b.typeId !== 'headquarters') kind = 'attack';
-    else if (b && b.player === 1 && troopOf(b.def) && b.claimed) kind = 'reinforce';
-    const removable = !!b && !w.result && b.player === 1 && b.id !== w.hqId;
+    if (b && !w.result && b.constructed && b.player !== me) kind = 'attack';
+    else if (b && b.player === me && troopOf(b.def) && b.claimed) kind = 'reinforce';
+    const removable = !!b && !w.result && b.player === me && b.id !== w.hqIds[me];
     this.actions.hidden = kind === '' && !removable;
     const button = $('demolish');
     button.hidden = !removable;
@@ -259,7 +275,7 @@ export class Hud {
       $('sendall').hidden = kind !== 'attack';
       $('addsoldier').hidden = kind !== 'reinforce';
     }
-    const have = cnt(w.hq().stockOut, 'soldier');
+    const have = cnt(w.hq(me).stockOut, 'soldier');
     if (kind === 'attack') {
       $('send3').textContent = `Send 3 (${have} ready)`;
       $('sendall').textContent = `Send all (${have})`;
@@ -284,23 +300,26 @@ export class Hud {
     if (w.result && this.resultShown !== w.result) {
       this.resultShown = w.result;
       const el = $('result');
-      el.textContent = w.result === 'won' ? 'Victory! You captured the enemy stronghold.' : 'Defeat. Your headquarters has fallen.';
+      // `result` is told from player 1's side
+      const won = (w.result === 'won') === (this.me === 1);
+      el.textContent = won ? `Victory! You captured the enemy ${w.versus ? 'headquarters' : 'stronghold'}.` : 'Defeat. Your headquarters has fallen.';
       el.hidden = false;
     }
     if (this.armed) {
       this.armed.left -= dt;
-      if (this.armed.left <= 0 || canDemolish(w, this.armed.id)) this.disarm();
+      if (this.armed.left <= 0 || canDemolish(w, this.armed.id, this.me)) this.disarm();
     }
     if (this.selected && this.selected.demolished) this.select(null);
     this.refreshLeft -= dt;
     if (this.refreshLeft > 0) return;
     this.refreshLeft = 0.25;
     this._updateActions();
-    const shown = Object.keys(GOODS).filter((g) => w.stored(g) > 0 || (w.stats[g] || 0) > 0 || ['log', 'plank', 'stone', 'iron_tool', 'soldier'].includes(g));
-    const goods = shown.map((g) => `<b>${goodName(g)}</b> ${w.stored(g)}`).join('&nbsp; ');
+    const me = this.me;
+    const shown = Object.keys(GOODS).filter((g) => w.stored(g, me) > 0 || (w.statsOf(me)[g] || 0) > 0 || ['log', 'plank', 'stone', 'iron_tool', 'soldier'].includes(g));
+    const goods = shown.map((g) => `<b>${goodName(g)}</b> ${w.stored(g, me)}`).join('&nbsp; ');
     const secs = Math.floor(w.tick / TICKS_PER_SECOND);
     const clock = `${Math.floor(secs / 60)}:${String(secs % 60).padStart(2, '0')}`;
-    this.stock.innerHTML = `${goods}<span class="sep"></span><b>Settlers</b> ${w.population()}/${w.maxSettlers()} (${w.idleCarriers().length} free)<span class="sep"></span>${clock}`;
+    this.stock.innerHTML = `${goods}<span class="sep"></span><b>Settlers</b> ${w.population(me)}/${w.maxSettlers(me)} (${w.idleCarriers(me).length} free)<span class="sep"></span>${clock}`;
     this.info.textContent = this.selected ? this.describe(this.selected) : this.hint();
   }
 
@@ -319,9 +338,10 @@ export class Hud {
 
   describe(b) {
     const lines = [b.name];
-    if (b.player === 2) {
+    if (b.player !== this.me) {
       lines[0] = b.typeId === 'stronghold' ? b.name : `Enemy ${b.name}`;
       if (!b.constructed) lines.push('Under construction');
+      else if (this.world.isHq(b)) lines.push('Capture it to win.');
       else if (b.kind === 'military' || b.typeId === 'stronghold') {
         lines.push(`Defenders: ${this.world.enemyDefenders(b)}. Capture it to take its land.`);
       } else {
@@ -333,11 +353,11 @@ export class Hud {
     if (!b.constructed) {
       const need = Object.entries(b.cost).map(([g, n]) => `${goodName(g)} ${cnt(b.delivered, g)}/${n}`);
       lines.push(`Under construction: ${need.join(', ')}`);
-    } else if (b.id === this.world.hqId) {
+    } else if (b.id === this.world.hqIds[this.me]) {
       lines.push('Storehouse. New carriers come from here.');
       lines.push('With gold in store, each soldier you send out is paid 1 and fights tougher.');
       lines.push(`Defenders: ${b.garrison.length} militia + ${cnt(b.stockOut, 'soldier')} soldiers`);
-      const riding = (kind) => this.world.settlers.filter((s) => !s.retired && s.player === 1 && s.mount === kind).length;
+      const riding = (kind) => this.world.settlers.filter((s) => !s.retired && s.player === this.me && s.mount === kind).length;
       if (riding('horse') || riding('camel')) lines.push(`Carriers riding: ${riding('horse')} on horses, ${riding('camel')} on camels`);
     } else if (b.isStorage) {
       const held = Object.entries(b.stockOut).filter(([, n]) => n > 0).map(([g, n]) => `${goodName(g)} ${n}`);

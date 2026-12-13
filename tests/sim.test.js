@@ -4,6 +4,7 @@ import { missingInputs } from '../js/sim/building.js';
 import { threatened, raidGap, raidTarget, RAID_GAP_WEAK, RAID_GAP_STRONG } from '../js/sim/enemy.js';
 import { World, TICKS_PER_SECOND } from '../js/sim/world.js';
 import { makeSave, loadSave } from '../js/sim/save.js';
+import { Match, checksum } from '../js/net/match.js';
 import { demolish, canDemolish, doomedBy } from '../js/sim/demolish.js';
 import { toWorld, toCell } from '../js/view/iso.js';
 import { GRASS, WATER, MOUNTAIN, COAL, IRON, COPPER, GOLD, GOLD_SEAMS, START_SEAMS } from '../js/sim/map.js';
@@ -396,6 +397,79 @@ console.log('Random starts');
   check(spots.size > 40, 'the headquarters starts in different places');
   check(enemies === 100 && new World(2265204391).enemy !== null, 'every map has an enemy');
   check(new World(5).hq().cell === new World(5).hq().cell, 'the same seed starts in the same place');
+}
+
+console.log('Two players');
+{
+  const START_SEAMS_FOR = (w, player) => ['coal_mine', 'iron_mine', 'copper_mine'].every((type) => {
+    let n = 0;
+    for (let y = 0; y < w.map.height; y++) for (let x = 0; x < w.map.width; x++) if (!w.canPlace(type, x, y, player)) n++;
+    return n >= START_SEAMS;
+  });
+  let fair = true;
+  for (let seed = 1; seed <= 60; seed++) {
+    const w = new World(seed, { versus: true });
+    const same = JSON.stringify(w.hq(1).stockOut) === JSON.stringify(w.hq(2).stockOut);
+    if (!same || w.enemy || w.dist2(w.hq(1).cell, w.hq(2).cell) < 14 * 14) fair = false;
+    if (!START_SEAMS_FOR(w, 1) || !START_SEAMS_FOR(w, 2)) fair = false;
+  }
+  check(fair, 'both players start apart, with the same goods and every ore, and no computer player');
+
+  // two games joined by a wire that delivers late
+  const wire = { toHost: [], toGuest: [] };
+  const host = new Match(new World(7, { versus: true }), 1, (m) => wire.toGuest.push(JSON.stringify(m)));
+  const guest = new Match(new World(7, { versus: true }), 2, (m) => wire.toHost.push(JSON.stringify(m)));
+  guest.world.viewer = 2;
+  const spotFor = (w, player) => {
+    const hq = w.hq(player);
+    for (let r = 3; r < 8; r++) {
+      for (let dy = -r; dy <= r; dy++) {
+        for (let dx = -r; dx <= r; dx++) if (!w.canPlace('woodcutter', hq.x + dx, hq.y + dy, player)) return [hq.x + dx, hq.y + dy];
+      }
+    }
+    return null;
+  };
+  const run = (n) => {
+    for (let i = 0; i < n; i++) {
+      host.step();
+      if (i % 3 === 0) host.flush();
+      if (i % 5 === 0) {
+        for (const m of wire.toGuest.splice(0)) guest.receive(JSON.parse(m));
+        for (const m of wire.toHost.splice(0)) host.receive(JSON.parse(m));
+      }
+      while (guest.step());
+    }
+  };
+  const mine = spotFor(host.world, 1);
+  const theirs = spotFor(guest.world, 2);
+  host.order({ type: 'place', building: 'woodcutter', x: mine[0], y: mine[1] });
+  guest.order({ type: 'place', building: 'woodcutter', x: theirs[0], y: theirs[1] });
+  run(3000);
+  const built = (w, p) => w.buildings.some((b) => b.player === p && b.typeId === 'woodcutter' && b.constructed);
+  check(built(host.world, 1) && built(host.world, 2), 'each player builds on their own land');
+  check(built(guest.world, 1) && built(guest.world, 2), 'and the other sees it');
+  check(!guest.broken && guest.expected.size === 0 && host.world.tick - guest.world.tick < 6, 'the two games stay in step');
+  host.pending.length = 0;
+  host.receive({ k: 'order', c: { type: 'demolish', id: host.world.hqIds[1], player: 1 } });
+  check(host.pending[0].player === 2, "the guest's orders only ever count as their own");
+  host.receive({ k: 'order', c: { type: 'cheat' } });
+  check(host.pending.length === 1, 'and unknown orders are dropped');
+  run(20);
+  check(!host.world.hq(1).demolished && checksum(host.world) !== 0, "neither can demolish the other's headquarters");
+
+  // send an army over and take the headquarters
+  const w = new World(11, { versus: true });
+  w.hq(2).stockOut.soldier = 16;
+  w.hq(1).stockOut.soldier = 0;
+  w.queue({ type: 'attack', target: w.hqIds[1], count: 16, player: 2 });
+  for (let i = 0; i < ticks(300) && !w.result; i++) w.step();
+  check(w.result === 'lost', "player 2 can capture player 1's headquarters");
+  const v = new World(11, { versus: true });
+  v.hq(1).stockOut.soldier = 16;
+  v.hq(2).stockOut.soldier = 0;
+  v.queue({ type: 'attack', target: v.hqIds[2], count: 16, player: 1 });
+  for (let i = 0; i < ticks(300) && !v.result; i++) v.step();
+  check(v.result === 'won', 'and the other way round');
 }
 
 console.log('Ore seams');

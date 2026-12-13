@@ -195,3 +195,28 @@ button.on { background: #3f7a3a; border-color: #7bd06f; }
   border-radius: 14px; background: rgba(20, 28, 46, 0.92); color: #fff; font: 700 22px system-ui, sans-serif;
   text-align: center; pointer-events: none; z-index: 5;
 }
+
+/* The start screen */
+#start {
+  position: fixed; inset: 0; z-index: 20; display: flex; padding: 16px; overflow: auto;
+  background: rgba(12, 18, 30, 0.72); color: #fff;
+}
+#start[hidden], #start [hidden], #start [data-page][hidden] { display: none; }
+#start .card {
+  margin: auto; width: min(420px, 100%); box-sizing: border-box; padding: 22px;
+  border-radius: 16px; background: rgba(20, 28, 46, 0.96); text-align: center;
+}
+#start h1 { margin: 0 0 14px; font-size: 30px; color: #ffe9a8; }
+#start [data-page] { display: flex; flex-direction: column; gap: 10px; }
+#start p { margin: 0; line-height: 1.4; }
+#start p:empty { display: none; }
+#start #status, #start #notice { margin-top: 10px; color: #ffe9a8; }
+#start label { text-align: left; font-size: 15px; }
+#start .row { display: flex; gap: 8px; }
+#start .row input { flex: 1; min-width: 0; }
+#start input, #start textarea {
+  font: 13px ui-monospace, Consolas, monospace; color: #fff; background: #0f1524;
+  border: 1px solid #5b6578; border-radius: 8px; padding: 10px; resize: none;
+  -webkit-user-select: text; user-select: text;
+}
+#start button.quiet { background: transparent; }

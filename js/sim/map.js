@@ -19,6 +19,9 @@ export const START_SEAMS = 2; // seams of each kind every island offers inside t
 export const START_SHOALS = 5; // shoals beside the starting land, where it reaches water
 export const NEIGHBORS = [[1, 0], [-1, 0], [0, 1], [0, -1]];
 
+// not Math.hypot, which browsers may round differently; two players must build the same map
+const dist = (dx, dy) => Math.sqrt(dx * dx + dy * dy);
+
 export class GameMap {
   constructor(width, height) {
     this.width = width;
@@ -76,7 +79,7 @@ export class GameMap {
         const i = this.idx(x, y);
         let h = heightNoise.get(x, y);
         // Sink the edges into the sea so the land reads as an island.
-        const edge = Math.hypot(x - cx, y - cy) / (this.width / 2);
+        const edge = dist(x - cx, y - cy) / (this.width / 2);
         h -= Math.max(0, edge - 0.9) * 1.5;
         if (h < -0.2) this.terrain[i] = WATER;
         else if (h > 0.2) this.terrain[i] = MOUNTAIN;
@@ -106,7 +109,7 @@ export class GameMap {
    * there are START_SEAMS of each whose door is inside the starting land (`owned`),
    * raising a small outcrop where the island has no mountain there.
    */
-  placeDeposits(seed, center, owned, reachable) {
+  placeDeposits(seed, starts) {
     const rng = new Rng(seed ^ 0x0de9051);
     const kinds = new Noise(seed + 202, 0.13, 2);
     const copper = new Noise(seed + 303, 0.15, 2);
@@ -118,6 +121,16 @@ export class GameMap {
         this.rich[i] = rng.next() < 0.3 ? 1 : 0;
       }
     }
+    const near = new Set();
+    for (const start of starts) {
+      for (const spot of this._seamsBy(rng, start)) near.add(spot);
+    }
+    this._balanceMetals(copper, [...near]);
+    this.version++;
+  }
+
+  /** Makes sure each kind of seam is on offer by one start; returns the spots it could use. */
+  _seamsBy(rng, { center, owned, reachable }) {
     const cx = center % this.width;
     const cy = (center / this.width) | 0;
     const spots = []; // every cell near the start, in a shuffled order
@@ -133,7 +146,7 @@ export class GameMap {
       let have = spots.filter(([x, y]) => this.mineable(x, y) && this.deposits[this.idx(x, y)] === kind && this.isClear(this.idx(x + 1, y + 1)) && roomy([x, y])).length;
       // Existing mountainside first, then fresh outcrops away from the middle.
       const bare = spots.filter(([x, y]) => this.mineable(x, y) && !this.deposits[this.idx(x, y)] && roomy([x, y]));
-      const grass = spots.filter(([x, y]) => this.isGrass(x, y) && Math.hypot(x - cx, y - cy) >= 6);
+      const grass = spots.filter(([x, y]) => this.isGrass(x, y) && dist(x - cx, y - cy) >= 6);
       // and closer in only where a cramped island leaves no choice
       const near = spots.filter(([x, y]) => this.isGrass(x, y) && roomy([x, y]));
       for (const [x, y] of [...bare, ...grass, ...near]) {
@@ -150,8 +163,7 @@ export class GameMap {
         have++;
       }
     }
-    this._balanceMetals(copper, spots);
-    this.version++;
+    return spots;
   }
 
   /**
@@ -178,11 +190,11 @@ export class GameMap {
    * Puts shoals in patches along the shores, then tops up the water beside the
    * starting land (`owned`) so a fisher there has somewhere to go.
    */
-  placeFish(seed, owned) {
+  placeFish(seed, starts) {
     const rng = new Rng(seed ^ 0x0f15b);
     const patches = new Noise(seed + 404, 0.16, 2);
-    const nearStart = [];
-    let shoalsNearStart = 0;
+    const nearStart = starts.map(() => []);
+    const shoals = starts.map(() => 0);
     for (let y = 0; y < this.height; y++) {
       for (let x = 0; x < this.width; x++) {
         const i = this.idx(x, y);
@@ -190,17 +202,21 @@ export class GameMap {
         const shore = NEIGHBORS.filter(([dx, dy]) => this.isGrass(x + dx, y + dy));
         if (shore.length === 0) continue;
         if (patches.get(x, y) > 0.04 && rng.next() < 0.7) this.fish[i] = 1;
-        if (!shore.some(([dx, dy]) => owned(x + dx, y + dy) && this.isClear(this.idx(x + dx, y + dy)))) continue;
-        if (this.fish[i]) shoalsNearStart++;
-        else nearStart.push([rng.next(), i]);
+        starts.forEach(({ owned }, k) => {
+          if (!shore.some(([dx, dy]) => owned(x + dx, y + dy) && this.isClear(this.idx(x + dx, y + dy)))) return;
+          if (this.fish[i]) shoals[k]++;
+          else nearStart[k].push([rng.next(), i]);
+        });
       }
     }
-    nearStart.sort((a, b) => a[0] - b[0]);
-    for (const [, i] of nearStart) {
-      if (shoalsNearStart >= START_SHOALS) break;
-      this.fish[i] = 1;
-      shoalsNearStart++;
-    }
+    nearStart.forEach((spots, k) => {
+      spots.sort((a, b) => a[0] - b[0]);
+      for (const [, i] of spots) {
+        if (shoals[k] >= START_SHOALS) break;
+        this.fish[i] = 1;
+        shoals[k]++;
+      }
+    });
   }
 
   /**
@@ -216,7 +232,7 @@ export class GameMap {
       for (let x = cx - 9; x <= cx + 9; x++) {
         if (!this.isGrass(x + 1, y + 1) || !owned(x + 1, y + 1)) continue;
         if (this.mineable(x, y)) spots.push([rng.next(), x, y]);
-        else if (this.isGrass(x, y) && Math.hypot(x - cx, y - cy) >= 4) spots.push([1 + rng.next(), x, y]);
+        else if (this.isGrass(x, y) && dist(x - cx, y - cy) >= 4) spots.push([1 + rng.next(), x, y]);
       }
     }
     spots.sort((a, b) => a[0] - b[0]);
@@ -239,19 +255,20 @@ export class GameMap {
   }
 
   /** A few rich-looking yellow seams, well away from the starting land: worth expanding for. */
-  placeGold(seed, center) {
+  placeGold(seed, centers) {
     const rng = new Rng(seed ^ 0x601d);
-    const cx = center % this.width;
-    const cy = (center / this.width) | 0;
-    const far = (x, y) => Math.hypot(x - cx, y - cy);
+    const dists = (x, y) => centers.map((c) => dist(x - (c % this.width), y - ((c / this.width) | 0)));
+    const far = (x, y) => Math.min(...dists(x, y));
+    // with two players, gold lies as evenly between them as it can
+    const order = (x, y) => (centers.length > 1 ? Math.round(Math.abs(dists(x, y)[0] - dists(x, y)[1]) / 4) : 0) + rng.next();
     const mountains = [];
     const meadows = [];
     for (let y = 2; y < this.height - 3; y++) {
       for (let x = 2; x < this.width - 3; x++) {
         const d = far(x, y);
         if (d < 12) continue;
-        if (this.mineable(x, y)) mountains.push([rng.next(), x, y]);
-        else if (d < 20 && this.isGrass(x, y) && this.isGrass(x + 1, y + 1)) meadows.push([rng.next(), x, y]);
+        if (this.mineable(x, y)) mountains.push([order(x, y), x, y]);
+        else if (d < 20 && this.isGrass(x, y) && this.isGrass(x + 1, y + 1)) meadows.push([order(x, y), x, y]);
       }
     }
     mountains.sort((a, b) => a[0] - b[0]);
@@ -276,11 +293,11 @@ export class GameMap {
   }
 
   /** Herds of deer on grass at the edges of the forests, with a few sure to be near the start. */
-  placeGame(seed, owned) {
+  placeGame(seed, starts) {
     const rng = new Rng(seed ^ 0x0dee7);
     const herds = new Noise(seed + 505, 0.15, 2);
-    const nearStart = [];
-    let near = 0;
+    const nearStart = starts.map(() => []);
+    const near = starts.map(() => 0);
     for (let y = 1; y < this.height - 1; y++) {
       for (let x = 1; x < this.width - 1; x++) {
         const i = this.idx(x, y);
@@ -290,17 +307,21 @@ export class GameMap {
           for (let dx = -2; dx <= 2; dx++) if (this.inBounds(x + dx, y + dy) && this.trees[this.idx(x + dx, y + dy)]) woods++;
         }
         if (woods > 0 && herds.get(x, y) > 0.08 && rng.next() < 0.14) this.game[i] = 1;
-        if (!owned(x, y)) continue;
-        if (this.game[i]) near++;
-        else nearStart.push([-woods + rng.next(), i]);
+        starts.forEach(({ owned }, k) => {
+          if (!owned(x, y)) return;
+          if (this.game[i]) near[k]++;
+          else nearStart[k].push([-woods + rng.next(), i]);
+        });
       }
     }
-    nearStart.sort((a, b) => a[0] - b[0]);
-    for (const [, i] of nearStart) {
-      if (near >= START_GAME) break;
-      this.game[i] = 1;
-      near++;
-    }
+    nearStart.forEach((spots, k) => {
+      spots.sort((a, b) => a[0] - b[0]);
+      for (const [, i] of spots) {
+        if (near[k] >= START_GAME) break;
+        this.game[i] = 1;
+        near[k]++;
+      }
+    });
   }
 
   /** Picks a roomy, central patch of grass for the headquarters. */
@@ -324,6 +345,30 @@ export class GameMap {
     // any spot with nearly as much open ground as the best one will do
     const good = spots.filter(([score]) => score >= best - 15);
     return good.length ? good[rng.int(0, good.length - 1)][1] : this.idx(mx, my);
+  }
+
+  /** Where the second player starts: as far from the first as there is good open ground. */
+  findRival(home, reachable) {
+    const open = (x, y) => {
+      let n = 0;
+      for (let dy = -5; dy <= 5; dy++) {
+        for (let dx = -5; dx <= 5; dx++) if (this.isGrass(x + dx, y + dy)) n++;
+      }
+      return n;
+    };
+    const hx = home % this.width;
+    const hy = (home / this.width) | 0;
+    const spots = [];
+    for (let y = 4; y < this.height - 4; y++) {
+      for (let x = 4; x < this.width - 4; x++) {
+        if (!this.isGrass(x, y) || !this.isGrass(x + 1, y + 1)) continue;
+        const d = dist(x - hx, y - hy);
+        if (d >= 14) spots.push([d + Math.min(0, open(x, y) - open(hx, hy)) / 2, this.idx(x, y)]);
+      }
+    }
+    spots.sort((a, b) => b[0] - a[0] || a[1] - b[1]);
+    const found = spots.find(([, i]) => reachable(i));
+    return found ? found[1] : -1;
   }
 
   /** The largest stretch of grass that can be walked from end to end. */
