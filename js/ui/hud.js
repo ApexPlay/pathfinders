@@ -129,7 +129,7 @@ export class Hud {
     const goods = shown.map((g) => `<b>${goodName(g)}</b> ${w.stored(g)}`).join('&nbsp; ');
     const secs = Math.floor(w.tick / TICKS_PER_SECOND);
     const clock = `${Math.floor(secs / 60)}:${String(secs % 60).padStart(2, '0')}`;
-    this.stock.innerHTML = `${goods}<span class="sep"></span><b>Settlers</b> ${w.population()} (${w.idleCarriers().length} free)<span class="sep"></span>${clock}`;
+    this.stock.innerHTML = `${goods}<span class="sep"></span><b>Settlers</b> ${w.population()}/${w.maxSettlers()} (${w.idleCarriers().length} free)<span class="sep"></span>${clock}`;
     this.info.textContent = this.selected ? this.describe(this.selected) : this.hint();
   }
 

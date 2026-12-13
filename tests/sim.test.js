@@ -342,8 +342,8 @@ console.log('Military');
   check(towers[0].player === 1 && towers[0].claimed, 'eight soldiers captured the enemy tower');
   check(w.territory.ownedCount(1) > before, 'capturing it gave you its land');
   check(w.hq().stockOut.soldier >= 3, 'surviving soldiers came home');
-  const alive = w.settlers.filter((s) => !s.retired).length;
-  check(w.population() === alive, 'population counts only living settlers');
+  const alive = w.settlers.filter((s) => !s.retired && s.player === 1).length;
+  check(w.population() === alive, 'population counts only your living settlers');
 
   // too few soldiers lose
   const l = new World(20261212);
@@ -367,6 +367,7 @@ console.log('Military');
   for (let i = 0; i < 7300 + ticks(60); i++) r.step();
   check((r.stats.raids || 0) >= 1, 'the enemy launched a raid');
   check(rt && r.settlers.some((s) => s.player === 2), 'enemy soldiers are on the map');
+  check(r.population() === r.settlers.filter((s) => !s.retired && s.player === 1).length, 'enemy soldiers do not count as your settlers');
   for (let i = 0; i < ticks(120); i++) r.step();
   console.log(`    raid result: ${r.result || 'not decided'}, militia ${JSON.stringify(r.hq().garrison)}, stats ${JSON.stringify(r.stats)}`);
 
@@ -391,6 +392,20 @@ for (const seed of [1, 42, 777, 123456, 99999]) {
   for (let i = 0; i < ticks(6 * 60); i++) w.step();
   check(w.buildings.filter((b) => b.player === 1).length === 7 && w.buildings.every((b) => b.constructed) && (w.stats.plank || 0) > 0,
     `seed ${seed}: town builds and makes planks`);
+}
+
+console.log('Settler cap');
+{
+  const w = buildTown(777);
+  check(w.maxSettlers() === 40, 'the settler cap starts at 40');
+  const spot = findSpot(w, 'house');
+  w.queue({ type: 'place', building: 'house', x: spot[0], y: spot[1] });
+  w.step();
+  const h = w.buildings.find((b) => b.typeId === 'house');
+  check(!!h && w.maxSettlers() === 40, 'an unfinished House does not raise the cap');
+  h.constructed = true;
+  check(w.maxSettlers() === 50, 'a finished House raises the cap by 10');
+  check(!h.needsWorker(), 'a House needs no worker');
 }
 
 console.log('Determinism and saving');

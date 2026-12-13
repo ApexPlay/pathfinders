@@ -461,6 +461,7 @@ const LIFT = 3; // height of the stone plinth the walls stand on
 const STYLES = {
   headquarters: { hw: 30, h: 26, roof: 22, wall: [0.88, 0.84, 0.74], roofCol: [0.74, 0.24, 0.18], tex: 'plaster' },
   storage: { hw: 28, h: 17, roof: 17, wall: [0.66, 0.48, 0.3], roofCol: [0.5, 0.36, 0.24], tex: 'plank' },
+  house: { hw: 20, h: 18, roof: 15, wall: [0.8, 0.72, 0.6], roofCol: [0.6, 0.26, 0.2], tex: 'plaster' },
   woodcutter: { hw: 22, h: 16, roof: 15, wall: [0.62, 0.43, 0.25], roofCol: [0.52, 0.56, 0.26], tex: 'log' },
   forester: { hw: 20, h: 15, roof: 15, wall: [0.68, 0.52, 0.33], roofCol: [0.24, 0.56, 0.32], tex: 'plank' },
   stonecutter: { hw: 22, h: 16, roof: 14, wall: [0.68, 0.68, 0.68], roofCol: [0.34, 0.38, 0.5], tex: 'stone' },

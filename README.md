@@ -8,13 +8,21 @@ on the iPad. There's nothing to install.
 All art is drawn in code and original to this project. No graphics, sounds or
 names from the Ubisoft/Blue Byte games are used.
 
+## Design note
+
+Stay close to the feel of Ubisoft / Blue Byte's *The Settlers*, but don't copy it.
+Borrow the genre ideas (a small economy, supply chains, settlers you watch at
+work, expanding territory). Make everything else our own: art, sounds, names,
+maps, text and interface. Never use or trace assets from the original games.
+
 ## What works so far
 
 - A new island each game: grass, lakes, mountains, forests and rock fields.
 - A headquarters with starting planks and stone, plus 10 carriers. New carriers
-  arrive over time, up to 60 settlers.
+  arrive over time, up to 40 settlers.
 - Buildings:
   - **Storage:** (3 planks, 1 stone) holds up to 25 surplus items.
+  - **House:** (3 planks, 2 stone) raises the settler limit by 10.
   - **Woodcutter:** cuts trees for logs.
   - **Forester:** plants new trees.
   - **Stonecutter:** breaks rocks for stone.
