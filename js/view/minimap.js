@@ -1,0 +1,111 @@
+// A small picture of the whole island beside the game, drawn the same way up as the
+// map itself: both sides' land, their buildings, and a box round what is on screen.
+// Tap or drag on it to go there.
+import { GRASS, WATER } from '../sim/map.js';
+import { TILE_W, TILE_H } from './iso.js';
+
+const REDRAW_MS = 500; // how often the island itself is repainted
+const SIDES = { 1: ['#c4372f', '#ff6a5c'], 2: ['#3a56c8', '#7f9bff'], 3: ['#338f3c', '#6fd47a'] }; // land, buildings
+
+export class Minimap {
+  constructor(canvas, camera) {
+    this.canvas = canvas;
+    this.ctx = canvas.getContext('2d');
+    this.cam = camera;
+    this.cells = document.createElement('canvas'); // one pixel a cell
+    this.world = null;
+    this.painted = 0;
+    this._bind();
+  }
+
+  setWorld(world) {
+    this.world = world;
+    this.cells.width = world.map.width;
+    this.cells.height = world.map.height;
+    this.painted = -Infinity;
+  }
+
+  /** `gameCanvas` is the main view, for how much of the island is on screen. */
+  draw(gameCanvas) {
+    const c = this.canvas;
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const w = Math.round(c.clientWidth * dpr);
+    const h = Math.round(c.clientHeight * dpr);
+    if (!w || !h) return;
+    if (c.width !== w || c.height !== h) { c.width = w; c.height = h; }
+    const now = performance.now();
+    if (now - this.painted > REDRAW_MS) { this.painted = now; this._paint(); }
+
+    const { width: W, height: H } = this.world.map;
+    const ctx = this.ctx;
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.clearRect(0, 0, w, h);
+    // the same slant as the main map: x runs down to the right, y down to the left
+    const sx = w / (W + H);
+    const sy = h / (W + H);
+    ctx.setTransform(sx, sy, -sx, sy, H * sx, 0);
+    ctx.imageSmoothingEnabled = false;
+    ctx.drawImage(this.cells, -0.5, -0.5);
+
+    const k = this._scale();
+    const vw = (gameCanvas.clientWidth / this.cam.zoom) * k.x;
+    const vh = (gameCanvas.clientHeight / this.cam.zoom) * k.y;
+    const x = H * sx + this.cam.x * k.x; // world x 0 is the top corner
+    const y = this.cam.y * k.y;
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.strokeStyle = '#fff';
+    ctx.lineWidth = 1.5;
+    ctx.strokeRect(x / dpr - vw / dpr / 2, y / dpr - vh / dpr / 2, vw / dpr, vh / dpr);
+  }
+
+  /** Canvas pixels per world unit. */
+  _scale() {
+    const { width: W, height: H } = this.world.map;
+    return {
+      x: this.canvas.width / ((W + H) * TILE_W * 0.5),
+      y: this.canvas.height / ((W + H) * TILE_H * 0.5),
+    };
+  }
+
+  _paint() {
+    const { map, territory, buildings } = this.world;
+    const g = this.cells.getContext('2d');
+    for (let y = 0; y < map.height; y++) {
+      for (let x = 0; x < map.width; x++) {
+        const i = map.idx(x, y);
+        const t = map.terrain[i];
+        g.fillStyle = t === WATER ? '#2f5f87' : t !== GRASS ? '#8b8378' : map.trees[i] ? '#3d6b34' : '#7ea653';
+        g.fillRect(x, y, 1, 1);
+        const who = territory.ownerAt(x, y);
+        if (!who || t === WATER) continue;
+        const edge = territory.ownerAt(x - 1, y) !== who || territory.ownerAt(x + 1, y) !== who
+          || territory.ownerAt(x, y - 1) !== who || territory.ownerAt(x, y + 1) !== who;
+        g.globalAlpha = edge ? 1 : 0.35;
+        g.fillStyle = SIDES[who][0];
+        g.fillRect(x, y, 1, 1);
+        g.globalAlpha = 1;
+      }
+    }
+    for (const b of buildings) {
+      if (b.demolished || !b.player) continue;
+      const big = b.def.kind === 'storage' || b.typeId === 'headquarters';
+      g.fillStyle = SIDES[b.player][1];
+      g.fillRect(b.x - (big ? 1 : 0), b.y - (big ? 1 : 0), big ? 4 : 2, big ? 4 : 2);
+    }
+  }
+
+  _bind() {
+    const go = (e) => {
+      if (!this.world) return;
+      const r = this.canvas.getBoundingClientRect();
+      const { height: H, width: W } = this.world.map;
+      const worldW = (W + H) * TILE_W * 0.5;
+      const worldH = (W + H) * TILE_H * 0.5;
+      this.cam.centerOn(((e.clientX - r.left) / r.width) * worldW - H * TILE_W * 0.5, ((e.clientY - r.top) / r.height) * worldH);
+    };
+    const c = this.canvas;
+    c.addEventListener('pointerdown', (e) => { c.setPointerCapture(e.pointerId); go(e); });
+    c.addEventListener('pointermove', (e) => { if (c.hasPointerCapture(e.pointerId)) go(e); });
+    c.addEventListener('contextmenu', (e) => e.preventDefault());
+  }
+}

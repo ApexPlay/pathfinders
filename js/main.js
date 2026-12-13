@@ -228,7 +228,7 @@ function frame(now) {
 }
 
 async function boot() {
-  view = new View2D(document.getElementById('game'), callbacks);
+  view = new View2D(document.getElementById('game'), callbacks, document.getElementById('minimap'));
   const solo = loadOrNew();
   saved = solo.saved;
   start(solo.world);

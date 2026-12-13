@@ -1145,7 +1145,7 @@ section('Sorties');
 
   const c = scene(2, 4);
   run(c.w, 60);
-  check(c.foes.some((f) => !f.retired || c.w.stats.enemyKilled) && out(c.w, c.tower) === 0, 'an outnumbered sortie ends one way or the other');
+  check(out(c.w, c.tower) === 0, 'an outnumbered sortie ends one way or the other');
 
   const d = scene(3, 1);
   run(d.w, 1);

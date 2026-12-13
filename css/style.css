@@ -43,6 +43,18 @@ html, body {
   padding: calc(env(safe-area-inset-top) + 6px) calc(env(safe-area-inset-right) + 8px) 6px calc(env(safe-area-inset-left) + 14px);
 }
 
+/* the whole island at a glance, against the right edge */
+#minimap {
+  position: absolute;
+  right: calc(env(safe-area-inset-right) + 8px);
+  top: calc(env(safe-area-inset-top) + 84px);
+  width: 220px;
+  height: 110px;
+  border-radius: 10px;
+  cursor: pointer;
+  touch-action: none;
+}
+
 #stock {
   flex: 1;
   font-size: 16px;
@@ -166,6 +178,7 @@ button.on { background: #3f7a3a; border-color: #7bd06f; }
   #build button { width: 52px; height: 52px; min-height: 52px; padding: 0; }
   #build canvas { width: 46px; height: 46px; }
   #info { font-size: 14px; }
+  #minimap { width: 120px; height: 60px; top: calc(env(safe-area-inset-top) + 112px); }
 }
 
 @media (max-width: 360px) {
