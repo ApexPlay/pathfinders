@@ -18,7 +18,7 @@ export const START_GAME = 4; // herds within reach of the start
 export const START_SEAMS = 2; // seams of each kind every island offers inside the starting land
 export const START_SHOALS = 5; // shoals beside the starting land, where it reaches water
 export const START_FRUIT = 8; // wild food plants every starting land offers
-export const FRUIT_SHARE = 0.11; // of the open grass grows wild food
+export const FRUIT_SHARE = 0.1045; // of the open grass grows wild food
 // wild food (map.plants): picked, then ripens again
 export const APPLE = 1;
 export const BERRY = 2;
