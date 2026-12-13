@@ -1,0 +1,377 @@
+// The whole simulation. It advances in fixed ticks and never touches graphics,
+// so it runs headless in tests, and the same seed plus the same commands
+// always gives the same game (which is how saving works: see save.js).
+//
+// Each tick:
+//   1. apply queued commands (player actions)
+//   2. buildings build, produce, or send their worker out
+//   3. idle carriers become workers for buildings that need one
+//   4. the dispatcher hands out deliveries (every 3rd tick)
+//   5. settlers take a step and act when they arrive
+//   6. the headquarters occasionally adds a new carrier
+import { BUILDINGS, GOODS } from '../data.js';
+import { Rng } from './rng.js';
+import { GameMap } from './map.js';
+import { Pathfinder } from './pathfinding.js';
+import { Territory } from './territory.js';
+import { Building, BUILD_TICKS, OUTPUT_CAP, cnt, add } from './building.js';
+import { Settler, S } from './settler.js';
+import { runDispatcher } from './dispatcher.js';
+
+export const TICKS_PER_SECOND = 10;
+const START_CARRIERS = 10;
+const MAX_SETTLERS = 40;
+const SPAWN_EVERY = 60;
+
+export class World {
+  constructor(seed = 20261212, width = 48, height = 48) {
+    this.seed = seed >>> 0;
+    this.rng = new Rng(this.seed ^ 0x9e3779b9);
+    this.map = new GameMap(width, height);
+    this.map.generate(this.seed);
+    const start = this.map.findStart();
+    this.map.prepareStart(start, this.rng);
+    this.paths = new Pathfinder(this.map);
+    this.territory = new Territory(width, height);
+    this.buildings = [];
+    this.settlers = [];
+    this.occupancy = new Map(); // cell -> building id (building cells and their doors)
+    this.reserved = new Map();  // cell -> building id (trees, rocks, plots a worker is heading to)
+    this.commands = [];
+    this.history = [];          // every command applied, with its tick (used for saving)
+    this.messages = [];
+    this.stats = {};            // good -> total produced
+    this.tick = 0;
+    this.buildingsVersion = 0;
+    const hq = this._addBuilding('headquarters', start);
+    hq.constructed = true;
+    this.hqId = hq.id;
+    for (const good in GOODS) hq.stockOut[good] = GOODS[good].start;
+    this.territory.claim(hq.x, hq.y, hq.def.territory, 1);
+    for (let i = 0; i < START_CARRIERS; i++) this._spawn(hq.door);
+  }
+
+  get width() { return this.map.width; }
+  hq() { return this.buildings[this.hqId]; }
+
+  dist2(a, b) {
+    const W = this.map.width;
+    const dx = (a % W) - (b % W);
+    const dy = ((a / W) | 0) - ((b / W) | 0);
+    return dx * dx + dy * dy;
+  }
+
+  step() {
+    this.tick++;
+    this._applyCommands();
+    this._updateBuildings();
+    this._assignWorkers();
+    if (this.tick % 3 === 0) runDispatcher(this);
+    this._updateSettlers();
+    this._spawnCarriers();
+  }
+
+  // --- Commands ---------------------------------------------------------------
+
+  /** Every player action becomes a plain command, applied at the start of the next tick. */
+  queue(cmd) { this.commands.push(cmd); }
+
+  _applyCommands() {
+    for (const c of this.commands) {
+      this.history.push({ t: this.tick, c });
+      if (c.type === 'place') {
+        const err = this.place(c.building, c.x, c.y);
+        if (err) this.messages.push(err);
+      }
+    }
+    this.commands.length = 0;
+  }
+
+  /** Returns '' when the building fits there, otherwise the reason it doesn't. */
+  canPlace(typeId, x, y) {
+    const def = BUILDINGS[typeId];
+    if (!def || def.placeable === false) return "Can't build that";
+    const m = this.map;
+    for (const [cx, cy] of [[x, y], [x + 1, y + 1]]) {
+      if (!m.isGrass(cx, cy)) return 'Needs flat, dry land';
+      const i = m.idx(cx, cy);
+      if (this.occupancy.has(i) || this.reserved.has(i)) return 'Something is in the way';
+      if (m.trees[i] > 0 || m.rocks[i] > 0) return 'Trees or rocks are in the way';
+      if (this.territory.ownerAt(cx, cy) !== 1) return 'Outside your territory';
+    }
+    const cell = m.idx(x, y);
+    for (const s of this.settlers) {
+      if (s.cell === cell || s.toCell === cell) return 'Someone is standing there';
+    }
+    if (this.paths.find(this.hq().door, m.idx(x + 1, y + 1)) === null) return "Settlers can't reach that spot";
+    return '';
+  }
+
+  place(typeId, x, y) {
+    const err = this.canPlace(typeId, x, y);
+    if (err) return err;
+    this._addBuilding(typeId, this.map.idx(x, y));
+    return '';
+  }
+
+  buildingAt(cell) {
+    return this.occupancy.has(cell) ? this.buildings[this.occupancy.get(cell)] : null;
+  }
+
+  idleCarriers() {
+    return this.settlers.filter((s) => s.role === 'carrier' && s.state === S.IDLE && !s.isMoving());
+  }
+
+  _addBuilding(typeId, cell) {
+    const W = this.map.width;
+    const b = new Building(this.buildings.length, typeId, BUILDINGS[typeId], cell % W, (cell / W) | 0, W);
+    this.buildings.push(b);
+    this.occupancy.set(b.cell, b.id);
+    this.occupancy.set(b.door, b.id);
+    this.paths.setBlocked(b.cell, true);
+    this.buildingsVersion++;
+    return b;
+  }
+
+  _spawn(cell) {
+    const s = new Settler(this.settlers.length, cell);
+    this.settlers.push(s);
+    return s;
+  }
+
+  _spawnCarriers() {
+    if (this.tick % SPAWN_EVERY !== 0 || this.settlers.length >= MAX_SETTLERS) return;
+    if (this.idleCarriers().length >= 4) return;
+    this._spawn(this.hq().door);
+  }
+
+  // --- Buildings ----------------------------------------------------------------
+
+  _updateBuildings() {
+    for (const b of this.buildings) {
+      if (!b.constructed) {
+        if (b.materialsComplete()) {
+          b.buildProgress++;
+          if (b.buildProgress >= BUILD_TICKS) {
+            b.constructed = true;
+            this.buildingsVersion++;
+            this.messages.push(`${b.name} finished`);
+          }
+        }
+        continue;
+      }
+      if (b.cooldown > 0) b.cooldown--;
+      switch (b.kind) {
+        case 'convert':
+          this._runWorkshop(b);
+          break;
+        case 'gather':
+        case 'plant':
+          if (b.workerInside && b.cooldown === 0 && b.totalOut() < OUTPUT_CAP) this._sendWorkerOut(b);
+          break;
+        case 'military':
+          if (b.workerInside && !b.claimed) {
+            b.claimed = true;
+            this.territory.claim(b.x, b.y, b.def.territory, b.player);
+            this.messages.push(`${b.name} is manned, your land grows`);
+          }
+          break;
+        default:
+          break;
+      }
+    }
+  }
+
+  _runWorkshop(b) {
+    if (!b.workerInside) return;
+    if (b.workTimer > 0) {
+      b.workTimer--;
+      if (b.workTimer === 0) this._produce(b, b.def.output);
+      return;
+    }
+    if (b.totalOut() >= OUTPUT_CAP) return;
+    const inputs = b.def.input || {};
+    for (const good in inputs) if (cnt(b.stockIn, good) < inputs[good]) return;
+    for (const good in inputs) add(b.stockIn, good, -inputs[good]);
+    b.workTimer = b.def.workTicks || 40;
+  }
+
+  _produce(b, good) {
+    add(b.stockOut, good, 1);
+    add(this.stats, good, 1);
+  }
+
+  _assignWorkers() {
+    for (const b of this.buildings) {
+      if (!b.needsWorker()) continue;
+      let best = null;
+      let bestD = Infinity;
+      for (const s of this.settlers) {
+        if (s.role !== 'carrier' || s.state !== S.IDLE || s.isMoving()) continue;
+        const d = this.dist2(s.cell, b.door);
+        if (d < bestD) {
+          bestD = d;
+          best = s;
+        }
+      }
+      if (!best) return;
+      const p = this.paths.find(best.cell, b.door);
+      if (p === null) continue;
+      best.role = b.def.worker;
+      best.home = b.id;
+      best.state = S.TO_WORKPLACE;
+      best.setPath(p);
+      b.workerId = best.id;
+    }
+  }
+
+  _sendWorkerOut(b) {
+    const found = this._findWorkTarget(b);
+    if (!found) {
+      b.cooldown = 30;
+      return;
+    }
+    const s = this.settlers[b.workerId];
+    b.targetCell = found.cell;
+    this.reserved.set(found.cell, b.id);
+    b.workerInside = false;
+    s.cell = b.door;
+    s.state = S.TO_RESOURCE;
+    s.setPath(found.path);
+  }
+
+  _findWorkTarget(b) {
+    const m = this.map;
+    const r = b.def.radius || 6;
+    const candidates = [];
+    for (let dy = -r; dy <= r; dy++) {
+      for (let dx = -r; dx <= r; dx++) {
+        if (dx * dx + dy * dy > r * r) continue;
+        const x = b.x + dx;
+        const y = b.y + dy;
+        if (!m.inBounds(x, y)) continue;
+        const i = m.idx(x, y);
+        if (this.occupancy.has(i) || this.reserved.has(i) || this.paths.isBlocked(i)) continue;
+        if (this._isWorkTarget(b, i)) candidates.push(i);
+      }
+    }
+    if (candidates.length === 0) return null;
+    if (b.kind === 'plant') {
+      // Spread new trees around rather than always next to the door.
+      for (let k = candidates.length - 1; k > 0; k--) {
+        const j = this.rng.int(0, k);
+        [candidates[k], candidates[j]] = [candidates[j], candidates[k]];
+      }
+    } else {
+      candidates.sort((p, q) => this.dist2(p, b.cell) - this.dist2(q, b.cell));
+    }
+    for (let k = 0; k < Math.min(candidates.length, 6); k++) {
+      const p = this.paths.find(b.door, candidates[k]);
+      if (p !== null) return { cell: candidates[k], path: p };
+    }
+    return null;
+  }
+
+  _isWorkTarget(b, i) {
+    if (b.def.resource === 'tree') return this.map.trees[i] > 0;
+    if (b.def.resource === 'rock') return this.map.rocks[i] > 0;
+    if (b.kind === 'plant') return this.map.isClear(i) && this.dist2(i, b.cell) >= 4;
+    return false;
+  }
+
+  // --- Settlers -----------------------------------------------------------------
+
+  _updateSettlers() {
+    for (const s of this.settlers) {
+      if (s.isMoving()) {
+        s.advance();
+        if (s.isMoving()) continue;
+      }
+      switch (s.state) {
+        case S.TO_PICKUP:
+          this._pickUp(s);
+          break;
+        case S.TO_DROP:
+          this._drop(s);
+          break;
+        case S.TO_WORKPLACE:
+          s.state = S.INSIDE;
+          this.buildings[s.home].workerInside = true;
+          break;
+        case S.TO_RESOURCE:
+          s.state = S.WORKING;
+          s.timer = this.buildings[s.home].def.workTicks || 30;
+          break;
+        case S.WORKING:
+          s.timer--;
+          if (s.timer <= 0) this._finishWork(s);
+          break;
+        case S.RETURNING: {
+          const b = this.buildings[s.home];
+          if (s.carrying) {
+            this._produce(b, s.carrying);
+            s.carrying = '';
+          }
+          s.state = S.INSIDE;
+          b.workerInside = true;
+          b.cooldown = b.def.restTicks || 10;
+          break;
+        }
+        default:
+          break;
+      }
+    }
+  }
+
+  _pickUp(s) {
+    const src = this.buildings[s.jobFrom];
+    const dst = this.buildings[s.jobTo];
+    const good = s.jobGood;
+    const p = this.paths.find(s.cell, dst.door);
+    if (p === null || cnt(src.stockOut, good) <= 0) {
+      add(src.reservedOut, good, -1);
+      add(dst.incoming, good, -1);
+      this._clearJob(s);
+      return;
+    }
+    add(src.stockOut, good, -1);
+    add(src.reservedOut, good, -1);
+    s.carrying = good;
+    s.state = S.TO_DROP;
+    s.setPath(p);
+  }
+
+  _drop(s) {
+    const dst = this.buildings[s.jobTo];
+    const good = s.jobGood;
+    add(dst.incoming, good, -1);
+    if (!dst.constructed) add(dst.delivered, good, 1);
+    else if (dst.isStorage) add(dst.stockOut, good, 1);
+    else add(dst.stockIn, good, 1);
+    s.carrying = '';
+    this._clearJob(s);
+  }
+
+  _clearJob(s) {
+    s.jobFrom = -1;
+    s.jobTo = -1;
+    s.jobGood = '';
+    s.state = S.IDLE;
+  }
+
+  _finishWork(s) {
+    const b = this.buildings[s.home];
+    const target = b.targetCell;
+    this.reserved.delete(target);
+    if (b.def.resource === 'tree' && this.map.takeTree(target)) s.carrying = b.def.output;
+    if (b.def.resource === 'rock' && this.map.takeRock(target)) s.carrying = b.def.output;
+    if (b.kind === 'plant' && this.map.isClear(target) && !this.occupancy.has(target)) this.map.plantTree(target);
+    let p = this.paths.find(s.cell, b.door);
+    if (p === null) {
+      s.cell = b.door;
+      p = [];
+    }
+    s.state = S.RETURNING;
+    s.setPath(p);
+  }
+}

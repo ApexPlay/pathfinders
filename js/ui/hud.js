@@ -1,0 +1,123 @@
+// The HUD is plain HTML on top of the canvas: stock and controls along the top,
+// build buttons along the bottom, and what the tapped building is doing.
+import { BUILDINGS, GOODS, goodName } from '../data.js';
+import { OUTPUT_CAP, cnt } from '../sim/building.js';
+import { S } from '../sim/settler.js';
+import { TICKS_PER_SECOND } from '../sim/world.js';
+
+const SPEEDS = [1, 2, 4];
+const $ = (id) => document.getElementById(id);
+
+export class Hud {
+  constructor({ onBuildMode, onSpeed, onNewGame }) {
+    this.world = null;
+    this.selected = null;
+    this.mode = '';
+    this.speedIndex = 0;
+    this.paused = false;
+    this.messageLeft = 0;
+    this.refreshLeft = 0;
+    this.onBuildMode = onBuildMode;
+    this.onSpeed = onSpeed;
+    this.stock = $('stock');
+    this.info = $('info');
+    this.message = $('message');
+    this.buttons = {};
+
+    const build = $('build');
+    for (const typeId in BUILDINGS) {
+      const def = BUILDINGS[typeId];
+      if (def.placeable === false) continue;
+      const btn = document.createElement('button');
+      const cost = Object.entries(def.cost).map(([g, n]) => `${n} ${goodName(g).toLowerCase()}`).join(', ');
+      btn.innerHTML = `${def.name}<small>${cost}</small>`;
+      btn.addEventListener('click', () => this.setMode(this.mode === typeId ? '' : typeId));
+      build.appendChild(btn);
+      this.buttons[typeId] = btn;
+    }
+    $('pause').addEventListener('click', () => {
+      this.paused = !this.paused;
+      $('pause').textContent = this.paused ? 'Play' : 'Pause';
+      $('pause').classList.toggle('on', this.paused);
+      this.onSpeed(this.paused ? 0 : SPEEDS[this.speedIndex]);
+    });
+    $('speed').addEventListener('click', () => {
+      this.speedIndex = (this.speedIndex + 1) % SPEEDS.length;
+      $('speed').textContent = `${SPEEDS[this.speedIndex]}x`;
+      if (!this.paused) this.onSpeed(SPEEDS[this.speedIndex]);
+    });
+    $('newgame').addEventListener('click', () => onNewGame());
+  }
+
+  setMode(typeId) {
+    this.mode = typeId;
+    for (const id in this.buttons) this.buttons[id].classList.toggle('on', id === typeId);
+    if (typeId) this.selected = null;
+    this.refreshLeft = 0;
+    this.onBuildMode(typeId);
+  }
+
+  select(b) {
+    this.selected = b;
+    this.refreshLeft = 0;
+  }
+
+  showMessage(text) {
+    this.message.textContent = text;
+    this.message.style.opacity = '1';
+    this.messageLeft = 3;
+  }
+
+  update(dt) {
+    const w = this.world;
+    while (w.messages.length > 0) this.showMessage(w.messages.shift());
+    if (this.messageLeft > 0) {
+      this.messageLeft -= dt;
+      if (this.messageLeft <= 0) this.message.style.opacity = '0';
+    }
+    this.refreshLeft -= dt;
+    if (this.refreshLeft > 0) return;
+    this.refreshLeft = 0.25;
+    const hq = w.hq();
+    const goods = Object.keys(GOODS).map((g) => `<b>${goodName(g)}</b> ${cnt(hq.stockOut, g)}`).join('&ensp;');
+    const secs = Math.floor(w.tick / TICKS_PER_SECOND);
+    const clock = `${Math.floor(secs / 60)}:${String(secs % 60).padStart(2, '0')}`;
+    this.stock.innerHTML = `${goods}<span class="sep"></span><b>Settlers</b> ${w.settlers.length} (${w.idleCarriers().length} free)<span class="sep"></span>${clock}`;
+    this.info.textContent = this.selected ? this.describe(this.selected) : this.hint();
+  }
+
+  hint() {
+    if (this.mode) return `Tap the map to place a ${BUILDINGS[this.mode].name}. Tap its button again to stop.`;
+    return "Tap a building to see what it's doing. Drag to move, pinch to zoom.";
+  }
+
+  describe(b) {
+    const lines = [b.name];
+    if (!b.constructed) {
+      const need = Object.entries(b.cost).map(([g, n]) => `${goodName(g)} ${cnt(b.delivered, g)}/${n}`);
+      lines.push(`Under construction: ${need.join(', ')}`);
+    } else if (b.isStorage) {
+      lines.push('Storehouse. New carriers come from here.');
+    } else {
+      lines.push(this.workerStatus(b));
+      const list = (d) => Object.entries(d).filter(([, n]) => n > 0).map(([g, n]) => `${goodName(g)} ${n}`).join(', ');
+      if (list(b.stockIn)) lines.push(`Waiting to use: ${list(b.stockIn)}`);
+      if (list(b.stockOut)) lines.push(`Ready for pickup: ${list(b.stockOut)}`);
+    }
+    return lines.join('\n');
+  }
+
+  workerStatus(b) {
+    if (b.workerId === -1) return `Waiting for a free carrier to become the ${b.def.worker}`;
+    const s = this.world.settlers[b.workerId];
+    if (s.state === S.TO_WORKPLACE) return 'Worker is on the way';
+    if (s.state === S.WORKING) return 'Working outside';
+    if (s.state === S.INSIDE) {
+      if (b.kind === 'military') return 'Manned. The land around it is yours.';
+      if (b.kind === 'convert') return b.workTimer > 0 ? 'Working' : 'Waiting for materials';
+      if (b.totalOut() >= OUTPUT_CAP) return 'Stock is full, waiting for carriers';
+      return 'Resting';
+    }
+    return 'Worker is out';
+  }
+}

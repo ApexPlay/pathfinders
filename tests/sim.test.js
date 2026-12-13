@@ -1,0 +1,126 @@
+// Headless checks for the simulation. Run with:  node tests/sim.test.js
+// Exits with the number of failed checks (0 = all good).
+import { World, TICKS_PER_SECOND } from '../js/sim/world.js';
+import { makeSave, loadSave } from '../js/sim/save.js';
+import { toWorld, toCell } from '../js/view/iso.js';
+import { GRASS, WATER, MOUNTAIN } from '../js/sim/map.js';
+
+let failures = 0;
+const check = (ok, what) => {
+  console.log(`${ok ? '  ok   ' : '  FAIL '} ${what}`);
+  if (!ok) failures++;
+};
+const ticks = (seconds) => seconds * TICKS_PER_SECOND;
+
+function countNear(w, x, y, r, layer) {
+  let n = 0;
+  for (let dy = -r; dy <= r; dy++) {
+    for (let dx = -r; dx <= r; dx++) {
+      if (w.map.inBounds(x + dx, y + dy) && layer[w.map.idx(x + dx, y + dy)] > 0) n++;
+    }
+  }
+  return n;
+}
+
+function findSpot(w, typeId) {
+  const hq = w.hq();
+  const cells = [];
+  for (let dy = -9; dy <= 9; dy++) for (let dx = -9; dx <= 9; dx++) cells.push([hq.x + dx, hq.y + dy]);
+  const d = ([x, y]) => (x - hq.x) ** 2 + (y - hq.y) ** 2;
+  cells.sort((p, q) => (typeId === 'guard_tower' ? d(q) - d(p) : d(p) - d(q)));
+  for (const [x, y] of cells) {
+    if (d([x, y]) < 9 || w.canPlace(typeId, x, y)) continue;
+    if (typeId === 'woodcutter' && countNear(w, x, y, 5, w.map.trees) < 4) continue;
+    if (typeId === 'stonecutter' && countNear(w, x, y, 6, w.map.rocks) < 2) continue;
+    return [x, y];
+  }
+  return null;
+}
+
+function buildTown(seed) {
+  const w = new World(seed);
+  for (const t of ['woodcutter', 'woodcutter', 'sawmill', 'stonecutter', 'forester', 'guard_tower']) {
+    const spot = findSpot(w, t);
+    if (!spot) {
+      check(false, `found a spot for ${t} (seed ${seed})`);
+      continue;
+    }
+    w.queue({ type: 'place', building: t, x: spot[0], y: spot[1] });
+    w.step();
+  }
+  return w;
+}
+
+console.log('Iso coordinates');
+{
+  let ok = true;
+  for (let y = -3; y < 12; y++) {
+    for (let x = -3; x < 12; x++) {
+      const p = toWorld(x, y);
+      const c = toCell(p.x, p.y);
+      const c2 = toCell(p.x + 20, p.y + 4);
+      if (c.x !== x || c.y !== y || c2.x !== x || c2.y !== y) ok = false;
+    }
+  }
+  check(ok, 'cell -> screen -> cell round trip');
+}
+
+console.log('Map');
+{
+  const w = new World(20261212);
+  const n = w.map.width * w.map.height;
+  const share = (t) => w.map.terrain.filter((v) => v === t).length / n;
+  const trees = w.map.trees.filter((v) => v > 0).length;
+  console.log(`    grass ${(share(GRASS) * 100) | 0}%  water ${(share(WATER) * 100) | 0}%  mountain ${(share(MOUNTAIN) * 100) | 0}%  trees ${trees}`);
+  check(share(GRASS) > 0.45 && share(WATER) > 0.12 && share(MOUNTAIN) > 0.03, 'island has land, water and mountains');
+  check(trees > 150, 'island has forests');
+}
+
+console.log('Economy (8 minutes of game time)');
+{
+  const w = buildTown(20261212);
+  const t0 = performance.now();
+  for (let i = 0; i < ticks(8 * 60); i++) w.step();
+  const ms = performance.now() - t0;
+  console.log(`    simulated ${w.tick} ticks in ${ms.toFixed(0)} ms`);
+  for (const b of w.buildings) {
+    console.log(`    ${b.name}: built=${b.constructed} worker=${b.workerId} in=${JSON.stringify(b.stockIn)} out=${JSON.stringify(b.stockOut)}`);
+  }
+  console.log(`    produced: ${JSON.stringify(w.stats)}  settlers: ${w.settlers.length}`);
+  check(w.buildings.length === 7, 'all six buildings were placed');
+  check(w.buildings.every((b) => b.constructed), 'every construction site was finished');
+  check((w.stats.log || 0) >= 10, 'woodcutters cut logs');
+  check((w.stats.plank || 0) >= 5, 'sawmill turned logs into planks');
+  check((w.stats.stone || 0) >= 5, 'stonecutter cut stone');
+  const hqOnly = new World(20261212).territory.ownedCount(1);
+  check(w.territory.ownedCount(1) > hqOnly, 'manned guard tower grew the territory');
+  const negative = w.buildings.some((b) => [...Object.values(b.reservedOut), ...Object.values(b.incoming)].some((v) => v < 0));
+  check(!negative, 'no negative reservations');
+  check(ms < 5000, `simulation is fast enough (${ms.toFixed(0)} ms)`);
+}
+
+console.log('Other seeds');
+for (const seed of [1, 42, 777, 123456, 99999]) {
+  const w = buildTown(seed);
+  for (let i = 0; i < ticks(6 * 60); i++) w.step();
+  check(w.buildings.length === 7 && w.buildings.every((b) => b.constructed) && (w.stats.plank || 0) > 0,
+    `seed ${seed}: town builds and makes planks`);
+}
+
+console.log('Determinism and saving');
+{
+  const a = buildTown(777);
+  const b = buildTown(777);
+  for (let i = 0; i < ticks(3 * 60); i++) { a.step(); b.step(); }
+  check(JSON.stringify(a.stats) === JSON.stringify(b.stats) && a.map.trees.join() === b.map.trees.join(),
+    'same seed and commands give the same game');
+  const save = JSON.parse(JSON.stringify(makeSave(a)));
+  const loaded = loadSave(save);
+  check(loaded.tick === a.tick && JSON.stringify(loaded.stats) === JSON.stringify(a.stats)
+    && loaded.map.trees.join() === a.map.trees.join() && loaded.settlers.length === a.settlers.length,
+    'saving and loading restores the exact game');
+  check(JSON.stringify(save).length < 5000, `save is small (${JSON.stringify(save).length} bytes)`);
+}
+
+console.log(failures === 0 ? '\nALL TESTS PASSED' : `\n${failures} CHECK(S) FAILED`);
+process.exit(failures);

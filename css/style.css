@@ -1,0 +1,138 @@
+html, body {
+  margin: 0;
+  height: 100%;
+  overflow: hidden;
+  background: #1f3857;
+  overscroll-behavior: none;
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+  -webkit-tap-highlight-color: transparent;
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+}
+
+#game {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+  touch-action: none;
+}
+
+#hud {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  color: #fff;
+}
+
+.panel {
+  background: rgba(20, 24, 32, 0.84);
+  pointer-events: auto;
+}
+
+#top {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: calc(env(safe-area-inset-top) + 6px) calc(env(safe-area-inset-right) + 8px) 6px calc(env(safe-area-inset-left) + 14px);
+}
+
+#stock {
+  flex: 1;
+  font-size: 17px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+#stock b { font-weight: 600; color: #ffe9a8; }
+#stock .sep { display: inline-block; width: 22px; }
+
+button {
+  font: inherit;
+  font-size: 16px;
+  color: #fff;
+  background: #3a4252;
+  border: 1px solid #5b6578;
+  border-radius: 10px;
+  min-height: 46px;
+  padding: 0 14px;
+  touch-action: manipulation;
+  cursor: pointer;
+}
+
+button:active { background: #4b5568; }
+button.on { background: #3f7a3a; border-color: #7bd06f; }
+
+#message {
+  position: absolute;
+  top: calc(env(safe-area-inset-top) + 68px);
+  left: 0;
+  right: 0;
+  text-align: center;
+  font-size: 19px;
+  font-weight: 600;
+  color: #fff1a0;
+  text-shadow: 0 0 4px #000, 0 0 4px #000;
+  opacity: 0;
+  transition: opacity 0.4s;
+}
+
+#bottom {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+}
+
+#info {
+  padding: 0 16px 8px calc(env(safe-area-inset-left) + 16px);
+  font-size: 17px;
+  line-height: 1.4;
+  white-space: pre-line;
+  text-shadow: 0 0 4px #000, 0 0 3px #000, 0 0 2px #000;
+}
+
+#build {
+  display: flex;
+  gap: 8px;
+  justify-content: center;
+  overflow-x: auto;
+  padding: 8px calc(env(safe-area-inset-right) + 8px) calc(env(safe-area-inset-bottom) + 8px) calc(env(safe-area-inset-left) + 8px);
+}
+
+#build button {
+  flex: 0 0 auto;
+  min-width: 132px;
+  min-height: 66px;
+  line-height: 1.25;
+}
+
+#build button small {
+  display: block;
+  font-size: 13px;
+  opacity: 0.8;
+}
+
+@media (max-width: 760px) {
+  #stock { font-size: 13px; }
+  #stock .sep { width: 10px; }
+  button { font-size: 14px; padding: 0 10px; min-height: 42px; }
+  #build { justify-content: flex-start; }
+  #build button { min-width: 104px; min-height: 58px; }
+  #info { font-size: 14px; }
+}
+
+.noscript {
+  position: fixed;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  color: #fff;
+}

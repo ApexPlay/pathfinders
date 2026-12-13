@@ -1,0 +1,60 @@
+// One building. It starts as a construction site waiting for its materials,
+// then works according to its kind (see data.js).
+
+export const BUILD_TICKS = 40;
+export const OUTPUT_CAP = 4;
+export const INPUT_CAP = 4;
+
+export const cnt = (d, good) => d[good] || 0;
+export const add = (d, good, n) => { d[good] = (d[good] || 0) + n; };
+const sum = (d) => Object.values(d).reduce((a, b) => a + b, 0);
+
+export class Building {
+  constructor(id, typeId, def, x, y, mapWidth) {
+    this.id = id;
+    this.typeId = typeId;
+    this.def = def;
+    this.x = x;
+    this.y = y;
+    this.cell = y * mapWidth + x;
+    this.door = (y + 1) * mapWidth + (x + 1); // where settlers come and go
+    this.player = 1;
+    this.constructed = false;
+    this.buildProgress = 0;
+    this.delivered = {};   // construction materials that have arrived
+    this.incoming = {};    // goods a carrier is bringing here right now
+    this.stockIn = {};     // inputs waiting to be used
+    this.stockOut = {};    // finished goods waiting for pickup (the stockpile, for storage)
+    this.reservedOut = {}; // goods a carrier is already on the way to collect
+    this.workerId = -1;
+    this.workerInside = false;
+    this.workTimer = 0;
+    this.cooldown = 0;
+    this.targetCell = -1;
+    this.claimed = false;
+  }
+
+  get kind() { return this.def.kind; }
+  get name() { return this.def.name; }
+  get isStorage() { return this.def.kind === 'storage'; }
+  get cost() { return this.def.cost || {}; }
+
+  missingForConstruction(good) {
+    return cnt(this.cost, good) - cnt(this.delivered, good) - cnt(this.incoming, good);
+  }
+
+  materialsComplete() {
+    for (const good in this.cost) if (cnt(this.delivered, good) < this.cost[good]) return false;
+    return true;
+  }
+
+  constructionFraction() {
+    const total = sum(this.cost) + 1;
+    const done = sum(this.delivered) + this.buildProgress / BUILD_TICKS;
+    return Math.min(1, Math.max(0, done / total));
+  }
+
+  availableOut(good) { return cnt(this.stockOut, good) - cnt(this.reservedOut, good); }
+  totalOut() { return sum(this.stockOut); }
+  needsWorker() { return this.constructed && !!this.def.worker && this.workerId === -1; }
+}

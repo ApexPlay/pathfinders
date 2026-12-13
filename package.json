@@ -1,0 +1,10 @@
+{
+  "name": "settlers-game",
+  "private": true,
+  "type": "module",
+  "description": "A Settlers-style economy game that runs in the browser.",
+  "scripts": {
+    "test": "node tests/sim.test.js",
+    "serve": "python3 -m http.server 8000"
+  }
+}

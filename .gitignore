@@ -1,8 +1,7 @@
-# Godot's cache folder. It is rebuilt automatically when the project opens.
+# Godot cache (rebuilt automatically)
 .godot/
 
-# Exports and OS clutter
-/build/
-*.tmp
+# Node / OS clutter
+node_modules/
 .DS_Store
 Thumbs.db
