@@ -30,7 +30,7 @@ maps, text and interface. Never use or trace assets from the original games.
   - **Fisher:** fishes from the shore beside the shoals you can see in the water.
   - **Farm:** sows fields, waits for them to ripen, harvests grain.
   - **Mill:** grinds grain into flour. **Bakery:** bakes flour into bread.
-  - **Hunter:** hunts the deer that graze by the forests, for meat.
+  - **Hunter:** hunts the deer, rabbits and boar that graze by the forests, for meat.
   - **Pig Farm:** raises pigs on grain. **Butcher:** turns a pig into two pieces of meat.
   - **Coal / Iron / Copper Mine:** built on a seam you can see on the mountainside
     (black lumps are coal, silver is iron, rust is copper). Seams with many lumps are rich
