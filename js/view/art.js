@@ -3,6 +3,7 @@
 // once into a sprite (see sprites.js) and stamped each frame. Only moving parts
 // (settlers, the saw, smoke) are drawn live. Every picture in the game
 // comes from this file, so it can later be swapped for image files.
+import { gustAt } from './wind.js';
 import { S } from '../sim/settler.js';
 import { diamond } from './iso.js';
 import { sprite, stamp } from './sprites.js';
@@ -204,13 +205,38 @@ function treeBody(c, kind, tint, size, logs) {
   }
 }
 
-export function drawTree(ctx, px, py, logs, cx, cy) {
+export function drawTree(ctx, px, py, logs, cx, cy, time = 0) {
   const { kind, tint, size } = treeLook(cx, cy);
   const l = Math.min(logs, 3);
   const spr = sprite(`tree${kind}${tint}${size}${l}`, 46, 58, 22, (c) => treeBody(c, kind, tint, size, l));
   const bx = px + hash01(cx, cy, 1) * 12 - 6;
   const by = py + hash01(cx, cy, 2) * 6 - 3;
-  stamp(ctx, spr, bx, by);
+  const gust = time ? gustAt(time, bx) : 0;
+  if (gust < 0.02) {
+    stamp(ctx, spr, bx, by);
+    return;
+  }
+  // bend from the foot of the trunk, shivering a little as it goes
+  const lean = gust * (0.085 + 0.035 * Math.sin(time * 6 + hash01(cx, cy, 41) * 6.28));
+  ctx.save();
+  ctx.translate(bx, by);
+  ctx.transform(1, 0, -lean, 1, 0, 0);
+  stamp(ctx, spr, 0, 0);
+  ctx.restore();
+}
+
+/** A few leaves blown off a broadleaf tree while a gust is on it. */
+export function drawLeaves(ctx, x, y, cx, cy, time) {
+  const gust = gustAt(time, x);
+  if (gust < 0.3 || hash01(cx, cy, 42) > 0.14 || treeLook(cx, cy).kind !== 1) return;
+  for (let k = 0; k < 2; k++) {
+    const p = (time * 0.55 + hash01(cx, cy, 43 + k)) % 1;
+    const lx = x + p * 46 + k * 7;
+    const ly = y - 30 + p * p * 30 + Math.sin(p * 11 + k * 2) * 4 + k * 5;
+    ctx.globalAlpha = gust * Math.min(1, Math.sin(p * Math.PI) * 2);
+    ellipse(ctx, lx, ly, 2.4, 1.3 + Math.abs(Math.sin(p * 17 + k)) * 0.6, k ? 'rgb(196,186,70)' : 'rgb(120,176,62)');
+  }
+  ctx.globalAlpha = 1;
 }
 
 // --- Wild plants and scenery ------------------------------------------------------
@@ -1631,17 +1657,18 @@ export function drawBuilding(ctx, x, y, b, t, selected) {
   }
   stamp(ctx, buildingSprite(b.typeId), x, y);
   const a = anchorsOf(b.typeId);
+  const gust = gustAt(t, x);
   switch (b.typeId) {
     case 'stronghold':
-      drawFlag(ctx, x + a.flag[0], y + a.flag[1], t, b.player);
-      drawSmoke(ctx, x + a.chimney[0], y + a.chimney[1], t, 0);
+      drawFlag(ctx, x + a.flag[0], y + a.flag[1], t, b.player, gust);
+      drawSmoke(ctx, x + a.chimney[0], y + a.chimney[1], t, 0, gust);
       break;
     case 'weaponsmith':
-      if (b.workTimer > 0) drawSmoke(ctx, x + a.chimney[0], y + a.chimney[1], t, b.id);
+      if (b.workTimer > 0) drawSmoke(ctx, x + a.chimney[0], y + a.chimney[1], t, b.id, gust);
       break;
     case 'headquarters':
-      drawFlag(ctx, x + a.flag[0], y + a.flag[1], t, b.player);
-      drawSmoke(ctx, x + a.chimney[0], y + a.chimney[1], t, 0);
+      drawFlag(ctx, x + a.flag[0], y + a.flag[1], t, b.player, gust);
+      drawSmoke(ctx, x + a.chimney[0], y + a.chimney[1], t, 0, gust);
       break;
     case 'sawmill':
       drawSaw(ctx, x + a.saw[0], y + a.saw[1], b.workTimer > 0, t);
@@ -1650,31 +1677,31 @@ export function drawBuilding(ctx, x, y, b, t, selected) {
       drawSails(ctx, x + a.sails[0], y + a.sails[1], b.workTimer > 0, t);
       break;
     case 'smelter':
-      if (b.workTimer > 0) drawSmoke(ctx, x + a.chimney[0], y + a.chimney[1], t, b.id);
+      if (b.workTimer > 0) drawSmoke(ctx, x + a.chimney[0], y + a.chimney[1], t, b.id, gust);
       break;
     case 'toolsmith':
       if (b.workTimer > 0) {
         // the fire flares while the smith is at work
         softGlow(ctx, x + hw * 0.29, y - LIFT + hh * 0.29 - st.h * 0.22, 17 + Math.sin(t * 11 + b.id) * 3, 0.55);
-        drawSmoke(ctx, x + a.chimney[0], y + a.chimney[1], t, b.id);
+        drawSmoke(ctx, x + a.chimney[0], y + a.chimney[1], t, b.id, gust);
       }
       break;
     case 'bakery':
-      if (b.workTimer > 0) drawSmoke(ctx, x + a.chimney[0], y + a.chimney[1], t, b.id);
+      if (b.workTimer > 0) drawSmoke(ctx, x + a.chimney[0], y + a.chimney[1], t, b.id, gust);
       break;
     case 'stonecutter':
-      if (b.workTimer > 0) drawSmoke(ctx, x + a.chimney[0], y + a.chimney[1], t, b.id);
+      if (b.workTimer > 0) drawSmoke(ctx, x + a.chimney[0], y + a.chimney[1], t, b.id, gust);
       break;
     case 'watchtower':
     case 'guard_tower':
-      if (b.claimed) drawFlag(ctx, x + a.flag[0], y + a.flag[1] - 4, t, b.player);
+      if (b.claimed) drawFlag(ctx, x + a.flag[0], y + a.flag[1] - 4, t, b.player, gust);
       break;
     default:
       break;
   }
   // the enemy's (and an ally's) ordinary buildings fly their colour, so you can tell them from yours
   if (b.player !== viewer && b.typeId !== 'stronghold' && b.typeId !== 'guard_tower') {
-    drawFlag(ctx, x - hw * 0.7, y - st.h - 4, t, b.player);
+    drawFlag(ctx, x - hw * 0.7, y - st.h - 4, t, b.player, gust);
   }
   if (!b.isStorage) {
     let i = 0;
@@ -1687,14 +1714,16 @@ export function drawBuilding(ctx, x, y, b, t, selected) {
   }
 }
 
-function drawFlag(ctx, px, py, t, owner = 1) {
+function drawFlag(ctx, px, py, t, owner = 1, gust = 0) {
   line(ctx, px, py, px, py - 20, css([0.3, 0.2, 0.12]), 2);
   const top = py - 20;
   const pts = [];
-  for (let i = 0; i < 6; i++) pts.push([px + 1 + i * 3.2, top + Math.sin(t * 5 + i * 0.8) * 1.6]);
-  for (let i = 5; i >= 0; i--) pts.push([px + 1 + i * 3.2, top + 8 + Math.sin(t * 5 + i * 0.8) * 1.6]);
+  // in a gust a second, quicker ripple runs out along the cloth
+  const wave = (i) => Math.sin(t * 5 + i * 0.8) * 1.6 + Math.sin(t * 13 - i * 1.3) * gust * i * 0.45;
+  for (let i = 0; i < 6; i++) pts.push([px + 1 + i * 3.2, top + wave(i)]);
+  for (let i = 5; i >= 0; i--) pts.push([px + 1 + i * 3.2, top + 8 + wave(i)]);
   poly(ctx, pts, css(FLAG_COLORS[owner] || FLAG_COLORS[1]));
-  line(ctx, px + 1, top + 1, px + 19, top + 1 + Math.sin(t * 5 + 4) * 1.6, 'rgba(255,255,255,0.35)', 1);
+  line(ctx, px + 1, top + 1, px + 19, top + 1 + wave(5), 'rgba(255,255,255,0.35)', 1);
   circle(ctx, px, top - 1, 1.8, css([0.9, 0.78, 0.3]));
 }
 
@@ -1725,11 +1754,11 @@ function drawSails(ctx, x, y, working, t) {
   circle(ctx, x, y, 2.4, css([0.35, 0.24, 0.12]));
 }
 
-function drawSmoke(ctx, x, y, t, seed) {
+function drawSmoke(ctx, x, y, t, seed, gust = 0) {
   for (let k = 0; k < 3; k++) {
     const p = (t * 0.32 + k / 3 + seed * 0.13) % 1;
-    const px = x + Math.sin(p * 5 + k + seed) * 2.5 + p * 7;
-    const py = y - p * 26;
+    const px = x + Math.sin(p * 5 + k + seed) * 2.5 + p * 7 + p * p * gust * 26;
+    const py = y - p * 26 + p * p * gust * 10;
     circle(ctx, px, py, 2 + p * 4.5, `rgba(236,236,240,${(1 - p) * 0.4})`);
   }
 }
@@ -1777,18 +1806,18 @@ function drawSite(ctx, x, y, b, st) {
 }
 
 // --- Fields -----------------------------------------------------------------------
-function fieldBody(c, state, variant) {
+function fieldBody(c, state, variant, part) {
   const hw = 29;
   const hh = 14.5;
   const dia = [[0, -hh], [hw, 0], [0, hh], [-hw, 0]];
-  polyGrad(c, dia, 'rgb(134,98,60)', 'rgb(102,70,42)');
+  if (part === 'soil') polyGrad(c, dia, 'rgb(134,98,60)', 'rgb(102,70,42)');
   // rows run parallel to the lower-left edge
   for (let k = 0; k < 7; k++) {
     const f = (k + 0.5) / 7;
     const p0 = [-hw * (1 - f), -hh * f];
     const p1 = [hw * f, hh * (1 - f)];
-    line(c, p0[0], p0[1], p1[0], p1[1], 'rgba(58,36,18,0.45)', 1.2);
-    for (let n = 0; n < 6; n++) {
+    if (part === 'soil') line(c, p0[0], p0[1], p1[0], p1[1], 'rgba(58,36,18,0.45)', 1.2);
+    for (let n = 0; n < 6 && part === k % 2; n++) {
       const g = (n + 0.5) / 6 + (hash01(variant, k * 7 + n, 3) - 0.5) * 0.08;
       const px = p0[0] + (p1[0] - p0[0]) * g;
       const py = p0[1] + (p1[1] - p0[1]) * g;
@@ -1803,12 +1832,18 @@ function fieldBody(c, state, variant) {
       }
     }
   }
-  outline(c, dia, 'rgba(50,30,14,0.45)', 1);
+  if (part === 'soil') outline(c, dia, 'rgba(50,30,14,0.45)', 1);
 }
 
-export function drawField(ctx, x, y, state, cx, cy) {
+export function drawField(ctx, x, y, state, cx, cy, time = 0) {
   const v = Math.floor(hash01(cx, cy, 12) * 3);
-  stamp(ctx, sprite(`field${state}${v}`, 31, 26, 17, (c) => fieldBody(c, state, v)), x, y);
+  const layer = (part) => sprite(`field${state}${v}${part}`, 31, 26, 17, (c) => fieldBody(c, state, v, part));
+  stamp(ctx, layer('soil'), x, y);
+  const gust = time ? gustAt(time, x) : 0;
+  for (const rows of [0, 1]) {
+    const push = gust * (state === 1 ? 1 : 2.6) * (0.7 + Math.sin(time * 7 + x * 0.05 + y * 0.08 + rows * 2.2));
+    stamp(ctx, layer(rows), x + push, y);
+  }
 }
 
 /** Three fish circling under spreading ripples; now and then one leaps. */

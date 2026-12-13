@@ -132,7 +132,7 @@ export class Renderer {
     this._drawTerritory(ctx, view);
     const map = world.map;
     const W = map.width;
-    this._drawFields(ctx, view);
+    this._drawFields(ctx, view, time);
     this._drawCursor(ctx, ui);
 
     const items = [];
@@ -142,6 +142,7 @@ export class Renderer {
       if (st.state === S.WORKING && !st.retired && art.swingPhase(st.id, time) < 0.2) struck.add(st.cell);
     }
     const chips = [];
+    const leafy = [];
     for (let i = 0; i < map.trees.length; i++) {
       if (map.trees[i] === 0 && map.rocks[i] === 0) continue;
       const x = i % W;
@@ -190,7 +191,8 @@ export class Renderer {
     for (const it of items) {
       switch (it[1]) {
         case TREE:
-          art.drawTree(ctx, it[3] + (struck.has(it[2]) ? Math.sin(time * 55) * 2.4 : 0), it[4], map.trees[it[2]], it[2] % W, (it[2] / W) | 0);
+          art.drawTree(ctx, it[3] + (struck.has(it[2]) ? Math.sin(time * 55) * 2.4 : 0), it[4], map.trees[it[2]], it[2] % W, (it[2] / W) | 0, time);
+          leafy.push(it);
           break;
         case ROCK:
           art.drawRock(ctx, it[3] + (struck.has(it[2]) ? Math.sin(time * 55) * 1.2 : 0), it[4], map.rocks[it[2]], it[2] % W, (it[2] / W) | 0);
@@ -218,6 +220,7 @@ export class Renderer {
           ctx.restore();
       }
     }
+    for (const it of leafy) art.drawLeaves(ctx, it[3], it[4], it[2] % W, (it[2] / W) | 0, time);
     for (const [x, y, st] of chips) art.drawChips(ctx, x, y, st, time);
     this._drawArrows(ctx, time);
     this._drawDust(ctx, time);
@@ -332,7 +335,7 @@ export class Renderer {
     }
   }
 
-  _drawFields(ctx, view) {
+  _drawFields(ctx, view, time) {
     const map = this.world.map;
     const W = map.width;
     for (let i = 0; i < map.fields.length; i++) {
@@ -341,7 +344,7 @@ export class Renderer {
       const y = (i / W) | 0;
       const p = toWorld(x, y);
       if (p.x < view.x0 || p.x > view.x1 || p.y < view.y0 || p.y > view.y1) continue;
-      art.drawField(this.ctx, p.x, p.y, map.fields[i], x, y);
+      art.drawField(this.ctx, p.x, p.y, map.fields[i], x, y, time);
     }
   }
 
