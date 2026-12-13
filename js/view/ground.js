@@ -2,7 +2,7 @@
 // It never changes during a game, so it is painted once into square "chunks"
 // (off-screen images) as they come into view, then stamped each frame. Painting
 // a chunk can be as detailed as we like because it only happens once.
-import { GRASS, WATER, MOUNTAIN, COAL, NEIGHBORS } from '../sim/map.js';
+import { GRASS, WATER, MOUNTAIN, COAL, IRON, NEIGHBORS } from '../sim/map.js';
 import { TILE_W, TILE_H, toWorld, diamond } from './iso.js';
 import * as art from './art.js';
 
@@ -202,11 +202,11 @@ export class Ground {
     }
   }
 
-  /** Lumps of coal or iron ore on the face of a mountain; a rich seam has far more. */
+  /** Lumps of coal, iron or copper ore on the face of a mountain; a rich seam has far more. */
   _seam(c, x, y, px, py, kind, rich) {
-    const [edge, body, shine] = kind === COAL
-      ? ['#000000', '#17171c', '#8d93a8']
-      : ['#5a1e08', '#d2611e', '#ffc078'];
+    const [edge, body, shine] = kind === COAL ? ['#000000', '#17171c', '#8d93a8']
+      : kind === IRON ? ['#3d4654', '#cfd8e6', '#ffffff'] // silver
+        : ['#5a1e08', '#d2611e', '#ffc078'];              // rust
     // spread over the lower front of the mountain, where neighbours don't hide them
     const spots = [[0, 6], [-11, 3], [11, 2], [-4, -5], [7, -7], [-17, 7], [17, 7], [2, -15], [-9, -10]];
     for (let k = 0; k < (rich ? 9 : 4); k++) {
