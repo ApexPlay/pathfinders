@@ -3,13 +3,13 @@
 import { check, finish, note, section } from './report.js';
 import { missingInputs } from '../js/sim/building.js';
 import { threatened, raidGap, raidTarget, RAID_GAP_WEAK, RAID_GAP_STRONG } from '../js/sim/enemy.js';
-import { World, TICKS_PER_SECOND } from '../js/sim/world.js';
+import { World, TICKS_PER_SECOND, REGROW_TICKS } from '../js/sim/world.js';
 import { makeSave, loadSave } from '../js/sim/save.js';
 import { Match, checksum } from '../js/net/match.js';
 import { demolish, canDemolish, doomedBy } from '../js/sim/demolish.js';
 import { toWorld, toCell } from '../js/view/iso.js';
 import { Hud } from '../js/ui/hud.js';
-import { GRASS, WATER, MOUNTAIN, COAL, IRON, COPPER, GOLD, GOLD_SEAMS, START_SEAMS } from '../js/sim/map.js';
+import { GRASS, WATER, MOUNTAIN, COAL, IRON, COPPER, GOLD, GOLD_SEAMS, START_SEAMS, APPLE, BERRY, PUMPKIN, MELON, START_FRUIT } from '../js/sim/map.js';
 import { S, Settler, STEP_TICKS } from '../js/sim/settler.js';
 import { BUILDINGS, CAPACITY } from '../js/data.js';
 import { Wear, TREAD, MAX_WEAR, FADE_TICKS, FAINT, TRAIL, TRAIL_WEAR, FAINT_WEAR, SHADES } from '../js/sim/wear.js';
@@ -1171,6 +1171,73 @@ section('Saving with paths, mid-walk');
   for (let i = 0; i < ticks(60); i++) { a.step(); b.step(); }
   check(state(a) === state(b), 'and both games carry on identically');
   check(loadSave({ ...makeSave(a), v: 3 }) === null, 'saves from the road version are not replayed');
+}
+
+section('Wild food');
+{
+  for (const seed of [20261212, 1, 777, 4242]) {
+    const w = new World(seed);
+    const m = w.map;
+    const hq = w.hq();
+    const cells = [...m.plants.keys()].filter((i) => m.plants[i]);
+    const near = cells.filter((i) => w.territory.ownerAt(i % m.width, (i / m.width) | 0) === 1).length;
+    const kinds = new Set(cells.map((i) => m.plants[i]));
+    const apples = cells.filter((i) => m.plants[i] === APPLE);
+    check(near >= START_FRUIT && [APPLE, BERRY, PUMPKIN, MELON].every((k) => kinds.has(k)),
+      `seed ${seed}: all four kinds grow, ${near} plants on the starting land`);
+    check(cells.every((i) => m.terrain[i] === GRASS && !m.trees[i] && !m.rocks[i] && !w.occupancy.has(i)), `seed ${seed}: plants keep to free grass`);
+    check(apples.every((i) => Math.max(Math.abs((i % m.width) - hq.x), Math.abs(((i / m.width) | 0) - hq.y)) > 5),
+      `seed ${seed}: no apple tree crowds the headquarters`);
+  }
+
+  const w = new World(20261212);
+  const m = w.map;
+  const hq = w.hq();
+  const run = (n) => { for (let i = 0; i < n; i++) w.step(); };
+  const spot = findSpot(w, 'forager');
+  check(!!spot, 'a forager fits near the start');
+  w.queue({ type: 'place', building: 'forager', x: spot[0], y: spot[1] });
+  run(ticks(120));
+  check((w.stats.fruit || 0) >= 2 && w.stats.fruit % 2 === 0, `a forager brings fruit two at a time (${w.stats.fruit || 0})`);
+  const picked = [...w.plantTimers.keys()][0];
+  check(picked !== undefined && !m.ripe[picked] && m.plants[picked], 'a picked plant stays, bare');
+  const hut = w.buildings.find((b) => b.player === 1 && b.typeId === 'forager');
+  demolish(w, hut.id); // so nobody picks it again
+  run(REGROW_TICKS);
+  check(m.ripe[picked] === 1, 'and ripens again');
+
+  // building clears a bush, but not an apple tree
+  let cell = -1;
+  for (let y = hq.y - 6; y <= hq.y + 6 && cell < 0; y++) {
+    for (let x = hq.x - 6; x <= hq.x + 6; x++) if (!w.canPlace('house', x, y)) { cell = m.idx(x, y); break; }
+  }
+  m.plants[cell] = APPLE;
+  check(w.canPlace('house', cell % m.width, (cell / m.width) | 0) !== '', 'an apple tree is in the way');
+  m.plants[cell] = BERRY;
+  check(w.place('house', cell % m.width, (cell / m.width) | 0) === '' && !m.plants[cell], 'a bush is cleared by building');
+
+  // a farmer with nothing to reap or sow picks one fruit
+  const f = new World(20261212);
+  const farmSpot = findSpot(f, 'farm');
+  f.queue({ type: 'place', building: 'farm', x: farmSpot[0], y: farmSpot[1] });
+  for (let i = 0; i < ticks(60); i++) f.step();
+  const farm = f.buildings.find((b) => b.player === 1 && b.typeId === 'farm');
+  const target = f.map.idx(farm.x + 2, farm.y + 2);
+  const bare = farm.def;
+  farm.def = { ...bare, maxFields: 0 };
+  f.map.plants[target] = BERRY;
+  f.map.ripe[target] = 1;
+  f.map.trees[target] = f.map.rocks[target] = f.map.fields[target] = 0;
+  const had = f.stats.fruit || 0;
+  for (let i = 0; i < ticks(90); i++) f.step();
+  check((f.stats.fruit || 0) > had, 'an idle farmer picks wild fruit');
+
+  const a = new World(777);
+  const s = findSpot(a, 'forager');
+  a.queue({ type: 'place', building: 'forager', x: s[0], y: s[1] });
+  for (let i = 0; i < ticks(90); i++) a.step();
+  const b = loadSave(JSON.parse(JSON.stringify(makeSave(a))));
+  check(checksum(a) === checksum(b) && a.map.ripe.join() === b.map.ripe.join(), 'a save with picked plants loads the same game');
 }
 
 finish('sim');

@@ -6,6 +6,7 @@
 import { S } from '../sim/settler.js';
 import { diamond } from './iso.js';
 import { sprite, stamp } from './sprites.js';
+import { APPLE, BERRY, MELON, WHEAT, FLOWERS, MUSHROOMS, REEDS, LILY } from '../sim/map.js';
 
 const TAU = Math.PI * 2;
 
@@ -184,6 +185,145 @@ export function drawTree(ctx, px, py, logs, cx, cy) {
   const bx = px + hash01(cx, cy, 1) * 12 - 6;
   const by = py + hash01(cx, cy, 2) * 6 - 3;
   stamp(ctx, spr, bx, by);
+}
+
+// --- Wild plants and scenery ------------------------------------------------------
+function appleBody(c, ripe, v) {
+  softShadow(c, 3, 1, 14, 5, 0.34);
+  poly(c, [[-2.6, 0.5], [-1.6, -13], [1.6, -13], [2.6, 0.5]], 'rgb(112,76,44)');
+  line(c, 0, -10, -5, -17, 'rgb(96,64,36)', 1.8);
+  line(c, 0, -11, 5, -18, 'rgb(96,64,36)', 1.8);
+  // a low round crown, paler than the forest trees
+  const dark = [0.22, 0.42, 0.16];
+  const light = [0.52, 0.74, 0.3];
+  blob(c, -7, -18, 8, light, dark);
+  blob(c, 7, -18.5, 8, light, dark);
+  blob(c, 0, -16, 8.5, light, dark);
+  blob(c, 0, -24, 9, lighten(light, 0.12), dark);
+  for (let k = 0; k < 9; k++) {
+    const x = (hash01(v, k, 201) - 0.5) * 22;
+    const y = -20 + (hash01(v, k, 202) - 0.5) * 13;
+    if (!ripe) {
+      if (k < 4) circle(c, x, y, 1.1, 'rgb(246,232,236)'); // blossom after picking
+      continue;
+    }
+    circle(c, x, y, 2.4, 'rgb(196,34,30)');
+    circle(c, x - 0.7, y - 0.8, 0.8, 'rgb(255,170,150)');
+  }
+}
+
+function berryBody(c, ripe, v) {
+  softShadow(c, 1, 2, 12, 4.4, 0.3);
+  const dark = [0.08, 0.26, 0.16];
+  const light = [0.2, 0.5, 0.28];
+  blob(c, -6, -3, 5.6, light, dark);
+  blob(c, 6, -3, 5.6, light, dark);
+  blob(c, 0, -6, 7, lighten(light, 0.1), dark);
+  blob(c, 1, -1, 5, light, dark);
+  if (!ripe) return;
+  for (let k = 0; k < 10; k++) {
+    const x = (hash01(v, k, 211) - 0.5) * 18;
+    const y = -4 + (hash01(v, k, 212) - 0.5) * 9;
+    circle(c, x, y, 1.6, 'rgb(96,36,150)');
+    circle(c, x - 0.5, y - 0.5, 0.6, 'rgb(212,170,255)');
+  }
+}
+
+/** Pumpkins and melons: a vine with leaves along the ground, and the fruit on it. */
+function vineBody(c, melon, ripe, v) {
+  c.strokeStyle = 'rgb(70,112,42)';
+  c.lineWidth = 1.2;
+  c.beginPath();
+  c.moveTo(-15, 1);
+  c.bezierCurveTo(-7, -7, -1, 8, 6, 0);
+  c.bezierCurveTo(9, -4, 13, -2, 16, -5);
+  c.stroke();
+  for (const [x, y] of [[-13, -1], [-4, -5], [3, 5], [13, -5], [-9, 5]]) {
+    ellipse(c, x, y, 4.2, 2.6, 'rgb(78,138,52)');
+    line(c, x - 2.5, y, x + 2.5, y, 'rgba(190,230,140,0.6)', 0.7);
+  }
+  const spots = [[-5, 1, 1], [8, 2, 0.8], [1 + v, -5, 0.65]];
+  for (const [x, y, s] of spots) {
+    if (!ripe) {
+      circle(c, x, y, 1.6, melon ? 'rgb(250,240,150)' : 'rgb(246,190,40)'); // flowers
+      continue;
+    }
+    softShadow(c, x + 1, y + 3 * s, 8 * s, 3 * s, 0.3);
+    if (melon) {
+      ellipse(c, x, y, 8.6 * s, 6.4 * s, 'rgb(22,58,34)'); // dark edge, to stand out on grass
+      ellipse(c, x, y, 7.8 * s, 5.6 * s, 'rgb(44,112,62)');
+      for (const k of [-4, 0, 4]) ellipse(c, x + k * s, y, 0.7 * s, (k ? 4.4 : 5.4) * s, 'rgb(150,200,110)');
+      ellipse(c, x - 2.5 * s, y - 2.8 * s, 2.2 * s, 1.1 * s, 'rgba(235,255,215,0.75)'); // shine
+    } else {
+      ellipse(c, x, y, 7 * s, 5 * s, 'rgb(214,106,18)');
+      ellipse(c, x, y, 4.4 * s, 5 * s, 'rgb(240,134,28)');
+      ellipse(c, x, y, 1.8 * s, 5 * s, 'rgb(252,162,52)');
+      line(c, x, y - 4.6 * s, x + 1.4, y - 7 * s, 'rgb(84,104,40)', 1.6);
+    }
+  }
+}
+
+export function drawPlant(ctx, px, py, kind, ripe, cx, cy) {
+  const v = Math.floor(hash01(cx, cy, 13) * 3);
+  const spr = sprite(`plant${kind}${ripe ? 1 : 0}${v}`, 22, 38, 12, (c) => {
+    if (kind === APPLE) appleBody(c, ripe, v);
+    else if (kind === BERRY) berryBody(c, ripe, v);
+    else vineBody(c, kind === MELON, ripe, v);
+  });
+  stamp(ctx, spr, px + hash01(cx, cy, 14) * 8 - 4, py + hash01(cx, cy, 15) * 4 - 2);
+}
+
+function decorBody(c, kind, v) {
+  const at = (k, w, h) => [(hash01(v, k, 221) - 0.5) * w, (hash01(v, k, 222) - 0.5) * h];
+  if (kind === WHEAT) {
+    // loose golden tufts on the grass, with no tilled soil under them
+    for (let k = 0; k < 5; k++) {
+      const [x, y] = at(k, 30, 13);
+      for (const lean of [-3, 0, 3]) {
+        line(c, x, y, x + lean, y - 9, 'rgb(186,156,66)', 0.9);
+        ellipse(c, x + lean, y - 10, 1.1, 2.4, 'rgb(240,208,100)');
+      }
+    }
+  } else if (kind === FLOWERS) {
+    const colors = ['#f06292', '#ffd54f', '#ffffff', '#9575cd'];
+    for (let k = 0; k < 6; k++) {
+      const [x, y] = at(k, 26, 12);
+      line(c, x, y, x, y - 4, 'rgb(64,120,44)', 0.9);
+      circle(c, x, y - 5, 2.1, colors[(v + (k % 2)) % 4]);
+      circle(c, x, y - 5, 0.8, '#c77d12');
+    }
+  } else if (kind === MUSHROOMS) {
+    for (let k = 0; k < 3; k++) {
+      const [x, y] = at(k, 22, 10);
+      const s = 1 - k * 0.18;
+      rect(c, x - 1.4 * s, y - 4 * s, 2.8 * s, 4 * s, 'rgb(238,228,206)');
+      ellipse(c, x, y - 4.6 * s, 4.4 * s, 2.6 * s, 'rgb(184,52,40)');
+      circle(c, x - 1.5 * s, y - 5.2 * s, 0.7 * s, '#fff');
+      circle(c, x + 1.6 * s, y - 4.6 * s, 0.6 * s, '#fff');
+    }
+  } else if (kind === REEDS) {
+    for (let k = 0; k < 9; k++) {
+      const [x, y] = at(k, 24, 10);
+      const h = 9 + hash01(v, k, 223) * 8;
+      line(c, x, y, x + (x > 0 ? 2 : -2), y - h, 'rgb(96,134,56)', 1.2);
+      if (k % 3 === 0) ellipse(c, x + (x > 0 ? 2 : -2), y - h, 1.5, 3.2, 'rgb(122,78,40)');
+    }
+  } else if (kind === LILY) {
+    for (let k = 0; k < 3; k++) {
+      const [x, y] = at(k, 28, 12);
+      ellipse(c, x, y, 5.4 - k, 2.8 - k * 0.4, 'rgb(62,138,74)');
+      line(c, x, y, x + 5 - k, y - 1, 'rgba(20,60,50,0.8)', 1);
+      if (k === 0) {
+        circle(c, x - 1, y - 1.6, 2, '#f8bbd0');
+        circle(c, x - 1, y - 2, 0.8, '#ffd54f');
+      }
+    }
+  }
+}
+
+export function drawDecor(ctx, px, py, kind, cx, cy) {
+  const v = Math.floor(hash01(cx, cy, 16) * 3);
+  stamp(ctx, sprite(`decor${kind}${v}`, 20, 22, 10, (c) => decorBody(c, kind, v)), px, py);
 }
 
 function stone(c, x, y, r, seed) {
@@ -530,6 +670,15 @@ export function goodBody(c, good) {
       }
       break;
     }
+    case 'fruit': {
+      softShadow(c, 0, 3.6, 7.6, 2.6, 0.28);
+      circle(c, -2.4, 0.6, 4, 'rgb(196,34,30)');
+      circle(c, 3.2, 1.4, 3.4, 'rgb(240,134,28)');
+      circle(c, -3.6, -0.8, 1.2, 'rgb(255,170,150)');
+      line(c, -2.4, -3, -1.6, -5.6, 'rgb(96,64,36)', 1.2);
+      ellipse(c, 0.8, -5, 2.4, 1.3, 'rgb(90,160,60)');
+      break;
+    }
     case 'iron_tool':
     case 'copper_tool': {
       const metal = good === 'copper_tool' ? 'rgb(212,112,56)' : 'rgb(150,156,168)';
@@ -555,6 +704,7 @@ let viewer = 1; // whose screen this is: their settlers are coloured by trade, t
 export const setViewer = (player) => { viewer = player; };
 export const ROLE_COLORS = {
   weaponsmith: [0.4, 0.4, 0.46],
+  forager: [0.6, 0.3, 0.55],
   trainer: [0.55, 0.2, 0.2],
   woodcutter: [0.24, 0.48, 0.24],
   forester: [0.45, 0.66, 0.3],
@@ -678,6 +828,10 @@ function drawHat(ctx, x, y, role) {
       ellipse(ctx, x, y - 2.4, 6, 2, css([0.85, 0.78, 0.5]));
       ellipse(ctx, x, y - 4, 3.4, 2.2, css([0.9, 0.84, 0.56]));
       break;
+    case 'forager':
+      poly(ctx, [[x - 5, y - 1.5], [x, y - 7], [x + 5, y - 1.5]], css([0.62, 0.3, 0.5]));
+      circle(ctx, x + 3, y - 5, 1.6, 'rgb(196,34,30)');
+      break;
     case 'farmer':
       ellipse(ctx, x, y - 2.4, 7, 2.2, css([0.9, 0.8, 0.45]));
       ellipse(ctx, x, y - 4, 3.2, 2, css([0.94, 0.86, 0.5]));
@@ -727,6 +881,7 @@ export const STYLES = {
   forester: { hw: 20, h: 15, roof: 15, wall: [0.68, 0.52, 0.33], roofCol: [0.24, 0.56, 0.32], tex: 'plank' },
   stonecutter: { hw: 22, h: 16, roof: 14, wall: [0.68, 0.68, 0.68], roofCol: [0.34, 0.38, 0.5], tex: 'stone' },
   sawmill: { hw: 26, h: 18, roof: 18, wall: [0.72, 0.56, 0.35], roofCol: [0.68, 0.3, 0.18], tex: 'plank' },
+  forager: { hw: 20, h: 14, roof: 15, wall: [0.66, 0.5, 0.32], roofCol: [0.56, 0.3, 0.46], tex: 'plank' },
   fisher: { hw: 20, h: 14, roof: 14, wall: [0.62, 0.56, 0.5], roofCol: [0.3, 0.46, 0.6], tex: 'plank' },
   farm: { hw: 28, h: 15, roof: 16, wall: [0.72, 0.3, 0.24], roofCol: [0.82, 0.7, 0.34], tex: 'plank' },
   mill: { hw: 20, h: 26, roof: 12, wall: [0.86, 0.82, 0.74], roofCol: [0.52, 0.34, 0.24], tex: 'stone' },
@@ -1024,6 +1179,14 @@ function buildingBody(c, typeId) {
     for (const [x, y] of [[-hw - 3, 5], [-hw + 4, 9]]) {
       poly(c, [[x - 2.5, y - 3], [x + 2.5, y - 3], [x + 1.8, y + 1], [x - 1.8, y + 1]], 'rgb(150,90,50)');
       blob(c, x, y - 6.5, 4, [0.45, 0.78, 0.35], [0.16, 0.45, 0.2]);
+    }
+  }
+  if (typeId === 'forager') {
+    // two baskets of the day's picking
+    for (const [x, y] of [[-hw - 4, 6], [hw + 7, 5]]) {
+      for (const dx of [-3, 2, 0]) drawGood(c, x + dx, y - 5, 'fruit');
+      poly(c, [[x - 6, y - 4], [x + 6, y - 4], [x + 4, y + 2], [x - 4, y + 2]], 'rgb(160,112,58)');
+      line(c, x - 6, y - 4, x + 6, y - 4, 'rgb(96,64,36)', 1.4);
     }
   }
   if (typeId === 'fisher') {

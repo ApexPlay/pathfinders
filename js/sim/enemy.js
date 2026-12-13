@@ -125,7 +125,7 @@ export function needs(world) {
   const built = (type) => enemyBuildings(world, type).some((b) => b.constructed);
   // shortages, once the town has the basics to be short of
   if (built('sawmill') && stock('plank') < 6) { want('woodcutter', 5); want('forester', 3); }
-  if (built('hunter') && FOODS.reduce((n, g) => n + stock(g), 0) === 0 && world.tick > 3000) { want('fisher', 2); want('hunter', 2); }
+  if (built('hunter') && FOODS.reduce((n, g) => n + stock(g), 0) === 0 && world.tick > 3000) { want('fisher', 2); want('hunter', 2); want('forager', 2); }
   // (a house only from stone it can spare: rocks run out, and the army needs stone too)
   if (hq && stock('stone') >= 12 && world.population(2) >= world.maxSettlers(2) - 3) want('house', 2);
   // defence, once it can bake the bread archers need
@@ -219,6 +219,7 @@ function hasResource(world, def, cx, cy) {
       if (def.resource === 'tree' && m.trees[i]) n++;
       if (def.resource === 'rock' && m.rocks[i]) n++;
       if (def.resource === 'game' && m.game[i]) n++;
+      if (def.resource === 'fruit' && m.plants[i]) n++;
       if (def.resource === 'fish' && m.isClear(i) && m.nextToFish(x, y)) n++;
     }
   }
