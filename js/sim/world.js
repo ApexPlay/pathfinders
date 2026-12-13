@@ -13,9 +13,10 @@
 //   7. unused paths slowly grow over
 import { BUILDINGS, STORE_GROUPS, GOODS, FOODS, BREAD_DIG_TIME, TOOLS, COPPER_TOOL_TIME, needsTool, recipesOf, troopOf, staysAtHq, MOUNTS, MOUNT_PARTS } from '../data.js';
 import { Rng } from './rng.js';
-import { GameMap, MOUNTAIN, APPLE } from './map.js';
+import { GameMap, GRASS, MOUNTAIN, APPLE } from './map.js';
 import { Pathfinder } from './pathfinding.js';
 import { Territory } from './territory.js';
+import { carveRivers, HOME_CLEAR } from './river.js';
 import { Building, BUILD_TICKS, OUTPUT_CAP, cnt, add } from './building.js';
 import { Settler, S } from './settler.js';
 import { runDispatcher } from './dispatcher.js';
@@ -32,6 +33,7 @@ const FREE_SETTLERS = 14; // beyond this, every new settler eats one food
 const SPAWN_EVERY = 60;
 export const REGROW_TICKS = 1200; // a picked wild plant is ripe again after 2 minutes
 export const MAP_SIZE = 72;
+export const WATERED_GROWTH = 0.7; // of the usual time, for a field near water
 export const COOP_SIZE = 81; // three towns need a bigger island
 export const SPARE_TOOL_TICKS = 1200; // with no tool anywhere, the headquarters forges one in 2 minutes
 
@@ -98,6 +100,7 @@ export class World {
     if (versus) this._addHeadquarters(2, rival);
     if (this.coop) this._addHeadquarters(3, rival);
     if (!versus) placeEnemy(this);
+    this._carveRivers();
     const startOf = (player) => {
       const hq = this.hq(player);
       return {
@@ -122,6 +125,16 @@ export class World {
       if (hq) this.map.ensureRocks(this.seed, hq.cell, (x, y) => this.territory.ownerAt(x, y) === hq.player);
     }
     this.map.placePlants(this.seed, starts);
+  }
+
+  /** Rivers come once the towns are settled, so they keep well clear of all of them. */
+  _carveRivers() {
+    const keep = this.buildings.map((b) => ({ x: b.x, y: b.y, r: this.hqIds.includes(b.id) ? HOME_CLEAR : 3 }));
+    carveRivers(this.map, this.seed, keep);
+    const m = this.map;
+    for (let i = 0; i < m.river.length; i++) {
+      if (m.river[i] || m.ford[i]) this.paths.setBlocked(i, m.terrain[i] !== GRASS);
+    }
   }
 
   _addHeadquarters(player, cell) {
@@ -288,6 +301,7 @@ export class World {
       if (m.trees[i] > 0 || m.rocks[i] > 0 || m.fields[i] > 0 || m.plants[i] === APPLE) return 'Trees, rocks or fields are in the way';
       if (this.territory.ownerAt(cx, cy) !== player) return 'Outside your territory';
     }
+    if (def.onRiver && !this._riverBy(x, y).length) return 'Goes on a river bank';
     const cell = m.idx(x, y);
     for (const s of this.settlers) {
       if (s.cell === cell || s.toCell === cell) return 'Someone is standing there';
@@ -319,6 +333,8 @@ export class World {
     const W = this.map.width;
     const b = new Building(this.buildings.length, typeId, BUILDINGS[typeId], cell % W, (cell / W) | 0, W);
     if (b.def.deposit) b.rich = this.map.rich[cell] === 1;
+    // which way the river is on screen, so a water wheel is drawn on that side
+    if (b.def.onRiver) b.wheelSide = this._riverBy(b.x, b.y).reduce((n, [dx, dy]) => n + dx - dy, 0) < 0 ? -1 : 1;
     this.buildings.push(b);
     this.occupancy.set(b.cell, b.id);
     this.occupancy.set(b.door, b.id);
@@ -329,6 +345,20 @@ export class World {
     this._clearPlants(b.door);
     this.buildingsVersion++;
     return b;
+  }
+
+  /** Open river water next to a building at (x, y), as offsets from it. */
+  _riverBy(x, y) {
+    const m = this.map;
+    const out = [];
+    for (let dy = -1; dy <= 2; dy++) {
+      for (let dx = -1; dx <= 2; dx++) {
+        if (!m.inBounds(x + dx, y + dy)) continue;
+        const i = m.idx(x + dx, y + dy);
+        if (m.river[i] && !m.ford[i]) out.push([dx, dy]);
+      }
+    }
+    return out;
   }
 
   /** So that running out of tools can never leave you stuck: new workers need one, and so does the Toolsmith. */
@@ -739,7 +769,7 @@ export class World {
       if (s.retired) continue;
       if (s.isMoving()) {
         const cell = s.cell;
-        s.advance(this.wear);
+        s.advance(this.wear, this.map.ford);
         if (s.cell !== cell) this._tread(s.cell);
         if (s.isMoving()) continue;
       }
@@ -850,7 +880,8 @@ export class World {
       this._clearPlants(cell);
       m.fields[cell] = 1;
       this.wear.clear(cell);
-      this.fieldTimers.set(cell, b.def.growTicks);
+      // crops near water ripen sooner
+      this.fieldTimers.set(cell, m.watered(cell) ? Math.round(b.def.growTicks * WATERED_GROWTH) : b.def.growTicks);
     }
     m.version++;
   }

@@ -74,7 +74,7 @@ export class Minimap {
       for (let x = 0; x < map.width; x++) {
         const i = map.idx(x, y);
         const t = map.terrain[i];
-        g.fillStyle = t === WATER ? '#2f5f87' : t !== GRASS ? '#8b8378' : map.trees[i] ? '#3d6b34' : '#7ea653';
+        g.fillStyle = map.ford[i] ? '#d9c48c' : t === WATER ? '#2f5f87' : t !== GRASS ? '#8b8378' : map.trees[i] ? '#3d6b34' : '#7ea653';
         g.fillRect(x, y, 1, 1);
         const who = territory.ownerAt(x, y);
         if (!who || t === WATER) continue;

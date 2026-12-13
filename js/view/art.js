@@ -1143,6 +1143,7 @@ export const STYLES = {
   forager: { hw: 20, h: 14, roof: 15, wall: [0.66, 0.5, 0.32], roofCol: [0.56, 0.3, 0.46], tex: 'plank' },
   fisher: { hw: 20, h: 14, roof: 14, wall: [0.62, 0.56, 0.5], roofCol: [0.3, 0.46, 0.6], tex: 'plank' },
   farm: { hw: 28, h: 15, roof: 16, wall: [0.72, 0.3, 0.24], roofCol: [0.82, 0.7, 0.34], tex: 'plank' },
+  water_mill: { hw: 22, h: 20, roof: 16, wall: [0.74, 0.68, 0.58], roofCol: [0.24, 0.4, 0.52], tex: 'stone' },
   mill: { hw: 20, h: 32, roof: 12, wall: [0.86, 0.82, 0.74], roofCol: [0.52, 0.34, 0.24], tex: 'stone' },
   bakery: { hw: 22, h: 16, roof: 15, wall: [0.76, 0.5, 0.4], roofCol: [0.46, 0.28, 0.2], tex: 'stone' },
   pig_farm: { hw: 24, h: 13, roof: 13, wall: [0.58, 0.42, 0.28], roofCol: [0.74, 0.44, 0.44], tex: 'plank' },
@@ -1660,6 +1661,7 @@ export function drawBuildingStill(ctx, typeId) {
   stamp(ctx, buildingSprite(typeId, false), 0, 0);
   const a = anchorsOf(typeId);
   if (typeId === 'mill') drawSails(ctx, a.sails[0], a.sails[1], false, Math.PI / 4 / 0.35);
+  if (typeId === 'water_mill') drawWheel(ctx, STYLES.water_mill.hw, 0, false, 0);
   if (typeId === 'sawmill') drawSaw(ctx, a.saw[0], a.saw[1], false, 0);
 }
 
@@ -1689,6 +1691,9 @@ export function drawBuilding(ctx, x, y, b, t, selected) {
       break;
     case 'sawmill':
       drawSaw(ctx, x + a.saw[0], y + a.saw[1], b.workTimer > 0, t);
+      break;
+    case 'water_mill':
+      drawWheel(ctx, x + (b.wheelSide || 1) * hw * 1.05, y, b.workTimer > 0, t);
       break;
     case 'mill':
       drawSails(ctx, x + a.sails[0], y + a.sails[1], b.workTimer > 0, t);
@@ -1769,6 +1774,32 @@ function drawSails(ctx, x, y, working, t) {
       [x + Math.cos(a) * 7 + nx, y + Math.sin(a) * 4 + ny]], 'rgba(244,240,226,0.92)');
   }
   circle(ctx, x, y, 2.4, css([0.35, 0.24, 0.12]));
+}
+
+/** A wooden wheel in a mill race beside the wall; it turns while the miller works. */
+function drawWheel(ctx, x, y, working, t) {
+  ellipse(ctx, x, y + 9, 13, 5.5, 'rgb(72,138,166)');
+  const turn = working ? t * 1.8 : 0;
+  const rim = (r, color, width) => {
+    ctx.strokeStyle = color;
+    ctx.lineWidth = width;
+    ctx.beginPath();
+    ctx.ellipse(x, y - 3, r * 0.68, r, 0, 0, Math.PI * 2);
+    ctx.stroke();
+  };
+  for (let k = 0; k < 8; k++) {
+    const a = turn + k * Math.PI / 4;
+    const ex = x + Math.cos(a) * 9.5;
+    const ey = y - 3 + Math.sin(a) * 14;
+    line(ctx, x, y - 3, ex, ey, 'rgb(122,82,44)', 1.6);
+    line(ctx, ex - 2.5, ey, ex + 2.5, ey, 'rgb(150,104,58)', 3);
+  }
+  rim(14, 'rgb(96,62,32)', 2.6);
+  rim(9, 'rgb(96,62,32)', 1.4);
+  circle(ctx, x, y - 3, 2.2, 'rgb(60,40,22)');
+  // water over the foot of the wheel
+  ellipse(ctx, x, y + 11, 11, 3.6, 'rgba(96,170,196,0.85)');
+  if (working) for (let k = 0; k < 3; k++) circle(ctx, x - 7 + k * 7, y + 8 + Math.sin(t * 9 + k * 2) * 1.6, 1.3, 'rgba(255,255,255,0.8)');
 }
 
 function drawSmoke(ctx, x, y, t, seed, gust = 0) {

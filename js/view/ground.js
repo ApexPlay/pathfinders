@@ -309,7 +309,10 @@ export class Ground {
       art.poly(c, diamond(px, py, 1.06), art.css(art.shift(ROCK_C, (art.hash01(x, y, 9) - 0.5) * 0.05)));
     }
     // Pass 2: detail, back to front so peaks overlap what is behind them.
-    for (const [x, y, px, py] of tiles) this._detail(c, map, x, y, px, py);
+    for (const [x, y, px, py] of tiles) {
+      if (map.ford[map.idx(x, y)]) this._ford(c, x, y, px, py);
+      else this._detail(c, map, x, y, px, py);
+    }
     c.restore();
     return { canvas, used: 0 };
   }
@@ -324,6 +327,27 @@ export class Ground {
     else {
       this._mountain(c, x, y, px, py, map);
       if (map.deposits[i]) this._seam(c, x, y, px, py, map.deposits[i], map.rich[i]);
+    }
+  }
+
+  /** A ford: the river running shallow over sand, with stepping stones. */
+  _ford(c, x, y, px, py) {
+    art.poly(c, diamond(px, py, 1.08), art.css(art.mix(SHALLOW_WATER, SAND, 0.55)));
+    for (let k = 0; k < 6; k++) {
+      const h = (s) => art.hash01(x, y, s + k * 7);
+      const u = h(201) - 0.5;
+      const v = h(202) - 0.5;
+      const sx = px + (u - v) * TILE_W * 0.42;
+      const sy = py + (u + v) * TILE_H * 0.42;
+      const r = 3 + h(203) * 2.6;
+      c.fillStyle = 'rgba(20,50,70,0.35)';
+      c.beginPath();
+      c.ellipse(sx, sy + 1.4, r + 0.8, r * 0.55, 0, 0, 6.283);
+      c.fill();
+      c.fillStyle = art.css(art.shift([0.78, 0.74, 0.66], (h(204) - 0.5) * 0.14));
+      c.beginPath();
+      c.ellipse(sx, sy, r, r * 0.52, 0, 0, 6.283);
+      c.fill();
     }
   }
 
@@ -515,8 +539,8 @@ export class Ground {
   _peak(x, y, map) {
     const w = 0.72 + art.hash01(x, y, 30) * 0.66;
     let peakH = 16 + art.hash01(x, y, 7) ** 1.4 * 46;
-    // stay low in front of ore, so it isn't hidden
-    if (map && [[-1, 0], [0, -1], [-1, -1]].some(([dx, dy]) => map.inBounds(x + dx, y + dy) && map.deposits[map.idx(x + dx, y + dy)])) peakH = Math.min(peakH, 24);
+    // stay low in front of ore and rivers, so they aren't hidden
+    if (map && [[-1, 0], [0, -1], [-1, -1]].some(([dx, dy]) => map.inBounds(x + dx, y + dy) && (map.deposits[map.idx(x + dx, y + dy)] || map.river[map.idx(x + dx, y + dy)]))) peakH = Math.min(peakH, 24);
     const p = toWorld(x, y);
     const ox = p.x + art.hash01(x, y, 31) * 16 - 8;
     const oy = p.y + art.hash01(x, y, 32) * 7 - 3;
