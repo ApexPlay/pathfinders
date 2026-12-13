@@ -42,6 +42,9 @@ export class Roads {
     return b && b.player === 1 ? b.door : cell;
   }
 
+  /** Can a road start or end here? */
+  canEnd(cell) { return this.has(cell) || this._open(cell); }
+
   _open(cell) {
     const w = this.world;
     const m = w.map;
@@ -59,14 +62,17 @@ export class Roads {
     from = this.anchor(from);
     to = this.anchor(to);
     if (from === to) return null;
-    const isEnd = (c) => this.has(c) || this._open(c);
-    if (!isEnd(from) || !isEnd(to)) return null;
+    if (!this.canEnd(from) || !this.canEnd(to)) return null;
     const solid = this.finder.solid;
     for (let i = 0; i < n; i++) solid[i] = this._open(i) ? 0 : 1;
     solid[from] = 0;
     solid[to] = 0;
     const path = this.finder.find(from, to);
-    return path === null ? null : [from, ...path];
+    if (path === null) return null;
+    // a second one-step road between the same two flags would only waste a porter
+    const doubled = path.length === 1 && [...this.segments.values()]
+      .some((s) => s.path.length === 2 && (s.a === from || s.b === from) && (s.a === to || s.b === to));
+    return doubled ? null : [from, ...path];
   }
 
   /** Returns '' when the road was built, otherwise why not. */
@@ -209,6 +215,17 @@ export class Roads {
     return id === undefined ? -1 : id;
   }
 
+  /** True when every stretch on the way from one flag to another has a porter. */
+  staffed(from, to) {
+    let cur = from;
+    while (cur !== to) {
+      const seg = this.segments.get(this.nextSegment(cur, to));
+      if (!seg || seg.porter < 0) return false;
+      cur = seg.a === cur ? seg.b : seg.a;
+    }
+    return true;
+  }
+
   connected(building) {
     return building.id === this.world.hqId || this.distance(building.door, this.world.hq().door) < Infinity;
   }
@@ -219,21 +236,31 @@ export class Roads {
     this.reroute();
   }
 
-  /** Goods that can no longer reach their building are sent to the storehouse instead. */
+  /**
+   * Goods that can no longer reach their building are sent to the storehouse
+   * instead, or put straight back into stock if they can't reach that either.
+   */
   reroute() {
     const w = this.world;
     const hq = w.hq();
+    // false when the good was stranded and has gone back into stock
     const fix = (cell, item) => {
-      if (this.distance(cell, w.buildings[item.to].door) < Infinity || this.distance(cell, hq.door) === Infinity) return;
+      if (this.distance(cell, w.buildings[item.to].door) < Infinity) return true;
       add(w.buildings[item.to].incoming, item.good, -1);
+      if (this.distance(cell, hq.door) === Infinity) {
+        add(hq.stockOut, item.good, 1);
+        return false;
+      }
       add(hq.incoming, item.good, 1);
       item.to = hq.id;
+      return true;
     };
     for (const flag of this.flags.values()) {
       for (let k = flag.queue.length - 1; k >= 0; k--) {
         const item = flag.queue[k];
-        fix(flag.cell, item);
-        if (w.buildings[item.to].door === flag.cell) {
+        if (!fix(flag.cell, item)) {
+          flag.queue.splice(k, 1);
+        } else if (w.buildings[item.to].door === flag.cell) {
           flag.queue.splice(k, 1);
           this._deliver(item);
         }
@@ -244,8 +271,8 @@ export class Roads {
       const s = w.settlers[seg.porter];
       if (!s.carrying) continue;
       const item = { good: s.carrying, to: s.jobTo };
-      fix(seg.a, item);
-      s.jobTo = item.to;
+      if (fix(seg.a, item)) s.jobTo = item.to;
+      else s.carrying = '';
     }
   }
 

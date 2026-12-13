@@ -106,6 +106,7 @@ export class Hud {
 
   showMessage(text) {
     this.message.textContent = text;
+    this.message.style.top = `${$('top').offsetHeight + 8}px`; // the top bar grows on narrow screens
     this.message.style.opacity = '1';
     this.messageLeft = 3;
   }
@@ -145,7 +146,9 @@ export class Hud {
 
   describe(b) {
     const lines = [b.name];
-    if (b.player === 1 && !this.world.roads.connected(b)) lines.push('Not connected to a road. Tap Road, then this building, then the headquarters or a road.');
+    const roads = this.world.roads;
+    if (b.player === 1 && !roads.connected(b)) lines.push('Not connected to a road. Tap Road, then this building, then the headquarters or a road.');
+    else if (b.player === 1 && !roads.staffed(b.door, this.world.hq().door)) lines.push('Its road is waiting for a free settler to carry goods.');
     if (b.player === 2) {
       lines[0] = b.name;
       lines.push(`Defenders: ${this.world.enemyDefenders(b)}. Capture it to take its land.`);

@@ -41,12 +41,19 @@ function tapRoad(cell) {
     world.queue({ type: 'unroad', cell });
     return;
   }
-  const end = world.roads.anchor(cell);
-  if (ui.roadStart < 0) ui.roadStart = end;
+  let end = world.roads.anchor(cell);
+  if (!world.roads.canEnd(end)) {
+    // a tap on a building's roof lands on the cell behind it
+    const front = world.buildingAt(cell + world.map.width + 1);
+    if (front && front.player === 1) end = front.door;
+  }
+  if (!world.roads.canEnd(end)) hud.showMessage("A road can't go there");
+  else if (ui.roadStart < 0) ui.roadStart = end;
   else if (ui.roadStart === end) ui.roadStart = -1;
   else if (world.roads.plan(ui.roadStart, end)) {
     world.queue({ type: 'road', from: ui.roadStart, to: end });
     ui.roadStart = -1;
+    if (speed === 0) hud.showMessage('The road will appear when you press Play');
   } else hud.showMessage("A road can't go there");
 }
 

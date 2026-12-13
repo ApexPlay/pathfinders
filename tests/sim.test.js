@@ -354,6 +354,37 @@ console.log('Determinism and saving');
   check(JSON.stringify(save).length < 5000, `save is small (${JSON.stringify(save).length} bytes)`);
 }
 
+console.log('Stranded goods, unstaffed roads, captured towers');
+{
+  const w = buildTown(20261212);
+  const hq = w.hq();
+  let item = null;
+  for (let i = 0; i < ticks(300) && !item; i++) {
+    w.step();
+    for (const f of w.roads.flags.values()) item = item || f.queue.find((q) => q.to !== w.hqId);
+  }
+  check(!!item, 'a good is waiting at a flag for a workshop');
+  for (const c of [...w.roads.inner.keys(), ...w.roads.flags.keys()]) w.roads.remove(c);
+  const owed = w.buildings.filter((b) => b.player === 1).flatMap((b) => Object.values(b.incoming)).filter((n) => n !== 0);
+  check(owed.length === 0, 'with every road gone, no building still counts on goods');
+
+  const spot = findSpot(w, 'mill');
+  w.place('mill', spot[0], spot[1]);
+  const mill = w.buildings[w.buildings.length - 1];
+  for (const s of w.settlers) if (s.state === S.IDLE) s.state = S.INSIDE; // nobody free to carry
+  connect(w, mill);
+  const queued = w.roads.flags.get(hq.door).queue.length;
+  for (let i = 0; i < ticks(30); i++) w.step();
+  check(w.roads.flags.get(hq.door).queue.length === queued, 'nothing is put on a road that has no porter');
+
+  const m = new World(20261212);
+  const tower = m.buildings.find((b) => b.player === 2 && b.kind === 'military');
+  m.hq().stockOut.soldier = 12;
+  m.queue({ type: 'attack', target: tower.id, count: 8 });
+  for (let i = 0; i < ticks(120); i++) m.step();
+  check(tower.player === 1 && m.roads.flags.has(tower.door), 'a captured tower gets a flag for roads');
+}
+
 console.log('Saving with road edits');
 {
   const a = buildTown(20261212);

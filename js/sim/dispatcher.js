@@ -26,7 +26,7 @@ export function runDispatcher(world) {
   for (const b of world.buildings) {
     if (b.isStorage || b.player !== 1) continue;
     for (const good of Object.keys(b.stockOut)) {
-      while (b.availableOut(good) > 0 && roads.room(b.door) && roads.distance(b.door, store.door) < Infinity) {
+      while (b.availableOut(good) > 0 && roads.room(b.door) && roads.staffed(b.door, store.door)) {
         roads.send(b, store, good);
       }
     }
@@ -60,7 +60,7 @@ function nearestSource(world, good, dest) {
   for (const b of world.buildings) {
     if (b === dest || b.player !== 1 || b.availableOut(good) <= 0 || !world.roads.room(b.door)) continue;
     const d = world.roads.distance(b.door, dest.door);
-    if (d < bestD) {
+    if (d < bestD && world.roads.staffed(b.door, dest.door)) {
       bestD = d;
       best = b;
     }

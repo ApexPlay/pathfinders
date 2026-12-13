@@ -30,9 +30,11 @@ function postBody(c, color = BORDER_C) {
 }
 
 function flagBody(c) {
-  art.softShadow(c, 1, 1, 5, 2, 0.3);
-  art.line(c, 0, 0, 0, -15, art.css([0.3, 0.2, 0.12]), 1.8);
-  art.poly(c, [[0.6, -15], [8, -12.5], [0.6, -10]], '#ffd84a');
+  art.softShadow(c, 1, 1, 6, 2.5, 0.35);
+  art.line(c, 0, 0, 0, -22, art.css([0.3, 0.2, 0.12]), 2.4);
+  const cloth = [[1, -22], [13, -18], [1, -13]];
+  art.poly(c, cloth, '#ffe24a');
+  art.outline(c, cloth, '#3a2a10', 1.2);
 }
 
 export class Renderer {
@@ -277,7 +279,7 @@ export class Renderer {
 
   /** A flag on its pole, with the goods waiting beside it. */
   _drawFlag(ctx, x, y, flag) {
-    stamp(ctx, sprite('roadflag', 10, 20, 5, flagBody), x, y);
+    stamp(ctx, sprite('roadflag', 18, 28, 6, flagBody), x, y);
     flag.queue.slice(0, 8).forEach((item, k) => {
       art.drawGood(ctx, x - 12 + (k % 4) * 8, y + 3 + Math.floor(k / 4) * 6, item.good);
     });
