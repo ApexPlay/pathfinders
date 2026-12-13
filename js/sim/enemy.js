@@ -21,7 +21,7 @@ export const PLAN = [
   'woodcutter', 'woodcutter', 'sawmill', 'forester', 'stonecutter', 'hunter',
   'guard_tower', 'farm', 'house', 'coal_mine', 'copper_mine', 'toolsmith', 'fisher',
   'iron_mine', 'smelter', 'weaponsmith', 'mill', 'bakery', 'barracks',
-  'guard_tower', 'farm', 'horse_stable', 'camel_stable', 'woodcutter', 'forester', 'guard_tower', 'house',
+  'guard_tower', 'farm', 'horse_stable', 'camel_stable', 'carriage_works', 'woodcutter', 'forester', 'guard_tower', 'house',
 ];
 
 // What the stronghold starts with: a little more than you, since it cannot plan ahead.

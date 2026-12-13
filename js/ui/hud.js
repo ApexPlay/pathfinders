@@ -16,7 +16,7 @@ const GROUPS = [
   ['Food', ['fisher', 'hunter', 'farm', 'mill', 'bakery', 'pig_farm', 'butcher']],
   ['Metal', ['coal_mine', 'iron_mine', 'copper_mine', 'gold_mine', 'smelter', 'toolsmith']],
   ['Army', ['weaponsmith', 'barracks', 'guard_tower', 'archery_range', 'watchtower']],
-  ['Transport', ['horse_stable', 'camel_stable']],
+  ['Transport', ['horse_stable', 'camel_stable', 'carriage_works']],
   ['Town', ['house', 'storage']],
 ];
 const FOLDED_KEY = 'settlers-folded-groups';
@@ -358,7 +358,9 @@ export class Hud {
       lines.push('With gold in store, each soldier you send out is paid 1 and fights tougher.');
       lines.push(`Defenders: ${b.garrison.length} militia + ${cnt(b.stockOut, 'soldier')} soldiers`);
       const riding = (kind) => this.world.settlers.filter((s) => !s.retired && s.player === this.world.viewer && s.mount === kind).length;
-      if (riding('horse') || riding('camel')) lines.push(`Carriers riding: ${riding('horse')} on horses, ${riding('camel')} on camels`);
+      if (riding('horse') || riding('camel') || riding('carriage')) {
+        lines.push(`Carriers riding: ${riding('horse')} on horses, ${riding('camel')} on camels, ${riding('carriage')} driving carriages`);
+      }
     } else if (b.isStorage) {
       const held = Object.entries(b.stockOut).filter(([, n]) => n > 0).map(([g, n]) => `${goodName(g)} ${n}`);
       lines.push('Keeps surplus goods until they are needed.');

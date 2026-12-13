@@ -1,6 +1,6 @@
 // The heart of the economy. Matches goods waiting for pickup with buildings
 // that need them, and gives each delivery to an idle carrier. A carrier takes
-// one item on foot, or several on a horse or camel: all from one building to
+// one item on foot, or several on a horse, camel or carriage: all from one building to
 // one building, though the goods may differ.
 //   1. Construction sites and workshops that are asking for something come first:
 //      sites, then workshops taking turns, the one longest without a delivery
@@ -149,7 +149,7 @@ function nearestSource(world, good, dest, fromStorage) {
 }
 
 // Gives the trip to whichever carrier would move it soonest per item, so a
-// horse or camel is preferred where its room or speed counts. Returns how many
+// mounted carrier is preferred where its room or speed counts. Returns how many
 // of `goods` were taken: 0 if nobody could make the trip.
 function assign(world, idle, src, dst, goods) {
   const cost = (s) => (Math.sqrt(world.dist2(s.cell, src.door)) + 1)

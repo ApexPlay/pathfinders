@@ -59,6 +59,11 @@ maps, text and interface. Never use or trace assets from the original games.
   faster and takes 2 items a trip; a camel rider is 25% faster and takes 3. One
   trip goes from one building to one building, and can mix goods. A rider who
   has to take up a job gives the animal back. The enemy breeds them too.
+- **Carriages:** a **Carriage Works** turns 3 planks and 1 iron into a carriage
+  (it pauses while 2 are waiting). A free carrier hitches it to 2 horses at the
+  headquarters and drives it: a little faster than a lone horse, and 4 items a
+  trip. While a carriage waits for horses, none are handed out to riders, as
+  long as you have a Horse Stable. The enemy builds them too.
 - **Worn paths:** you don't build roads. Dirt trails wear in where settlers walk
   often and grow over again when they fall out of use. Carriers are quicker on
   them (25% on a faint path, 50% on a trail), and everyone leans towards using
