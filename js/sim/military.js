@@ -186,7 +186,7 @@ export function reinforce(world, id) {
 // --- Arriving, fighting, going home -------------------------------------------------
 export function arrive(world, s) {
   const b = world.buildings[s.target];
-  if (!b || b.razed || b.player === s.player || world.result) goHome(world, s);
+  if (!b || b.razed || b.demolished || b.player === s.player || world.result) goHome(world, s);
   else s.state = S.FIGHTING;
 }
 
@@ -232,7 +232,7 @@ function runFights(world) {
   }
   for (const [targetId, att] of groups) {
     const b = world.buildings[targetId];
-    if (b.razed) { for (const a of att) goHome(world, a); continue; }
+    if (b.razed || b.demolished) { for (const a of att) goHome(world, a); continue; }
     const defs = defendersOf(world, b);
     const n = Math.min(att.length, defs.length);
     for (let i = 0; i < n; i++) {

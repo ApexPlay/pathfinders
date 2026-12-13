@@ -30,6 +30,13 @@ function postBody(c, color = BORDER_C) {
   art.circle(c, 0, -9.4, 1.4, art.css([0.95, 0.8, 0.3]));
 }
 
+const DUST_SECONDS = 0.9;
+
+function markForDemolition(c, x, y) {
+  art.poly(c, diamond(x, y, 1.15), 'rgba(255,60,50,0.3)');
+  art.outline(c, diamond(x, y, 1.15), 'rgba(255,60,50,1)', 2.5);
+}
+
 export class Renderer {
   constructor(canvas) {
     this.canvas = canvas;
@@ -45,6 +52,7 @@ export class Renderer {
     this.posts = [];
     this.slow = 0;
     this.lastTime = 0;
+    this.puffs = [];
     this.frameMs = 16;
   }
 
@@ -60,6 +68,7 @@ export class Renderer {
     };
     this.ground.setWorld(world, this.bounds);
     this.territoryVersion = -1;
+    this.puffs = [];
     this.paths.setWorld(world);
   }
 
@@ -121,7 +130,7 @@ export class Renderer {
       items.push([x + y, map.trees[i] > 0 ? TREE : ROCK, i, p.x, p.y]);
     }
     for (const b of world.buildings) {
-      if (b.razed) continue;
+      if (b.razed || b.demolished) continue;
       const p = toWorld(b.x, b.y);
       if (p.x < view.x0 || p.x > view.x1 || p.y < view.y0 || p.y > view.y1) continue;
       items.push([b.x + b.y + 0.2, BUILDING, b, p.x, p.y]);
@@ -147,9 +156,26 @@ export class Renderer {
           break;
         case BUILDING:
           art.drawBuilding(ctx, it[3], it[4], it[2], time, it[2].id === ui.selectedId);
+          if (ui.marked.has(it[2].id)) markForDemolition(ctx, it[3], it[4]);
           break;
         default:
           art.drawSettler(ctx, it[3], it[4], it[2], time);
+      }
+    }
+    this._drawDust(ctx, time);
+  }
+
+  /** A short cloud where a building has just come down. */
+  _drawDust(ctx, time) {
+    for (const d of this.world.dust.splice(0)) this.puffs.push({ ...toWorld(d.x, d.y), start: time });
+    this.puffs = this.puffs.filter((p) => time - p.start < DUST_SECONDS);
+    for (const p of this.puffs) {
+      const t = (time - p.start) / DUST_SECONDS;
+      for (let i = 0; i < 9; i++) {
+        const a = (Math.PI * 2 * i) / 9;
+        const out = 8 + t * 26;
+        art.circle(ctx, p.x + Math.cos(a) * out, p.y - 8 - t * 14 + Math.sin(a) * out * 0.5,
+          7 + t * 8 - (i % 3), `rgba(190,170,140,${(1 - t) * 0.75})`);
       }
     }
   }
@@ -237,7 +263,7 @@ export class Renderer {
     const map = this.world.map;
     if (!c || !map.inBounds(c.x, c.y)) return;
     const p = toWorld(c.x, c.y);
-    let color = 'rgba(255,255,255,0.5)';
+    let color = ui.buildMode === 'demolish' ? 'rgba(255,90,77,0.9)' : 'rgba(255,255,255,0.5)';
     if (BUILDINGS[ui.buildMode]) {
       const ok = this.world.canPlace(ui.buildMode, c.x, c.y) === '';
       color = ok ? 'rgba(102,255,102,0.9)' : 'rgba(255,90,77,0.9)';

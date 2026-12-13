@@ -5,8 +5,10 @@ extends CanvasLayer
 
 signal build_selected(type_id: String)
 signal speed_changed(speed: float)
+signal demolish_confirmed(building_id: int)
 
 const SPEEDS := [1.0, 2.0, 4.0]
+const CONFIRM_SECONDS := 3.0  ## how long a first demolish tap waits for the second
 
 var world: GameWorld
 var selected_building: Building = null
@@ -23,6 +25,10 @@ var _paused := false
 var _buttons := {}
 var _mode := ""
 var _refresh_left := 0.0
+var marked := {}  ## ids of the buildings a second demolish tap would remove
+var _demolish_button: Button
+var _armed_id := -1
+var _armed_left := 0.0
 
 
 func _ready() -> void:
@@ -65,6 +71,12 @@ func _ready() -> void:
 	root.add_child(bottom_box)
 	_info = _make_label()
 	bottom_box.add_child(_info)
+	_demolish_button = _make_button("Demolish", Vector2(160, 56))
+	_demolish_button.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	_demolish_button.modulate = Color(1, 0.55, 0.5)
+	_demolish_button.visible = false
+	_demolish_button.pressed.connect(func() -> void: tap_demolish(selected_building))
+	bottom_box.add_child(_demolish_button)
 	_bottom = PanelContainer.new()
 	bottom_box.add_child(_bottom)
 	var bar := HBoxContainer.new()
@@ -81,6 +93,12 @@ func _ready() -> void:
 		btn.pressed.connect(_on_build_pressed.bind(type_id))
 		bar.add_child(btn)
 		_buttons[type_id] = btn
+	var demolish := _make_button("Demolish\ntap twice", Vector2(120, 78))
+	demolish.add_theme_font_size_override("font_size", 17)
+	demolish.toggle_mode = true
+	demolish.pressed.connect(_on_build_pressed.bind("demolish"))
+	bar.add_child(demolish)
+	_buttons["demolish"] = demolish
 
 
 func _process(delta: float) -> void:
@@ -92,6 +110,16 @@ func _process(delta: float) -> void:
 		_message_left -= delta
 		if _message_left <= 0.0:
 			_message.text = ""
+	if _armed_id >= 0:
+		_armed_left -= delta
+		if _armed_left <= 0.0 or Demolish.check(world, _armed_id) != "":
+			disarm()
+	if selected_building != null and selected_building.demolished:
+		selected_building = null
+	var removable := selected_building != null and Demolish.check(world, selected_building.id) == ""
+	_demolish_button.visible = removable
+	if removable:
+		_demolish_button.text = _confirm_text() if _armed_id == selected_building.id else "Demolish"
 	_refresh_left -= delta
 	if _refresh_left > 0.0:
 		return
@@ -102,7 +130,45 @@ func _process(delta: float) -> void:
 
 ## True when a screen point is over the HUD, so taps there don't hit the map.
 func blocks(p: Vector2) -> bool:
+	if _demolish_button.visible and _demolish_button.get_global_rect().has_point(p):
+		return true
 	return _top.get_global_rect().has_point(p) or _bottom.get_global_rect().has_point(p)
+
+
+## The first tap on a building arms it; a second within a few seconds demolishes it.
+func tap_demolish(b: Building) -> void:
+	if b == null:
+		disarm()
+		return
+	var err := Demolish.check(world, b.id)
+	if err != "":
+		disarm()
+		show_message(err)
+		return
+	if _armed_id == b.id:
+		demolish_confirmed.emit(b.id)
+		disarm()
+		return
+	_armed_id = b.id
+	_armed_left = CONFIRM_SECONDS
+	marked.clear()
+	marked[b.id] = true
+	for other in Demolish.doomed_by(world, b.id):
+		marked[other.id] = true
+	_refresh_left = 0.0
+
+
+func disarm() -> void:
+	_armed_id = -1
+	marked.clear()
+	_refresh_left = 0.0
+
+
+func _confirm_text() -> String:
+	var others := marked.size() - 1
+	if others > 0:
+		return "Confirm: also destroys %d building%s" % [others, "s" if others > 1 else ""]
+	return "Confirm demolish?"
 
 
 func show_message(text: String) -> void:
@@ -152,6 +218,10 @@ func _worker_status(b: Building) -> String:
 
 
 func _hint() -> String:
+	if _mode == "demolish":
+		if _armed_id >= 0:
+			return "  %s Tap the %s again." % [_confirm_text(), world.buildings[_armed_id].display_name()]
+		return "  Tap one of your buildings twice to demolish it. Tap Demolish again to stop."
 	if _mode != "":
 		return "  Tap the map to place a %s. Tap its button again to stop." % BuildingTypes.get_def(_mode).get("name", _mode)
 	return "  Tap a building to see what it's doing. Drag to move, pinch to zoom."
@@ -184,9 +254,19 @@ func _cost_text(def: Dictionary) -> String:
 	return ", ".join(parts)
 
 
+## Puts the demolish tool away (Esc).
+func stop_demolishing() -> void:
+	if _mode == "demolish":
+		_buttons["demolish"].button_pressed = false
+		_on_build_pressed("demolish")
+	else:
+		disarm()
+
+
 func _on_build_pressed(type_id: String) -> void:
 	var on: bool = _buttons[type_id].button_pressed
 	_mode = type_id if on else ""
+	disarm()
 	for id in _buttons:
 		if id != type_id:
 			_buttons[id].button_pressed = false

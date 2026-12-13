@@ -13,7 +13,7 @@ export function runDispatcher(world) {
   const idle = world.idleCarriers();
   if (idle.length === 0) return;
   for (const b of world.buildings) {
-    if (b.player !== 1 || (b.isStorage && b.constructed)) continue;
+    if (b.player !== 1 || b.demolished || (b.isStorage && b.constructed)) continue;
     const wants = wantsOf(b);
     for (const want in wants) {
       let n = wants[want];

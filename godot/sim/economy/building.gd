@@ -19,6 +19,7 @@ var cell: Vector2i
 var door: Vector2i  ## the cell in front of the building where settlers come and go
 var player := 1
 var constructed := false
+var demolished := false  ## torn down; stays in the list so ids don't move
 var build_progress := 0
 var delivered := {}     ## construction materials that have arrived
 var incoming := {}      ## goods a carrier is currently bringing here
@@ -106,7 +107,7 @@ func total_out() -> int:
 
 
 func needs_worker() -> bool:
-	return constructed and def.has("worker") and worker_id == -1
+	return not demolished and constructed and def.has("worker") and worker_id == -1
 
 
 static func count(d: Dictionary, good: String) -> int:

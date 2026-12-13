@@ -10,6 +10,7 @@ func _init() -> void:
 	_test_iso_roundtrip()
 	_test_economy()
 	_test_determinism()
+	_test_demolish()
 	print("")
 	print("ALL TESTS PASSED" if failures == 0 else "%d CHECK(S) FAILED" % failures)
 	quit(failures)
@@ -78,6 +79,35 @@ func _test_determinism() -> void:
 		b.step()
 	_check(a.stats == b.stats and a.map.trees == b.map.trees and a.settlers.size() == b.settlers.size(),
 		"same seed and commands give the same game")
+
+
+func _test_demolish() -> void:
+	print("Demolishing")
+	var w := _build_town(20261212)
+	for i in TICKS(3 * 60):
+		w.step()
+	var mill: Building = null
+	var tower: Building = null
+	for b in w.buildings:
+		if b.type_id == "sawmill":
+			mill = b
+		elif b.type_id == "guard_tower":
+			tower = b
+	var hq := w.headquarters()
+	mill.stock_in = {}
+	mill.stock_out = {}
+	var stone := Building.count(hq.stock_out, "stone")
+	w.queue_command(Commands.demolish(mill.id))
+	w.step()
+	_check(mill.demolished and w.building_at(mill.cell) == null, "the sawmill is gone")
+	_check(Building.count(hq.stock_out, "stone") >= stone + 1, "70% of its stone came back")
+	var land := w.territory.owned_count(1)
+	w.queue_command(Commands.demolish(tower.id))
+	w.queue_command(Commands.demolish(w.hq_id))
+	for i in TICKS(30):
+		w.step()
+	_check(tower.demolished and w.territory.owned_count(1) < land, "losing the tower shrinks the land")
+	_check(not hq.demolished, "the headquarters stays")
 
 
 func TICKS(seconds: int) -> int:

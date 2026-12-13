@@ -27,6 +27,7 @@ var occupancy := {}       ## Vector2i -> building id (building cells and their d
 var reserved_cells := {}  ## Vector2i -> building id (trees, rocks or plots a worker is heading to)
 var commands: Array[Dictionary] = []
 var messages: Array[String] = []
+var dust: Array[Vector2i] = []  ## where buildings just came down, for the view to draw
 var stats := {}           ## good -> total produced so far
 var tick := 0
 var rng := RandomNumberGenerator.new()
@@ -81,6 +82,10 @@ func _apply_commands() -> void:
 		match cmd.get("type", ""):
 			"place":
 				var err := place_building(cmd["building"], cmd["cell"])
+				if err != "":
+					messages.append(err)
+			"demolish":
+				var err := Demolish.apply(self, int(cmd["id"]))
 				if err != "":
 					messages.append(err)
 	commands.clear()
@@ -159,6 +164,8 @@ func _spawn_carriers() -> void:
 
 func _update_buildings() -> void:
 	for b in buildings:
+		if b.demolished:
+			continue
 		if not b.constructed:
 			if b.materials_complete():
 				b.build_progress += 1

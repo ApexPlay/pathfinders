@@ -46,6 +46,14 @@ func set_path(p: Array[Vector2i]) -> void:
 	to_cell = cell if path.is_empty() else path[0]
 
 
+## Halts where the settler stands.
+func stop() -> void:
+	path.clear()
+	step_t = 0
+	from_cell = cell
+	to_cell = cell
+
+
 func is_moving() -> bool:
 	return not path.is_empty()
 

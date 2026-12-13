@@ -139,7 +139,7 @@ function townSpot(world) {
 /** Towers push the border towards you, but never right up to your town. */
 function towerSpot(world) {
   const home = world.hq();
-  const mine = world.buildings.filter((b) => b.player === 1 && b.kind === 'military');
+  const mine = world.buildings.filter((b) => b.player === 1 && b.kind === 'military' && !b.demolished);
   const theirs = world.buildings.filter((b) => b.player === 2 && b.def.territory);
   const d2 = (b, x, y) => (x - b.x) ** 2 + (y - b.y) ** 2;
   const allowed = (x, y) => world.territory.ownerAt(x, y) !== 1

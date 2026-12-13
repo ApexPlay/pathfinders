@@ -19,5 +19,6 @@ export function loadSave(save) {
     w.step();
   }
   w.messages.length = 0;
+  w.dust.length = 0;
   return w;
 }
