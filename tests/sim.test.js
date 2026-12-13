@@ -87,7 +87,7 @@ console.log('Economy (8 minutes of game time)');
     console.log(`    ${b.name}: built=${b.constructed} worker=${b.workerId} in=${JSON.stringify(b.stockIn)} out=${JSON.stringify(b.stockOut)}`);
   }
   console.log(`    produced: ${JSON.stringify(w.stats)}  settlers: ${w.settlers.length}`);
-  check(w.buildings.length === 7, 'all six buildings were placed');
+  check(w.buildings.filter((b) => b.player === 1).length === 7, 'all six buildings were placed (plus the HQ)');
   check(w.buildings.every((b) => b.constructed), 'every construction site was finished');
   check((w.stats.log || 0) >= 10, 'woodcutters cut logs');
   check((w.stats.plank || 0) >= 5, 'sawmill turned logs into planks');
@@ -127,7 +127,7 @@ console.log('Food chain (10 minutes)');
   check(bad !== '', 'cannot build on top of the headquarters');
 }
 
-console.log('Mines, smelter, toolsmith (14 minutes)');
+console.log('Mines, smelter, toolsmith, weaponsmith, barracks (14 minutes)');
 {
   const need = ['coal_mine', 'iron_mine', 'fisher'];
   let w = null;
@@ -137,7 +137,9 @@ console.log('Mines, smelter, toolsmith (14 minutes)');
   }
   check(w !== null, 'found a seed with a mountainside and shore inside the starting land');
   if (w) {
-    const order = ['fisher', 'farm', 'mill', 'bakery', 'coal_mine', 'iron_mine', 'smelter', 'toolsmith'];
+    w.hq().stockOut.plank = 60; // enough to build everything without a lumber industry
+    w.hq().stockOut.stone = 40;
+    const order = ['fisher', 'farm', 'mill', 'bakery', 'coal_mine', 'iron_mine', 'smelter', 'toolsmith', 'weaponsmith', 'barracks'];
     for (const type of order) {
       const spot = findSpot(w, type);
       check(!!spot && w.place(type, spot[0], spot[1]) === '', `placed ${type}`);
@@ -148,7 +150,9 @@ console.log('Mines, smelter, toolsmith (14 minutes)');
     check((w.stats.meals || 0) >= 2, 'miners ate before digging');
     check((w.stats.iron || 0) >= 2, 'smelter made iron');
     check((w.stats.tool || 0) >= 1, 'toolsmith made tools');
-    check(w.buildings.every((b) => !b.def.worker || b.workerId !== -1 || b.kind === 'military'), 'every building got a worker');
+    check((w.stats.sword || 0) >= 1, 'weaponsmith made swords');
+    check((w.stats.soldier || 0) >= 1, 'barracks trained soldiers');
+    check(w.buildings.every((b) => !b.def.worker || b.workerId !== -1), 'every building got a worker');
   }
   const bare = new World(20261212);
   bare.hq().stockOut.tool = 0;
@@ -162,11 +166,72 @@ console.log('Mines, smelter, toolsmith (14 minutes)');
   check(wc.workerId !== -1 && bare.hq().stockOut.tool === 0, 'a tool is used up when a worker starts');
 }
 
+console.log('Military');
+{
+  const w = new World(20261212);
+  const enemyHq = w.buildings[w.enemy.hqId];
+  const towers = w.buildings.filter((b) => b.player === 2 && b.kind === 'military');
+  check(enemyHq.typeId === 'stronghold' && towers.length === 2, 'the enemy has a stronghold and two towers');
+  check(w.territory.ownedCount(2) > 0, 'the enemy owns land');
+  check(w.paths.find(w.hq().door, enemyHq.door) !== null, 'soldiers can walk to the stronghold');
+
+  // attack a tower with plenty of soldiers
+  w.hq().stockOut.soldier = 12;
+  const before = w.territory.ownedCount(1);
+  w.queue({ type: 'attack', target: towers[0].id, count: 8 });
+  for (let i = 0; i < ticks(120); i++) w.step();
+  console.log(`    tower: player ${towers[0].player}, garrison ${JSON.stringify(towers[0].garrison)}, stats ${JSON.stringify(w.stats)}`);
+  check(towers[0].player === 1 && towers[0].claimed, 'eight soldiers captured the enemy tower');
+  check(w.territory.ownedCount(1) > before, 'capturing it gave you its land');
+  check(w.hq().stockOut.soldier >= 3, 'surviving soldiers came home');
+  const alive = w.settlers.filter((s) => !s.retired).length;
+  check(w.population() === alive, 'population counts only living settlers');
+
+  // too few soldiers lose
+  const l = new World(20261212);
+  const lt = l.buildings.filter((b) => b.player === 2 && b.kind === 'military')[0];
+  l.hq().stockOut.soldier = 1;
+  l.queue({ type: 'attack', target: lt.id, count: 1 });
+  for (let i = 0; i < ticks(90); i++) l.step();
+  check(lt.player === 2 && l.hq().stockOut.soldier === 0, 'one soldier cannot take a tower, and is lost');
+
+  // go on to win
+  w.hq().stockOut.soldier = 40;
+  w.queue({ type: 'attack', target: enemyHq.id, count: 20 });
+  for (let i = 0; i < ticks(240); i++) w.step();
+  check(w.result === 'won' && enemyHq.player === 1, 'capturing the stronghold wins the game');
+
+  // enemy raids
+  const r = new World(777);
+  const rt = r.buildings.find((b) => b.id === r.enemy.hqId);
+  r.hq().stockOut.soldier = 0;
+  r.enemy.pool = 6;
+  for (let i = 0; i < 7300 + ticks(60); i++) r.step();
+  check((r.stats.raids || 0) >= 1, 'the enemy launched a raid');
+  check(rt && r.settlers.some((s) => s.player === 2), 'enemy soldiers are on the map');
+  for (let i = 0; i < ticks(120); i++) r.step();
+  console.log(`    raid result: ${r.result || 'not decided'}, militia ${JSON.stringify(r.hq().garrison)}, stats ${JSON.stringify(r.stats)}`);
+
+  // determinism with commands
+  const a = new World(42);
+  const b = new World(42);
+  for (const x of [a, b]) {
+    x.hq().stockOut.soldier = 10;
+    x.queue({ type: 'attack', target: x.buildings.find((q) => q.player === 2 && q.kind === 'military').id, count: 6 });
+  }
+  for (let i = 0; i < ticks(100); i++) { a.step(); b.step(); }
+  check(JSON.stringify(a.stats) === JSON.stringify(b.stats) && a.population() === b.population(), 'fights are deterministic');
+  const save = JSON.parse(JSON.stringify(makeSave(a)));
+  const loaded = loadSave(save);
+  check(loaded.tick === a.tick && loaded.population() === a.population() && loaded.buildings.map((q) => q.player).join() === a.buildings.map((q) => q.player).join(),
+    'a save with attack commands loads the same game');
+}
+
 console.log('Other seeds');
 for (const seed of [1, 42, 777, 123456, 99999]) {
   const w = buildTown(seed);
   for (let i = 0; i < ticks(6 * 60); i++) w.step();
-  check(w.buildings.length === 7 && w.buildings.every((b) => b.constructed) && (w.stats.plank || 0) > 0,
+  check(w.buildings.filter((b) => b.player === 1).length === 7 && w.buildings.every((b) => b.constructed) && (w.stats.plank || 0) > 0,
     `seed ${seed}: town builds and makes planks`);
 }
 

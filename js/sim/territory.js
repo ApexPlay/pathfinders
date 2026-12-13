@@ -23,6 +23,8 @@ export class Territory {
     this.version++;
   }
 
+  clear() { this.owners.fill(0); }
+
   ownerAt(x, y) {
     if (x < 0 || y < 0 || x >= this.width || y >= this.height) return 0;
     return this.owners[y * this.width + x];

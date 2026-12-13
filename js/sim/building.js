@@ -32,7 +32,9 @@ export class Building {
     this.cooldown = 0;
     this.targetCell = -1;
     this.claimed = false;
-    this.noTool = false;
+    this.noTool = false;   // finished, but waiting for a tool (or a soldier) from the headquarters
+    this.needs = '';       // which one: 'tool' or 'soldier'
+    this.garrison = [];    // defenders' hit points (military buildings and the headquarters)
   }
 
   get kind() { return this.def.kind; }

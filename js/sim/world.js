@@ -17,6 +17,7 @@ import { Territory } from './territory.js';
 import { Building, BUILD_TICKS, OUTPUT_CAP, cnt, add } from './building.js';
 import { Settler, S } from './settler.js';
 import { runDispatcher } from './dispatcher.js';
+import { placeEnemy, updateMilitary, attack, reinforce, arrive, retire, DEFENDER_HP, MILITIA } from './military.js';
 
 export const TICKS_PER_SECOND = 10;
 const START_CARRIERS = 10;
@@ -42,6 +43,8 @@ export class World {
     this.history = [];          // every command applied, with its tick (used for saving)
     this.messages = [];
     this.stats = {};            // good -> total produced
+    this.enemy = null;          // set by placeEnemy: { hqId, pool, raids, nextRaid }
+    this.result = '';           // '', 'won' or 'lost'
     this.fieldTimers = new Map(); // cell -> ticks until the crop is ripe
     this.tick = 0;
     this.buildingsVersion = 0;
@@ -49,8 +52,10 @@ export class World {
     hq.constructed = true;
     this.hqId = hq.id;
     for (const good in GOODS) hq.stockOut[good] = GOODS[good].start;
+    hq.garrison = new Array(MILITIA).fill(DEFENDER_HP);
     this.territory.claim(hq.x, hq.y, hq.def.territory, 1);
     for (let i = 0; i < START_CARRIERS; i++) this._spawn(hq.door);
+    placeEnemy(this);
   }
 
   get width() { return this.map.width; }
@@ -72,6 +77,21 @@ export class World {
     if (this.tick % 3 === 0) runDispatcher(this);
     this._updateSettlers();
     this._spawnCarriers();
+    updateMilitary(this);
+  }
+
+  /** Number of defenders in an enemy building, for the HUD. */
+  enemyDefenders(b) { return b.garrison.length; }
+
+  population() { return this.settlers.filter((s) => !s.retired).length; }
+
+  /** Rebuilds who owns what from the headquarters and manned towers (after a capture). */
+  recomputeTerritory() {
+    this.territory.clear();
+    for (const b of this.buildings) {
+      if (!b.constructed || !(b.isStorage || (b.kind === 'military' && b.claimed))) continue;
+      this.territory.claim(b.x, b.y, b.def.territory, b.player);
+    }
   }
 
   // --- Commands ---------------------------------------------------------------
@@ -84,6 +104,12 @@ export class World {
       this.history.push({ t: this.tick, c });
       if (c.type === 'place') {
         const err = this.place(c.building, c.x, c.y);
+        if (err) this.messages.push(err);
+      } else if (c.type === 'attack') {
+        const err = attack(this, c.target, c.count);
+        if (err) this.messages.push(err);
+      } else if (c.type === 'reinforce') {
+        const err = reinforce(this, c.id);
         if (err) this.messages.push(err);
       }
     }
@@ -146,8 +172,8 @@ export class World {
   }
 
   _spawnCarriers() {
-    if (this.tick % SPAWN_EVERY !== 0 || this.settlers.length >= MAX_SETTLERS) return;
-    if (this.settlers.length < FREE_SETTLERS && this.idleCarriers().length < 4) {
+    if (this.tick % SPAWN_EVERY !== 0 || this.population() >= MAX_SETTLERS) return;
+    if (this.population() < FREE_SETTLERS && this.idleCarriers().length < 4) {
       this._spawn(this.hq().door);
       return;
     }
@@ -188,6 +214,7 @@ export class World {
 
   _updateBuildings() {
     for (const b of this.buildings) {
+      if (b.player !== 1) continue; // the enemy's base runs on its own rules (military.js)
       if (!b.constructed) {
         if (b.materialsComplete()) {
           b.buildProgress++;
@@ -212,6 +239,7 @@ export class World {
         case 'military':
           if (b.workerInside && !b.claimed) {
             b.claimed = true;
+            b.garrison = [DEFENDER_HP];
             this.territory.claim(b.x, b.y, b.def.territory, b.player);
             this.messages.push(`${b.name} is manned, your land grows`);
           }
@@ -252,7 +280,8 @@ export class World {
     for (const b of this.buildings) {
       if (!b.needsWorker()) continue;
       const hq = this.hq();
-      b.noTool = needsTool(b.def) && hq.availableOut('tool') <= 0;
+      b.needs = b.kind === 'military' ? 'soldier' : (needsTool(b.def) ? 'tool' : '');
+      b.noTool = !!b.needs && hq.availableOut(b.needs) <= 0;
       if (b.noTool) continue;
       let best = null;
       let bestD = Infinity;
@@ -267,7 +296,7 @@ export class World {
       if (!best) return;
       const p = this.paths.find(best.cell, b.door);
       if (p === null) continue;
-      if (needsTool(b.def)) add(hq.stockOut, 'tool', -1);
+      if (b.needs) add(hq.stockOut, b.needs, -1);
       best.role = b.def.worker;
       best.home = b.id;
       best.state = S.TO_WORKPLACE;
@@ -370,6 +399,7 @@ export class World {
 
   _updateSettlers() {
     for (const s of this.settlers) {
+      if (s.retired) continue;
       if (s.isMoving()) {
         s.advance();
         if (s.isMoving()) continue;
@@ -380,6 +410,12 @@ export class World {
           break;
         case S.TO_DROP:
           this._drop(s);
+          break;
+        case S.ATTACKING:
+          arrive(this, s);
+          break;
+        case S.GOING_HOME:
+          retire(this, s, true);
           break;
         case S.TO_WORKPLACE:
           s.state = S.INSIDE;

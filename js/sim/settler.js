@@ -10,6 +10,9 @@ export const S = {
   TO_RESOURCE: 5,  // worker walking to a tree, rock or planting spot
   WORKING: 6,      // worker chopping, cutting or planting
   RETURNING: 7,    // worker walking home
+  ATTACKING: 8,    // soldier marching on an enemy building
+  FIGHTING: 9,     // soldier fighting at the enemy's door
+  GOING_HOME: 10,  // surviving soldier walking back to the headquarters
 };
 
 export const STEP_TICKS = 3;
@@ -31,6 +34,10 @@ export class Settler {
     this.jobGood = '';
     this.home = -1;
     this.timer = 0;
+    this.player = 1;       // 1 = you, 2 = the enemy
+    this.hp = 0;           // soldiers only
+    this.target = -1;      // building a soldier is attacking
+    this.retired = false;  // gone from the game (dead, or moved into a building)
   }
 
   setPath(p) {

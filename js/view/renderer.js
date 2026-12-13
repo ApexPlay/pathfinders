@@ -13,6 +13,7 @@ import * as art from './art.js';
 import { sprite, stamp } from './sprites.js';
 
 const BORDER_C = [0.86, 0.18, 0.14];
+const ENEMY_BORDER_C = [0.24, 0.36, 0.9];
 export const BACKGROUND = art.css(DEEP_WATER);
 
 const TREE = 0;
@@ -20,10 +21,10 @@ const ROCK = 1;
 const BUILDING = 2;
 const SETTLER = 3;
 
-function postBody(c) {
+function postBody(c, color = BORDER_C) {
   art.softShadow(c, 1, 1, 5, 2, 0.3);
   art.line(c, 0, 0, 0, -9, art.css([0.3, 0.2, 0.12]), 1.8);
-  art.poly(c, [[0.6, -9], [6.5, -7], [0.6, -4.6]], art.css(BORDER_C));
+  art.poly(c, [[0.6, -9], [6.5, -7], [0.6, -4.6]], art.css(color));
   art.circle(c, 0, -9.4, 1.4, art.css([0.95, 0.8, 0.3]));
 }
 
@@ -153,6 +154,8 @@ export class Renderer {
     const map = this.world.map;
     const tint = new Path2D();
     const border = new Path2D();
+    const enemyBorder = new Path2D();
+    const enemyTint = new Path2D();
     const posts = [];
     for (let y = 0; y < map.height; y++) {
       for (let x = 0; x < map.width; x++) {
@@ -163,24 +166,28 @@ export class Renderer {
         const right = [p.x + TILE_W / 2, p.y];
         const bottom = [p.x, p.y + TILE_H / 2];
         const left = [p.x - TILE_W / 2, p.y];
-        if (who === 1 && map.isGrass(x, y)) {
-          tint.moveTo(top[0], top[1]);
-          tint.lineTo(right[0], right[1]);
-          tint.lineTo(bottom[0], bottom[1]);
-          tint.lineTo(left[0], left[1]);
-          tint.closePath();
+        if (map.isGrass(x, y)) {
+          const t = who === 1 ? tint : enemyTint;
+          t.moveTo(top[0], top[1]);
+          t.lineTo(right[0], right[1]);
+          t.lineTo(bottom[0], bottom[1]);
+          t.lineTo(left[0], left[1]);
+          t.closePath();
         }
         const edges = [[-1, 0, left, top], [0, -1, top, right], [1, 0, right, bottom], [0, 1, bottom, left]];
         for (const [dx, dy, a, b] of edges) {
           if (terr.ownerAt(x + dx, y + dy) === who) continue;
-          border.moveTo(a[0], a[1]);
-          border.lineTo(b[0], b[1]);
-          posts.push([(a[0] + b[0]) / 2, (a[1] + b[1]) / 2 + 1]);
+          const path = who === 1 ? border : enemyBorder;
+          path.moveTo(a[0], a[1]);
+          path.lineTo(b[0], b[1]);
+          posts.push([(a[0] + b[0]) / 2, (a[1] + b[1]) / 2 + 1, who]);
         }
       }
     }
     posts.sort((a, b) => a[1] - b[1]);
     this.tintPath = tint;
+    this.enemyTintPath = enemyTint;
+    this.enemyBorderPath = enemyBorder;
     this.borderPath = border;
     this.posts = posts;
     this.territoryVersion = terr.version;
@@ -194,10 +201,15 @@ export class Renderer {
     ctx.lineWidth = 2;
     ctx.lineCap = 'round';
     ctx.stroke(this.borderPath);
+    ctx.fillStyle = 'rgba(120,150,255,0.10)';
+    ctx.fill(this.enemyTintPath);
+    ctx.strokeStyle = art.css(ENEMY_BORDER_C, 0.55);
+    ctx.stroke(this.enemyBorderPath);
     const spr = sprite('post', 10, 14, 5, postBody);
-    for (const [x, y] of this.posts) {
+    const sprE = sprite('post2', 10, 14, 5, (c) => postBody(c, ENEMY_BORDER_C));
+    for (const [x, y, who] of this.posts) {
       if (x < view.x0 || x > view.x1 || y < view.y0 || y > view.y1) continue;
-      stamp(ctx, spr, x, y);
+      stamp(ctx, who === 1 ? spr : sprE, x, y);
     }
   }
 

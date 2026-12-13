@@ -304,6 +304,22 @@ function goodBody(c, good) {
       }
       break;
     }
+    case 'sword': {
+      softShadow(c, 0, 3, 8, 2.6, 0.26);
+      line(c, -5, 4, 5, -6, 'rgb(205,210,222)', 2.2);
+      line(c, -5, 4, 5, -6, 'rgb(150,156,170)', 0.8);
+      line(c, -2.6, 0.6, 0.6, 3.4, 'rgb(190,150,60)', 2);
+      line(c, -6.4, 5.4, -4.2, 3.2, 'rgb(110,70,40)', 2.4);
+      break;
+    }
+    case 'soldier': {
+      softShadow(c, 0, 3, 8, 2.6, 0.26);
+      circle(c, 0, -1, 5.4, 'rgb(170,174,186)');
+      circle(c, -1, -2, 4.4, 'rgb(205,208,218)');
+      rect(c, -6, 1, 12, 2, 'rgb(110,114,128)');
+      line(c, 0, -6, 0, -9, 'rgb(190,40,34)', 2);
+      break;
+    }
     case 'tool': {
       softShadow(c, 0, 3, 8, 2.6, 0.26);
       line(c, -5, 3, 4, -5, 'rgb(130,86,46)', 2);
@@ -322,7 +338,10 @@ export function drawGood(ctx, x, y, good) {
 }
 
 // --- Settlers ---------------------------------------------------------------------
+const ENEMY_COLOR = [0.22, 0.32, 0.76];
 const ROLE_COLORS = {
+  weaponsmith: [0.4, 0.4, 0.46],
+  trainer: [0.55, 0.2, 0.2],
   woodcutter: [0.24, 0.48, 0.24],
   forester: [0.45, 0.66, 0.3],
   stonecutter: [0.48, 0.5, 0.56],
@@ -345,7 +364,7 @@ export function drawSettler(ctx, x, y, s, t) {
   const phase = t * 11 + s.id * 1.7;
   const swing = moving ? Math.sin(phase) * 3 : 0;
   const bob = moving ? Math.abs(Math.sin(phase)) * 1.3 : 0;
-  const col = roleColor(s.role);
+  const col = s.player === 2 ? ENEMY_COLOR : roleColor(s.role);
   ellipse(ctx, x + 1, y + 0.5, 6, 2.5, 'rgba(0,0,0,0.28)');
   const pants = css([0.3, 0.26, 0.36]);
   line(ctx, x - 2, y - 7 - bob, x - 2 + swing, y, pants, 2.8);
@@ -363,7 +382,17 @@ export function drawSettler(ctx, x, y, s, t) {
   circle(ctx, x - 0.4, headY - 0.2, 3.4, SKIN);
   drawHat(ctx, x, headY, s.role);
   if (s.state === S.WORKING) drawTool(ctx, x, bodyY, s.role, t);
+  if (s.role === 'soldier') drawSword(ctx, x, bodyY, s.state === S.FIGHTING, t + s.id);
   if (s.carrying) drawGood(ctx, x, headY - 8, s.carrying);
+}
+
+function drawSword(ctx, x, bodyY, fighting, t) {
+  const a = fighting ? -1.9 + Math.sin(t * 14) * 1.1 : -0.6;
+  const hx = x + 5;
+  const hy = bodyY;
+  line(ctx, hx, hy, hx + Math.cos(a) * 12, hy + Math.sin(a) * 12, 'rgb(215,219,230)', 2);
+  line(ctx, hx - Math.sin(a) * 2.6, hy + Math.cos(a) * 2.6, hx + Math.sin(a) * 2.6, hy - Math.cos(a) * 2.6, 'rgb(190,150,60)', 1.6);
+  if (fighting && Math.sin(t * 14) > 0.7) circle(ctx, hx + 8, hy - 8, 3, 'rgba(255,240,150,0.85)');
 }
 
 function drawHat(ctx, x, y, role) {
@@ -443,6 +472,9 @@ const STYLES = {
   iron_mine: { hw: 19, h: 12, roof: 9, wall: [0.46, 0.4, 0.36], roofCol: [0.52, 0.28, 0.2], tex: 'stone' },
   smelter: { hw: 22, h: 20, roof: 10, wall: [0.52, 0.47, 0.44], roofCol: [0.28, 0.28, 0.33], tex: 'stone' },
   toolsmith: { hw: 20, h: 15, roof: 14, wall: [0.72, 0.6, 0.44], roofCol: [0.36, 0.38, 0.46], tex: 'plank' },
+  weaponsmith: { hw: 21, h: 15, roof: 13, wall: [0.5, 0.48, 0.5], roofCol: [0.3, 0.3, 0.38], tex: 'stone' },
+  barracks: { hw: 26, h: 17, roof: 14, wall: [0.7, 0.62, 0.5], roofCol: [0.66, 0.2, 0.2], tex: 'plank' },
+  stronghold: { hw: 30, h: 28, roof: 22, wall: [0.4, 0.4, 0.46], roofCol: [0.2, 0.3, 0.7], tex: 'stone' },
   guard_tower: { hw: 15, h: 42, roof: 0, wall: [0.74, 0.72, 0.68], roofCol: [0.5, 0.5, 0.5], tex: 'stone' },
 };
 const DEFAULT_STYLE = { hw: 22, h: 16, roof: 14, wall: [0.7, 0.6, 0.5], roofCol: [0.5, 0.3, 0.3], tex: 'plank' };
@@ -670,7 +702,7 @@ function buildingBody(c, typeId) {
       const at = (uu, v) => [p0[0] + (p1[0] - p0[0]) * uu, p0[1] + (p1[1] - p0[1]) * uu - v];
       poly(c, [at(u - 0.04, 22), at(u + 0.04, 22), at(u + 0.04, 31), at(u - 0.04, 31)], 'rgb(24,18,16)');
     }
-  } else if (typeId === 'headquarters') {
+  } else if (typeId === 'headquarters' || typeId === 'stronghold') {
     doorOn(c, B, R, 0.2, 0.42, 15);
     windowOn(c, B, R, 0.58, 0.72, 8, 17);
     windowOn(c, B, R, 0.78, 0.92, 8, 17);
@@ -685,7 +717,7 @@ function buildingBody(c, typeId) {
 
   if (st.roof > 0) {
     hipRoof(c, hw, hh, base - st.h, st.roof, st.roofCol, typeId === 'woodcutter' ? 6 : 5);
-    if (typeId === 'headquarters' || typeId === 'sawmill' || typeId === 'stonecutter' || typeId === 'bakery' || typeId === 'smelter' || typeId === 'toolsmith') {
+    if (typeId === 'headquarters' || typeId === 'stronghold' || typeId === 'weaponsmith' || typeId === 'sawmill' || typeId === 'stonecutter' || typeId === 'bakery' || typeId === 'smelter' || typeId === 'toolsmith') {
       const a = anchorsOf(typeId).chimney;
       chimneyAt(c, a[0], a[1] + 9 + 3);
     }
@@ -772,8 +804,15 @@ export function drawBuilding(ctx, x, y, b, t, selected) {
   stamp(ctx, buildingSprite(b.typeId), x, y);
   const a = anchorsOf(b.typeId);
   switch (b.typeId) {
+    case 'stronghold':
+      drawFlag(ctx, x + a.flag[0], y + a.flag[1], t, b.player);
+      drawSmoke(ctx, x + a.chimney[0], y + a.chimney[1], t, 0);
+      break;
+    case 'weaponsmith':
+      if (b.workTimer > 0) drawSmoke(ctx, x + a.chimney[0], y + a.chimney[1], t, b.id);
+      break;
     case 'headquarters':
-      drawFlag(ctx, x + a.flag[0], y + a.flag[1], t);
+      drawFlag(ctx, x + a.flag[0], y + a.flag[1], t, b.player);
       drawSmoke(ctx, x + a.chimney[0], y + a.chimney[1], t, 0);
       break;
     case 'sawmill':
@@ -794,7 +833,7 @@ export function drawBuilding(ctx, x, y, b, t, selected) {
       if (b.workTimer > 0) drawSmoke(ctx, x + a.chimney[0], y + a.chimney[1], t, b.id);
       break;
     case 'guard_tower':
-      if (b.claimed) drawFlag(ctx, x + a.flag[0], y + a.flag[1] - 4, t);
+      if (b.claimed) drawFlag(ctx, x + a.flag[0], y + a.flag[1] - 4, t, b.player);
       break;
     default:
       break;
@@ -810,13 +849,13 @@ export function drawBuilding(ctx, x, y, b, t, selected) {
   }
 }
 
-function drawFlag(ctx, px, py, t) {
+function drawFlag(ctx, px, py, t, owner = 1) {
   line(ctx, px, py, px, py - 20, css([0.3, 0.2, 0.12]), 2);
   const top = py - 20;
   const pts = [];
   for (let i = 0; i < 6; i++) pts.push([px + 1 + i * 3.2, top + Math.sin(t * 5 + i * 0.8) * 1.6]);
   for (let i = 5; i >= 0; i--) pts.push([px + 1 + i * 3.2, top + 8 + Math.sin(t * 5 + i * 0.8) * 1.6]);
-  poly(ctx, pts, css([0.86, 0.2, 0.15]));
+  poly(ctx, pts, css(owner === 2 ? [0.2, 0.32, 0.86] : [0.86, 0.2, 0.15]));
   line(ctx, px + 1, top + 1, px + 19, top + 1 + Math.sin(t * 5 + 4) * 1.6, 'rgba(255,255,255,0.35)', 1);
   circle(ctx, px, top - 1, 1.8, css([0.9, 0.78, 0.3]));
 }

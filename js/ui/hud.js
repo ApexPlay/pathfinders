@@ -9,7 +9,7 @@ const SPEEDS = [1, 2, 4];
 const $ = (id) => document.getElementById(id);
 
 export class Hud {
-  constructor({ onBuildMode, onSpeed, onNewGame }) {
+  constructor({ onBuildMode, onSpeed, onNewGame, onCommand, onShowEnemy }) {
     this.world = null;
     this.selected = null;
     this.mode = '';
@@ -19,6 +19,15 @@ export class Hud {
     this.refreshLeft = 0;
     this.onBuildMode = onBuildMode;
     this.onSpeed = onSpeed;
+    this.onCommand = onCommand;
+    this.actions = $('actions');
+    this.shownActions = '';
+    $('enemy').addEventListener('click', () => onShowEnemy());
+    $('send3').addEventListener('click', () => this.sendSelected(3));
+    $('sendall').addEventListener('click', () => this.sendSelected(99));
+    $('addsoldier').addEventListener('click', () => {
+      if (this.selected) this.onCommand({ type: 'reinforce', id: this.selected.id });
+    });
     this.stock = $('stock');
     this.info = $('info');
     this.message = $('message');
@@ -68,6 +77,32 @@ export class Hud {
     this.refreshLeft = 0;
   }
 
+  sendSelected(count) {
+    if (this.selected) this.onCommand({ type: 'attack', target: this.selected.id, count });
+  }
+
+  /** Shows the right action buttons for the selected building. The buttons stay in the page, so taps are never lost to a rebuild. */
+  _updateActions() {
+    const b = this.selected;
+    const w = this.world;
+    let kind = '';
+    if (b && !w.result && b.constructed && b.player === 2 && b.typeId !== 'headquarters') kind = 'attack';
+    else if (b && b.player === 1 && b.kind === 'military' && b.claimed) kind = 'reinforce';
+    if (kind !== this.shownActions) {
+      this.shownActions = kind;
+      this.actions.hidden = kind === '';
+      $('send3').hidden = kind !== 'attack';
+      $('sendall').hidden = kind !== 'attack';
+      $('addsoldier').hidden = kind !== 'reinforce';
+    }
+    const have = cnt(w.hq().stockOut, 'soldier');
+    if (kind === 'attack') {
+      $('send3').textContent = `Send 3 (${have} ready)`;
+      $('sendall').textContent = `Send all (${have})`;
+    }
+    if (kind === 'reinforce') $('addsoldier').textContent = `Add soldier (${b.garrison.length}/${b.def.capacity})`;
+  }
+
   showMessage(text) {
     this.message.textContent = text;
     this.message.style.opacity = '1';
@@ -81,15 +116,22 @@ export class Hud {
       this.messageLeft -= dt;
       if (this.messageLeft <= 0) this.message.style.opacity = '0';
     }
+    if (w.result && this.resultShown !== w.result) {
+      this.resultShown = w.result;
+      const el = $('result');
+      el.textContent = w.result === 'won' ? 'Victory! You captured the enemy stronghold.' : 'Defeat. Your headquarters has fallen.';
+      el.hidden = false;
+    }
     this.refreshLeft -= dt;
     if (this.refreshLeft > 0) return;
     this.refreshLeft = 0.25;
+    this._updateActions();
     const hq = w.hq();
-    const shown = Object.keys(GOODS).filter((g) => cnt(hq.stockOut, g) > 0 || (w.stats[g] || 0) > 0 || ['log', 'plank', 'stone', 'tool'].includes(g));
+    const shown = Object.keys(GOODS).filter((g) => cnt(hq.stockOut, g) > 0 || (w.stats[g] || 0) > 0 || ['log', 'plank', 'stone', 'tool', 'soldier'].includes(g));
     const goods = shown.map((g) => `<b>${goodName(g)}</b> ${cnt(hq.stockOut, g)}`).join('&nbsp; ');
     const secs = Math.floor(w.tick / TICKS_PER_SECOND);
     const clock = `${Math.floor(secs / 60)}:${String(secs % 60).padStart(2, '0')}`;
-    this.stock.innerHTML = `${goods}<span class="sep"></span><b>Settlers</b> ${w.settlers.length} (${w.idleCarriers().length} free)<span class="sep"></span>${clock}`;
+    this.stock.innerHTML = `${goods}<span class="sep"></span><b>Settlers</b> ${w.population()} (${w.idleCarriers().length} free)<span class="sep"></span>${clock}`;
     this.info.textContent = this.selected ? this.describe(this.selected) : this.hint();
   }
 
@@ -101,11 +143,17 @@ export class Hud {
 
   describe(b) {
     const lines = [b.name];
+    if (b.player === 2) {
+      lines[0] = b.name;
+      lines.push(`Defenders: ${this.world.enemyDefenders(b)}. Capture it to take its land.`);
+      return lines.join('\n');
+    }
     if (!b.constructed) {
       const need = Object.entries(b.cost).map(([g, n]) => `${goodName(g)} ${cnt(b.delivered, g)}/${n}`);
       lines.push(`Under construction: ${need.join(', ')}`);
     } else if (b.isStorage) {
       lines.push('Storehouse. New carriers come from here.');
+      if (b.id === this.world.hqId) lines.push(`Defenders: ${b.garrison.length} militia + ${cnt(b.stockOut, 'soldier')} soldiers`);
     } else {
       lines.push(this.workerStatus(b));
       const list = (d) => Object.entries(d).filter(([, n]) => n > 0).map(([g, n]) => `${goodName(g)} ${n}`).join(', ');
@@ -116,13 +164,14 @@ export class Hud {
   }
 
   workerStatus(b) {
+    if (b.workerId === -1 && b.noTool && b.needs === 'soldier') return 'Needs a trained soldier. Soldiers come from a Barracks (sword + bread).';
     if (b.workerId === -1 && b.noTool) return `Needs a tool for the ${b.def.worker}. Tools are made by a Toolsmith from iron and planks.`;
     if (b.workerId === -1) return `Waiting for a free carrier to become the ${b.def.worker}`;
     const s = this.world.settlers[b.workerId];
     if (s.state === S.TO_WORKPLACE) return 'Worker is on the way';
     if (s.state === S.WORKING) return 'Working outside';
     if (s.state === S.INSIDE) {
-      if (b.kind === 'military') return 'Manned. The land around it is yours.';
+      if (b.kind === 'military') return `Manned by ${b.garrison.length} of ${b.def.capacity} soldiers. The land around it is yours.`;
       if (b.kind === 'convert') return b.workTimer > 0 ? 'Working' : (b.def.eats ? 'Waiting for food (bread or fish)' : 'Waiting for materials');
       if (b.totalOut() >= OUTPUT_CAP) return 'Stock is full, waiting for carriers';
       return 'Resting';

@@ -10,7 +10,8 @@
 //   hqLimit  - a workshop idles while the headquarters already holds this many of its output
 //   mine     - (kind 'convert' with eats:true) built on a mountain edge; eats food to dig
 //   farm     - worker sows fields, waits for them to ripen, and brings back the harvest
-//   military - a soldier moves in and the land around it is claimed
+//   military - a soldier from the headquarters moves in and the land around it is claimed;
+//              it holds up to `capacity` defenders
 
 export const BUILDINGS = {
   headquarters: { name: 'Headquarters', kind: 'storage', placeable: false, cost: {}, territory: 9 },
@@ -62,9 +63,19 @@ export const BUILDINGS = {
     name: 'Toolsmith', kind: 'convert', cost: { plank: 3, stone: 2 }, worker: 'toolsmith',
     input: { iron: 1, plank: 1 }, output: 'tool', workTicks: 60, hqLimit: 30,
   },
-  guard_tower: {
-    name: 'Guard Tower', kind: 'military', cost: { plank: 3, stone: 3 }, worker: 'soldier', territory: 7,
+  weaponsmith: {
+    name: 'Weaponsmith', kind: 'convert', cost: { plank: 3, stone: 3 }, worker: 'weaponsmith',
+    input: { iron: 1, coal: 1 }, output: 'sword', workTicks: 70, hqLimit: 12,
   },
+  barracks: {
+    name: 'Barracks', kind: 'convert', cost: { plank: 4, stone: 4 }, worker: 'trainer',
+    input: { sword: 1, bread: 1 }, output: 'soldier', workTicks: 80, hqLimit: 16,
+  },
+  guard_tower: {
+    name: 'Guard Tower', kind: 'military', cost: { plank: 3, stone: 3 }, worker: 'soldier', territory: 7, capacity: 3,
+  },
+  // The enemy's base. Not buildable; the game places it on the far side of the island.
+  stronghold: { name: 'Enemy Stronghold', kind: 'storage', placeable: false, cost: {}, territory: 9 },
 };
 
 export const GOODS = {
@@ -79,6 +90,8 @@ export const GOODS = {
   ore: { name: 'Iron ore', start: 0 },
   iron: { name: 'Iron', start: 0 },
   tool: { name: 'Tools', start: 12 },
+  sword: { name: 'Swords', start: 0 },
+  soldier: { name: 'Soldiers', start: 4 },
 };
 
 // Every worker except soldiers takes one tool from the headquarters when they start the job.

@@ -140,3 +140,17 @@ button.on { background: #3f7a3a; border-color: #7bd06f; }
   place-items: center;
   color: #fff;
 }
+
+/* Military: action buttons for the selected building, and the end-of-game banner */
+#actions { display: flex; gap: 8px; justify-content: center; margin: 0 0 6px; pointer-events: auto; }
+#actions[hidden], #actions button[hidden], #result[hidden] { display: none; }
+#actions button {
+  min-width: 130px; min-height: 44px; padding: 8px 14px; border: 0; border-radius: 10px;
+  background: #b8342b; color: #fff; font: 600 15px system-ui, sans-serif;
+}
+#actions button#addsoldier { background: #2c6bb8; }
+#result {
+  position: absolute; top: 40%; left: 50%; transform: translate(-50%, -50%); padding: 18px 26px;
+  border-radius: 14px; background: rgba(20, 28, 46, 0.92); color: #fff; font: 700 22px system-ui, sans-serif;
+  text-align: center; pointer-events: none; z-index: 5;
+}

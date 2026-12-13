@@ -23,6 +23,8 @@ names from the Ubisoft/Blue Byte games are used.
   - **Mill:** grinds grain into flour. **Bakery:** bakes flour into bread.
   - **Coal Mine / Iron Mine:** built on a mountainside; the miner eats bread or fish to dig.
   - **Smelter:** iron ore + coal become iron. **Toolsmith:** iron + planks become tools.
+  - **Weaponsmith:** iron + coal become swords. **Barracks:** a sword + bread train a soldier. **Guard Tower:** needs a trained soldier to claim land (holds 3).
+  - **The enemy** (blue) lives on the far side of the island with a stronghold and two towers. It raids you every few minutes after the first 12. Tap an enemy building and press Send to attack; capture the stronghold to win. Use the Enemy button to jump there.
   - **Tools:** every new worker (not soldiers) takes one tool from the headquarters. You start with 12.
   - **Food:** beyond the first 14 settlers, every new settler eats one bread or fish from the headquarters, so food grows your population.
   - **Guard Tower:** expands your territory once a soldier moves in.
