@@ -20,7 +20,7 @@ export function canDemolish(world, id, player = 1) {
   if (world.result) return 'The game is over';
   if (b.player !== player) return world.foes(b.player, player) ? "You can't demolish an enemy building" : "You can't demolish your ally's building";
   if (b.id === world.hqIds[player]) return "You can't demolish your headquarters";
-  const underAttack = world.settlers.some((s) => !s.retired && s.player !== b.player && (s.state === S.FIGHTING || s.state === S.SKIRMISH) && s.target === b.id);
+  const underAttack = world.settlers.some((s) => !s.retired && s.player !== b.player && (s.state === S.FIGHTING || s.state === S.SHOOTING || s.state === S.SKIRMISH) && s.target === b.id);
   if (underAttack) return "You can't demolish a building under attack";
   return '';
 }

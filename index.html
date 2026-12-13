@@ -37,8 +37,22 @@
       <div id="info"></div>
       <div id="actions" hidden>
         <div id="storefilter" hidden></div>
-        <button id="send3" type="button">Send 3</button>
-        <button id="sendall" type="button">Send all</button>
+        <div id="army" hidden>
+          <div class="troop" data-troop="soldier" role="group" aria-label="Soldiers to send">
+            <button type="button" data-step="-1" aria-label="One soldier fewer">&minus;</button>
+            <span></span>
+            <button type="button" data-step="1" aria-label="One soldier more">+</button>
+            <button type="button" data-step="all">All</button>
+          </div>
+          <div class="troop" data-troop="archer" role="group" aria-label="Archers to send">
+            <button type="button" data-step="-1" aria-label="One archer fewer">&minus;</button>
+            <span></span>
+            <button type="button" data-step="1" aria-label="One archer more">+</button>
+            <button type="button" data-step="all">All</button>
+          </div>
+          <p id="horses"></p>
+        </div>
+        <button id="send" type="button">Send</button>
         <button id="addsoldier" type="button">Add soldier</button>
         <button id="demolish" type="button">Demolish</button>
       </div>

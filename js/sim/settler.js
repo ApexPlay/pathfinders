@@ -18,6 +18,7 @@ export const S = {
   SKIRMISH: 12,    // soldier (either side) fighting in the open
   TO_POST: 13,     // tower soldier walking back to their tower
   TO_MOUNT: 14,    // carrier walking to the headquarters to collect a horse, camel or carriage
+  SHOOTING: 15,    // archer shooting at an enemy building from a few tiles off
 };
 
 export const STEP_TICKS = 3;
@@ -43,7 +44,7 @@ export class Settler {
     this.path = [];
     this.pathPos = 0;
     this.carrying = '';    // what a worker has in hand
-    this.mount = '';       // carriers only: '', 'horse', 'camel' or 'carriage'
+    this.mount = '';       // carriers, and troops sent to attack (a horse only): '', 'horse', 'camel' or 'carriage'
     this.tool = '';        // the tool a worker took with the job: 'iron_tool' or 'copper_tool'
     this.jobFrom = -1;
     this.jobTo = -1;
@@ -51,7 +52,7 @@ export class Settler {
     this.home = -1;
     this.timer = 0;
     this.player = 1;       // 1 = you, 2 = the enemy
-    this.hp = 0;           // soldiers only
+    this.hp = 0;           // soldiers and archers only
     this.target = -1;      // building a soldier is attacking
     this.post = -1;        // guard tower a soldier has marched out of
     this.foe = -1;         // enemy settler that soldier is after

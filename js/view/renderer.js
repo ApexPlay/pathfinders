@@ -210,12 +210,12 @@ export class Renderer {
   _drawArrows(ctx, time) {
     const W = this.world.map.width;
     const at = (cell) => toWorld(cell % W, (cell / W) | 0);
-    for (const s of this.world.shots.splice(0)) this.arrows.push({ a: at(s.from), b: at(s.to), start: time });
+    for (const s of this.world.shots.splice(0)) this.arrows.push({ a: at(s.from), b: at(s.to), height: s.height || 46, start: time });
     this.arrows = this.arrows.filter((r) => time - r.start < ARROW_SECONDS);
-    for (const { a, b, start } of this.arrows) {
+    for (const { a, b, height, start } of this.arrows) {
       const t = (time - start) / ARROW_SECONDS;
-      // a shallow arc from the top of the tower to the soldier's chest
-      const pos = (u) => [a.x + (b.x - a.x) * u, (a.y - 46) + (b.y - 12 - (a.y - 46)) * u - Math.sin(u * Math.PI) * 22];
+      // a shallow arc from the bow (up a tower, or on the ground or a horse) to chest height
+      const pos = (u) => [a.x + (b.x - a.x) * u, (a.y - height) + (b.y - 12 - (a.y - height)) * u - Math.sin(u * Math.PI) * 22];
       const [x0, y0] = pos(Math.max(0, t - 0.12));
       const [x1, y1] = pos(t);
       art.line(ctx, x0, y0, x1, y1, 'rgb(64,40,20)', 1.6);

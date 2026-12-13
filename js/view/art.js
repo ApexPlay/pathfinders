@@ -769,7 +769,8 @@ export function drawSettler(ctx, x, y, s, t, mapWidth) {
   const swing = moving ? Math.sin(phase) * 3 : 0;
   const bob = moving ? Math.abs(Math.sin(phase)) * 1.3 : 0;
   // a soldier's coat is red by trade: blue's and green's stay their colour on their own screen
-  const bySide = s.player !== viewer || (s.role === 'soldier' && viewer !== 1);
+  const marching = s.home < 0 && (s.role === 'soldier' || s.role === 'archer'); // one of an army
+  const bySide = s.player !== viewer || (marching && viewer !== 1);
   const col = bySide ? SIDE_COLORS[s.player] : roleColor(s.role);
   const pants = css([0.3, 0.26, 0.36]);
   const ride = ANIMALS[s.mount];
@@ -788,6 +789,8 @@ export function drawSettler(ctx, x, y, s, t, mapWidth) {
     ellipse(ctx, x + 1, y + 0.5, 12, 3.6, 'rgba(0,0,0,0.28)');
     way = facing(s, mapWidth);
     ride(ctx, x, y, way, swing);
+    // a war horse wears a cloth in its side's colour
+    if (marching) poly(ctx, [[x - 8, y - 14], [x + 6, y - 14], [x + 8, y - 6], [x - 10, y - 6]], css(SIDE_COLORS[s.player]));
     y -= SADDLE[s.mount] - 7 + (s.mount === 'camel' ? 2 : 0); // sit up on its back
     line(ctx, x, y - 8 - bob, x + 2 * way, y - 1, pants, 2.8);
   } else {
@@ -829,6 +832,8 @@ export function drawSettler(ctx, x, y, s, t, mapWidth) {
     if (look.beard) ellipse(ctx, x, headY + 2.8, 2.9, 1.9, hair);
   }
   drawHat(ctx, x, headY, s.role);
+  // a mounted soldier is a knight, with a plume on the helmet
+  if (ride && s.role === 'soldier') poly(ctx, [[x - 1, headY - 6], [x - 7 * way, headY - 13], [x + 2, headY - 8]], 'rgb(232,188,62)');
   if (s.state === S.WORKING) drawTool(ctx, x, bodyY, s.role, t);
   if (s.role === 'archer') drawBow(ctx, x, bodyY);
   if (s.role === 'soldier') drawSword(ctx, x, bodyY, s.state === S.FIGHTING || s.state === S.SKIRMISH, t + s.id);

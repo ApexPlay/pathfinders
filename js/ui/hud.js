@@ -4,11 +4,12 @@ import { STORE_GROUPS, BUILDINGS, GOODS, FOODS, goodName, recipesOf, troopOf } f
 import { OUTPUT_CAP, cnt, missingInputs } from '../sim/building.js';
 import { S } from '../sim/settler.js';
 import { canDemolish, doomedBy } from '../sim/demolish.js';
-import { awayFrom } from '../sim/military.js';
+import { awayFrom, spareHorses } from '../sim/military.js';
 import { TICKS_PER_SECOND, SPARE_TOOL_TICKS } from '../sim/world.js';
 import { buildIcon, goodIcon, pictureIcon } from './icons.js';
 
 const SPEEDS = [1, 2, 4];
+const ALL_OF_THEM = 999;
 // The build bar, in the order a town usually grows. Within a group, buildings
 // follow their supply chain. Anything not listed here lands in "Other".
 const GROUPS = [
@@ -59,8 +60,12 @@ export class Hud {
       if (this.selected) this.tapDemolish(this.selected);
     });
     $('enemy').addEventListener('click', () => onShowEnemy());
-    $('send3').addEventListener('click', () => this.sendSelected(3));
-    $('sendall').addEventListener('click', () => this.sendSelected(99));
+    this.wanted = { soldier: 3, archer: 0 }; // who to send; ALL_OF_THEM means however many there are
+    $('send').addEventListener('click', () => this.sendSelected());
+    $('army').addEventListener('click', (e) => {
+      const btn = e.target.closest('button');
+      if (btn) this.stepArmy(btn.closest('.troop').dataset.troop, btn.dataset.step);
+    });
     $('addsoldier').addEventListener('click', () => {
       if (this.selected) this.onCommand({ type: 'reinforce', id: this.selected.id });
     });
@@ -337,8 +342,19 @@ export class Hud {
     return others > 0 ? `Confirm: also destroys ${others} building${others > 1 ? 's' : ''}` : 'Confirm demolish?';
   }
 
-  sendSelected(count) {
-    if (this.selected) this.onCommand({ type: 'attack', target: this.selected.id, count });
+  /** How many of this troop would go if Send were pressed now. */
+  chosen(troop) {
+    return Math.min(this.wanted[troop], cnt(this.world.hq(this.me).stockOut, troop));
+  }
+
+  stepArmy(troop, step) {
+    this.wanted[troop] = step === 'all' ? ALL_OF_THEM : Math.max(0, this.chosen(troop) + Number(step));
+    this.refreshLeft = 0;
+    this._updateActions();
+  }
+
+  sendSelected() {
+    if (this.selected) this.onCommand({ type: 'attack', target: this.selected.id, soldiers: this.chosen('soldier'), archers: this.chosen('archer') });
   }
 
   /** Shows the right action buttons for the selected building. The buttons stay in the page, so taps are never lost to a rebuild. */
@@ -369,14 +385,24 @@ export class Hud {
     button.classList.toggle('armed', armed);
     {
       this.shownActions = kind;
-      $('send3').hidden = kind !== 'attack';
-      $('sendall').hidden = kind !== 'attack';
+      $('send').hidden = kind !== 'attack';
+      $('army').hidden = kind !== 'attack';
       $('addsoldier').hidden = kind !== 'reinforce';
     }
-    const have = cnt(w.hq(me).stockOut, 'soldier');
     if (kind === 'attack') {
-      $('send3').textContent = `Send 3 (${have} ready)`;
-      $('sendall').textContent = `Send all (${have})`;
+      let total = 0;
+      for (const row of $('army').querySelectorAll('.troop')) {
+        const { troop } = row.dataset;
+        const n = this.chosen(troop);
+        total += n;
+        row.querySelector('span').textContent = `${goodName(troop)} ${n}/${cnt(w.hq(me).stockOut, troop)}`;
+      }
+      const horses = spareHorses(w, me);
+      $('horses').textContent = horses
+        ? `${horses} spare horse${horses > 1 ? 's' : ''}: ${Math.min(horses, total)} of ${total} will ride`
+        : 'No spare horses: everyone walks';
+      $('send').textContent = `Send ${total}`;
+      $('send').disabled = total === 0;
     }
     if (kind === 'reinforce') $('addsoldier').textContent = `Add ${troopOf(b.def)} (${b.garrison.length + awayFrom(w, b)}/${b.def.capacity})`;
   }
@@ -407,7 +433,7 @@ export class Hud {
     if (text.includes('fortifying')) return w.hq(2);
     if (text.includes('spare tool')) return w.hq(me);
     if (text.includes('marching on')) {
-      const army = w.settlers.filter((s) => !s.retired && s.state === S.ATTACKING && w.foes(s.player, me));
+      const army = w.settlers.filter((s) => !s.retired && (s.state === S.ATTACKING || s.state === S.SHOOTING) && w.foes(s.player, me));
       const at = army.map((s) => w.buildings[s.target]).filter((b) => b && !b.demolished && text.includes(b.name));
       return at.pop() || null;
     }
@@ -615,7 +641,7 @@ export class Hud {
       else if (b.kind === 'military' || b.typeId === 'stronghold') {
         lines.push(`Defenders: ${this.world.enemyDefenders(b)}. Capture it to take its land.`);
       } else {
-        lines.push(`Defenders: ${this.world.enemyDefenders(b)}. Send soldiers to destroy it.`);
+        lines.push(`Defenders: ${this.world.enemyDefenders(b)}. Send soldiers or archers to destroy it.`);
         if (b.typeId === 'barracks') lines.push('Without it the enemy cannot train soldiers.');
       }
       return lines.join('\n');
@@ -627,7 +653,7 @@ export class Hud {
       lines.push('Storehouse. New carriers come from here.');
       const ticks = this.world.spareTool[this.world.viewer];
       if (ticks > 0) lines.push(`No tools left: forging a spare one (${Math.floor((ticks * 100) / SPARE_TOOL_TICKS)}%)`);
-      lines.push('With gold in store, each soldier you send out is paid 1 and fights tougher.');
+      lines.push('With gold in store, each soldier or archer you send out is paid 1 and fights tougher.');
       lines.push(`Defenders: ${b.garrison.length} militia + ${cnt(b.stockOut, 'soldier')} soldiers`);
       const riding = (kind) => this.world.settlers.filter((s) => !s.retired && s.player === this.world.viewer && s.mount === kind).length;
       if (riding('horse') || riding('camel') || riding('carriage')) {
@@ -641,7 +667,7 @@ export class Hud {
     } else {
       lines.push(this.workerStatus(b));
       if (b.typeId === 'beekeeper') lines.push('Honey goes to the Mage Hut and the Healer.');
-      if (b.typeId === 'mage_hut') lines.push('Brews gold and honey into spells. Each spell shields 3 soldiers you send to attack.');
+      if (b.typeId === 'mage_hut') lines.push('Brews gold and honey into spells. Each spell shields 3 soldiers or archers you send to attack.');
       if (b.typeId === 'healer') lines.push('Spends honey to mend wounded defenders in towers within 12 tiles.');
       const tool = b.workerId >= 0 ? this.world.settlers[b.workerId].tool : '';
       if (tool) lines.push(tool === 'copper_tool' ? 'Using a copper tool: works slower' : 'Using an iron tool');
