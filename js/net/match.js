@@ -1,8 +1,18 @@
 // Two people playing over a connection. Both browsers run the same simulation from
 // the same seed, and only orders cross the wire. The host keeps the clock: it gives
 // every order its tick, and the guest never runs past the last tick it has heard of.
-export const ORDERS = ['place', 'attack', 'demolish', 'reinforce'];
+export const ORDERS = ['place', 'attack', 'demolish', 'reinforce', 'storefilter']; // every order the game takes: tests/rules.test.js checks the list
 export const CHECK_EVERY = 100; // ticks between comparing the two games
+
+/**
+ * What two games must share to play together: the save version, and a fingerprint of every
+ * building and good, so that a phone and an iPad on different builds refuse to start.
+ */
+export function rulesId(saveVersion, ...definitions) {
+  let h = 2166136261;
+  for (const ch of JSON.stringify(definitions)) h = Math.imul(h ^ ch.charCodeAt(0), 16777619) >>> 0;
+  return `${saveVersion}.${h.toString(36)}`;
+}
 
 /** A short fingerprint of the game, to notice if the two have drifted apart. */
 export function checksum(world) {

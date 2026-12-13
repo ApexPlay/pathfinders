@@ -33,4 +33,13 @@ for (const file of readdirSync(SIM, { recursive: true }).filter((f) => f.endsWit
   });
   check(broken.length === 0, broken.length ? broken.join('; ') : file);
 }
+section('Orders in a two-player game');
+{
+  // every order the world takes has to be passed on to the other player, or only one side carries it out
+  const { ORDERS } = await import('../js/net/match.js');
+  const world = code(readFileSync(new URL('world.js', SIM), 'utf8'));
+  const taken = [...world.matchAll(/c\.type === '(\w+)'/g)].map((m) => m[1]);
+  const missing = taken.filter((t) => !ORDERS.includes(t));
+  check(taken.length > 0 && missing.length === 0, missing.length ? `not in ORDERS in js/net/match.js: ${missing.join(', ')}` : `all ${taken.length} orders are passed on`);
+}
 finish('rules');

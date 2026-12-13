@@ -1050,6 +1050,17 @@ section('Waiting list');
   check(!fake.waitingBtn.hidden, 'and it is listed again 30 seconds after that');
 }
 
+section('Two builds');
+{
+  const { rulesId } = await import('../js/net/match.js');
+  const { BUILDINGS: B, GOODS: G } = await import('../js/data.js');
+  check(rulesId(1, B, G) === rulesId(1, B, G), 'the same build gets the same id');
+  check(rulesId(1, B, G) !== rulesId(2, B, G), 'a different save version gets a different id');
+  const changed = JSON.parse(JSON.stringify(B));
+  changed.woodcutter.workTicks += 1;
+  check(rulesId(1, B, G) !== rulesId(1, changed, G), 'a changed building gets a different id');
+}
+
 section('Other seeds');
 for (const seed of [1, 42, 777, 123456, 99999]) {
   const w = buildTown(seed);

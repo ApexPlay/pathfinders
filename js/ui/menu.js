@@ -1,6 +1,8 @@
 // The start screen: play the computer, or invite or join a friend.
 import { host, join, readCode, CODE_LENGTH } from '../net/link.js';
 import { SAVE_VERSION } from '../sim/save.js';
+import { BUILDINGS, GOODS } from '../data.js';
+import { rulesId } from '../net/match.js';
 
 const $ = (id) => document.getElementById(id);
 const BAD_CODE = `A code is ${CODE_LENGTH} letters and numbers. Check it and try again.`;
@@ -92,7 +94,7 @@ export class Menu {
     this.status('Making your code…');
     const mine = this.attempt;
     try {
-      const made = await host(SAVE_VERSION, this.handlers(true));
+      const made = await host(rulesId(SAVE_VERSION, BUILDINGS, GOODS), this.handlers(true));
       if (mine !== this.attempt) { made.link.close(); return; }
       this.making = made;
       $('code').value = made.code;
@@ -114,7 +116,7 @@ export class Menu {
     this.status('Looking for your friend…');
     const mine = this.attempt;
     try {
-      const made = await join(SAVE_VERSION, code, this.handlers(false));
+      const made = await join(rulesId(SAVE_VERSION, BUILDINGS, GOODS), code, this.handlers(false));
       if (mine !== this.attempt) { made.link.close(); return; }
       this.making = made;
     } catch (e) {
