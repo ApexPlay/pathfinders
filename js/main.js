@@ -2,7 +2,7 @@
 // runs the simulation at a fixed tick rate independent of frame rate,
 // saves progress against the computer, and runs matches against a friend.
 import { World, TICKS_PER_SECOND } from './sim/world.js';
-import { makeSave, loadSave } from './sim/save.js';
+import { makeSave, loadSave, saveStatus } from './sim/save.js';
 import { Hud } from './ui/hud.js';
 import { Menu } from './ui/menu.js';
 import { Match } from './net/match.js';
@@ -117,7 +117,7 @@ function endMatch(notice) {
   const solo = loadOrNew();
   saved = solo.saved;
   start(solo.world);
-  menu.open({ canContinue: saved, notice });
+  menu.open({ canContinue: saved, notice: notice || (solo.old ? OLD_SAVE : '') });
 }
 
 let view = null;
@@ -150,11 +150,16 @@ function save() {
   }
 }
 
+const OLD_SAVE = 'Your saved town is from an older version of the game and can no longer be opened. Starting a new town replaces it.';
+
 function loadOrNew() {
   try {
     const raw = localStorage.getItem(SAVE_KEY);
-    const w = raw ? loadSave(JSON.parse(raw)) : null;
+    const stored = raw ? JSON.parse(raw) : null;
+    const w = loadSave(stored);
     if (w) return { world: w, saved: true };
+    // it stays in storage until a new town is started, but say why it can't be opened
+    if (saveStatus(stored) === 'old') return { world: randomWorld(), saved: false, old: true };
   } catch (e) {
     // Fall through to a new game if the save can't be read.
   }
@@ -224,7 +229,7 @@ async function boot() {
     menu.join(code);
     return true;
   };
-  if (!invited()) menu.open({ canContinue: saved });
+  if (!invited()) menu.open({ canContinue: saved, notice: solo.old ? OLD_SAVE : '' });
   window.addEventListener('hashchange', invited);
   // a hidden page gets no frames, but the host's clock has to keep going for the guest
   let ticked = performance.now();

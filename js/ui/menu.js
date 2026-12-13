@@ -17,6 +17,7 @@ export class Menu {
   constructor(on) {
     this.on = on;
     this.el = $('start');
+    $('buildid').textContent = `Version ${rulesId(SAVE_VERSION, BUILDINGS, GOODS)}`; // both players should see the same
     this.attempt = 0;   // goes up whenever a half-made connection is given up
     this.making = null; // the connection being set up
     $('continue').addEventListener('click', () => on.onContinue());

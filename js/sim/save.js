@@ -9,6 +9,12 @@ export function makeSave(world) {
   return { v: SAVE_VERSION, seed: world.seed, tick: world.tick, history: world.history };
 }
 
+/** Is this stored save one this build can open? 'none' (nothing there), 'old' (from another version of the rules) or 'ok'. */
+export function saveStatus(save) {
+  if (!save) return 'none';
+  return save.v === SAVE_VERSION && typeof save.seed === 'number' ? 'ok' : 'old';
+}
+
 export function loadSave(save) {
   if (!save || save.v !== SAVE_VERSION || typeof save.seed !== 'number') return null;
   const w = new World(save.seed);

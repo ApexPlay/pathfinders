@@ -253,3 +253,4 @@ button.on { background: #3f7a3a; border-color: #7bd06f; }
 #stock .it small { font-weight: 500; font-size: 0.85em; color: #cfd8e6; }
 #stock > .it { vertical-align: middle; }
 #stock > .it img { height: 30px; width: 30px; object-fit: contain; }
+#start #buildid { margin: -6px 0 10px; font-size: 12px; letter-spacing: 0.04em; color: #8fa0bb; }

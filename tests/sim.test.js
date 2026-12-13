@@ -1050,6 +1050,17 @@ section('Waiting list');
   check(!fake.waitingBtn.hidden, 'and it is listed again 30 seconds after that');
 }
 
+section('Saved games from other versions');
+{
+  const { saveStatus, makeSave, SAVE_VERSION: V } = await import('../js/sim/save.js');
+  const w = new World(5);
+  const mine = JSON.parse(JSON.stringify(makeSave(w)));
+  check(saveStatus(null) === 'none', 'no save is reported as none');
+  check(saveStatus(mine) === 'ok' && loadSave(mine) !== null, 'a save from this version opens');
+  const older = { ...mine, v: V - 1 };
+  check(saveStatus(older) === 'old' && loadSave(older) === null, 'a save from an older version is reported as old and not opened');
+}
+
 section('Two builds');
 {
   const { rulesId } = await import('../js/net/match.js');
