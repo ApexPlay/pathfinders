@@ -1,15 +1,16 @@
-# Settlers Prototype
+# Settlers
 
-A Settlers-style economy game built in [Godot 4](https://godotengine.org).
-It runs on a computer with Godot 4.4 or newer, or on an iPad with
-[Xogot](https://apps.apple.com/us/app/xogot-godot-for-ipad-iphone/id6469385251).
+A Settlers-style economy game that runs in any web browser, including Safari
+on the iPad. There's nothing to install.
+
+**Play:** https://snehaks.github.io/settlers/
 
 All art is drawn in code and original to this project. No graphics, sounds or
 names from the Ubisoft/Blue Byte games are used.
 
 ## What works so far
 
-- An island map from a seed: grass, lakes, mountains, forests and rock fields.
+- A new island each game: grass, lakes, mountains, forests and rock fields.
 - A headquarters with starting planks and stone, plus 10 carriers. New carriers
   arrive over time, up to 40 settlers.
 - Five buildings:
@@ -19,27 +20,29 @@ names from the Ubisoft/Blue Byte games are used.
   - **Sawmill:** turns logs into planks.
   - **Guard Tower:** expands your territory once a soldier moves in.
 - Construction sites. Carriers bring the materials, then the building rises.
-- Workers. A free carrier becomes the woodcutter, sawyer and so on, and walks
-  to the new building.
+- Workers. A free carrier becomes the woodcutter, sawyer and so on.
 - Carriers move goods between buildings, and anything left over goes to the
   headquarters.
 - Territory. You can only build inside your red border.
-- Touch controls, speed (1x, 2x, 4x) and pause.
+- Pause, and speeds of 1x, 2x and 4x.
+- **Autosave:** close the tab and the town is still there next time, on the
+  same device and browser.
 
 ## How to play
 
-| Action | Touch (iPad) | Mouse / trackpad |
+| Action | iPad / phone | Computer |
 |---|---|---|
-| Move the map | Drag with one finger | Drag, or right-drag |
-| Zoom | Pinch | Scroll wheel or pinch |
+| Move the map | Drag with one finger | Drag, or two-finger scroll on a trackpad |
+| Zoom | Pinch | Mouse wheel or trackpad pinch |
 | Place a building | Tap its button, then tap the map | Click the button, then click the map |
-| Stop placing | Tap the same button again | Click the same button again |
+| Stop placing | Tap the same button again | Click it again, or press Esc |
 | See what a building is doing | Tap it | Click it |
 
 When you're placing a building, the outline shows **green** where it fits and
-**red** where it doesn't. The lighter tile below the outline is the building's
-door, where settlers come and go. Woodcutters, foresters and stonecutters also
-show a circle for how far their worker will walk.
+**red** where it doesn't. The lighter tile in front of it is the door, where
+settlers come and go. Woodcutters, foresters and stonecutters also show a
+circle for how far their worker will walk. On a computer the outline follows
+the mouse.
 
 A good start:
 
@@ -49,44 +52,38 @@ A good start:
 4. Add a forester so the woods grow back.
 5. Build a guard tower near your border to claim more land.
 
-## Opening it on the iPad
-
-1. **Working Copy** (Git app): sign in to GitHub as `snehaks` under
-   *Settings → Hosting Providers*, then clone
-   `https://github.com/snehaks/settlers-game`.
-2. **Xogot:** open the project from Working Copy's folder in the Files app.
-   Xogot imports it, and *Run* starts the game.
-3. After making changes, commit and push from Working Copy.
-
-On a computer: install Godot 4.4+, choose *Import*, pick `project.godot`, and
-press **F5**.
+**On the iPad:** open the link in Safari, tap the Share button, and choose
+**Add to Home Screen**. It then opens full-screen like an app.
 
 ## Project layout
 
 ```
-sim/                    game rules, no graphics
-  world.gd              fixed 10-ticks-per-second loop, owns everything
-  map.gd                terrain, trees, rocks, island generator
-  pathfinding.gd        A* on the grid (no roads, like Settlers 3)
-  commands.gd           player actions go through a queue
-  building_types.gd     loads data/*.json
-  economy/building.gd   construction, stock, production state
-  economy/dispatcher.gd matches goods to buildings that need them
-  units/settler.gd      walking and the carrier/worker state machine
-  military/territory.gd who owns which land
-view/                   reads the sim and draws it
-  iso.gd                grid <-> isometric screen math
-  map_view.gd           ground, mountains, border
-  entities_view.gd      trees, rocks, buildings, settlers, depth-sorted
-  camera.gd             pan, zoom, tap (touch and mouse)
-  art/                  code-drawn art. Swap for sprites later.
-ui/hud.gd               top bar, build buttons, info text
-data/                   buildings.json, goods.json: costs, timings, etc.
-tests/run_tests.gd      headless checks for the simulation
+index.html, css/        the page and HUD styling
+js/
+  data.js               buildings and goods: costs, timings, workers
+  main.js               connects everything, runs the game loop, autosaves
+  sim/                  game rules, no drawing
+    world.js            fixed 10-ticks-per-second loop, owns everything
+    map.js, noise.js    terrain, trees, rocks, island generator
+    pathfinding.js      A* on the grid (no roads, like Settlers 3)
+    dispatcher.js       matches goods to the buildings that need them
+    building.js         construction, stock, production state
+    settler.js          walking and the carrier/worker state machine
+    territory.js        who owns which land
+    rng.js              seeded random numbers
+    save.js             save = seed + the player's commands
+  view/                 reads the sim and draws it
+    renderer.js         ground (cached), then everything else, sorted by depth
+    art.js              every picture in the game, drawn in code
+    camera.js           pan, zoom, tap (touch, mouse and trackpad)
+    iso.js              grid <-> isometric screen math
+  ui/hud.js             top bar, build buttons, info text
+tests/sim.test.js       headless checks for the simulation
+godot/                  the earlier Godot version, kept for reference
 ```
 
-**The rule that keeps it manageable:** `sim/` never draws anything, and
-`view/` never changes the game. Each tick goes like this:
+**The rule that keeps it manageable:** `js/sim/` never draws anything, and
+`js/view/` never changes the game. Each tick goes like this:
 
 1. Apply commands.
 2. Buildings build or produce.
@@ -95,25 +92,31 @@ tests/run_tests.gd      headless checks for the simulation
 5. Settlers take a step.
 6. New carriers arrive.
 
-Because every action is a command, the same seed and commands always give the
-same game. That's what later makes saves, replays and multiplayer possible.
+Every player action goes through a command, and all randomness comes from a
+seed. So the same seed and commands always give the same game. That's how
+saving works: a save is just the seed plus the list of commands, usually under
+a few KB, and loading replays them.
 
 ### Adding a building
 
-Add an entry to `data/buildings.json` with a `kind` of `gather`, `plant`,
-`convert`, `military` or `storage`, plus its cost, worker and timings. Then
-give it a look in `view/art/building_art.gd` under `style()`. The build button
-appears on its own.
+Add an entry to `js/data.js` with a `kind` of `gather`, `plant`, `convert`,
+`military` or `storage`, plus its cost, worker and timings. Then give it a look
+in `js/view/art.js` under `STYLES`. The build button appears on its own.
 
-## Running the tests
+## Running it locally
+
+ES modules don't load from `file://`, so serve the folder:
 
 ```
-godot --headless --path . --script res://tests/run_tests.gd
+python3 -m http.server 8000      # then open http://localhost:8000
+node tests/sim.test.js           # simulation tests
 ```
 
-This simulates 8 minutes of play with a small town and checks that logs,
-planks and stone get produced, that every building gets finished, and that
-the game is deterministic.
+## Publishing
+
+The live copy is served by GitHub Pages from the `settlers/` folder of
+`snehaks/snehaks.github.io`. To update it, copy `index.html`, `css/`, `js/`,
+`manifest.json` and the icons into that folder and push.
 
 ## Ideas for next steps
 
@@ -122,6 +125,4 @@ the game is deterministic.
   Workers would then need the right tool.
 - Soldiers from a weaponsmith, and attacking enemy towers.
 - An AI opponent that issues the same commands a player does.
-- Save and load (save the seed plus the command log).
-- Sprite art to replace the drawn shapes.
 - Sound and music.
