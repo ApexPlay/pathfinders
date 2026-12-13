@@ -802,6 +802,14 @@ export function buildingSprite(typeId) {
   return sprite(`b:${typeId}`, st.hw + 30, st.h + st.roof + 40, st.hw * 0.5 + 22, (c) => buildingBody(c, typeId));
 }
 
+/** A finished building with its sails or saw at rest, for pictures outside the map. */
+export function drawBuildingStill(ctx, typeId) {
+  stamp(ctx, buildingSprite(typeId), 0, 0);
+  const a = anchorsOf(typeId);
+  if (typeId === 'mill') drawSails(ctx, a.sails[0], a.sails[1], false, Math.PI / 4 / 0.35);
+  if (typeId === 'sawmill') drawSaw(ctx, a.saw[0], a.saw[1], false, 0);
+}
+
 export function drawBuilding(ctx, x, y, b, t, selected) {
   const st = styleOf(b.typeId);
   const hw = st.hw;

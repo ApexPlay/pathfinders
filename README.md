@@ -59,6 +59,7 @@ maps, text and interface. Never use or trace assets from the original games.
 | Move the map | Drag with one finger | Drag, or two-finger scroll on a trackpad |
 | Zoom | Pinch | Mouse wheel or trackpad pinch |
 | Place a building | Tap its button, then tap the map | Click the button, then click the map |
+| See what a button is | Press and hold it | Hover over it |
 | Stop placing | Tap the same button again | Click it again, or press Esc |
 | See what a building is doing | Tap it | Click it |
 
@@ -103,7 +104,8 @@ js/
     art.js              every picture in the game, drawn in code
     camera.js           pan, zoom, tap (touch, mouse and trackpad)
     iso.js              grid <-> isometric screen math
-  ui/hud.js             top bar, build buttons, info text
+  ui/hud.js             top bar, build buttons and their tooltips, info text
+  ui/icons.js           pictures for the build buttons
 tests/sim.test.js       headless checks for the simulation
 godot/                  the earlier Godot version, kept for reference
 ```
