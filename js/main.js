@@ -1,26 +1,22 @@
-// Wires the simulation to the renderer, camera and HUD, runs the simulation
-// at a fixed tick rate independent of frame rate, and saves progress.
+// Wires the simulation to the view (3D, or 2D as a fallback) and the HUD,
+// runs the simulation at a fixed tick rate independent of frame rate,
+// and saves progress.
 import { World, TICKS_PER_SECOND } from './sim/world.js';
 import { makeSave, loadSave } from './sim/save.js';
-import { Renderer } from './view/renderer.js';
-import { Camera } from './view/camera.js';
-import { toWorld, toCell } from './view/iso.js';
 import { Hud } from './ui/hud.js';
+import { View2D } from './view/view2d.js';
 
 const SAVE_KEY = 'settlers-save-v1';
 const MAX_STEPS_PER_FRAME = 12;
 const DT = 1 / TICKS_PER_SECOND;
 
-const canvas = document.getElementById('game');
-const renderer = new Renderer(canvas);
 const ui = { hoverCell: null, buildMode: '', selectedId: -1 };
 let world = null;
 let speed = 1;
 let acc = 0;
 
-const camera = new Camera(canvas, {
-  onTap(p) {
-    const cell = toCell(p.x, p.y);
+const callbacks = {
+  onTap(cell) {
     ui.hoverCell = cell;
     if (ui.buildMode) {
       world.queue({ type: 'place', building: ui.buildMode, x: cell.x, y: cell.y });
@@ -30,10 +26,28 @@ const camera = new Camera(canvas, {
     ui.selectedId = b ? b.id : -1;
     hud.select(b);
   },
-  onHover(p) {
-    ui.hoverCell = p ? toCell(p.x, p.y) : null;
+  onHover(cell) {
+    ui.hoverCell = cell;
   },
-});
+};
+
+/** Uses the 3D view when the device supports it, otherwise the 2D one. */
+async function createView() {
+  const canvas = document.getElementById('game');
+  const want2d = new URLSearchParams(location.search).has('2d');
+  if (!want2d) {
+    try {
+      const { View3D } = await import('./view3d/view3d.js');
+      return new View3D(canvas, callbacks);
+    } catch (e) {
+      console.warn('3D view unavailable, using 2D:', e);
+    }
+  }
+  // A canvas that tried WebGL can't switch to 2D drawing, so start fresh.
+  const fresh = canvas.cloneNode(false);
+  canvas.replaceWith(fresh);
+  return new View2D(fresh, callbacks);
+}
 
 const hud = new Hud({
   onBuildMode(typeId) {
@@ -48,6 +62,8 @@ const hud = new Hud({
   },
 });
 
+let view = null;
+
 function start(w) {
   world = w;
   acc = 0;
@@ -56,12 +72,7 @@ function start(w) {
   hud.world = w;
   hud.select(null);
   hud.setMode('');
-  renderer.setWorld(w);
-  camera.setBounds(w.map.width, w.map.height);
-  const hq = w.hq();
-  const p = toWorld(hq.x, hq.y);
-  camera.centerOn(p.x, p.y);
-  camera.zoom = window.innerWidth < 700 ? 0.8 : 1.1;
+  view.setWorld(w);
 }
 
 // --- Saving: the seed plus the player's commands (see sim/save.js) ----------------
@@ -84,16 +95,16 @@ function loadOrNew() {
   return new World(20261212);
 }
 
-setInterval(() => { if (speed > 0) save(); }, 5000);
-document.addEventListener('visibilitychange', () => { if (document.hidden) save(); });
-window.addEventListener('pagehide', save);
-
 // --- Keep Safari from zooming the page instead of the map --------------------------
 for (const type of ['gesturestart', 'gesturechange', 'gestureend']) {
   document.addEventListener(type, (e) => e.preventDefault());
 }
 document.addEventListener('dblclick', (e) => e.preventDefault());
-window.addEventListener('keydown', (e) => { if (e.key === 'Escape') hud.setMode(''); });
+window.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape') hud.setMode('');
+  if (e.key === 'q' || e.key === 'Q') view.rotate(-1);
+  if (e.key === 'e' || e.key === 'E') view.rotate(1);
+});
 
 // --- Main loop --------------------------------------------------------------------
 let last = performance.now();
@@ -110,11 +121,23 @@ function frame(now) {
     steps++;
   }
   if (steps === MAX_STEPS_PER_FRAME) acc = 0;
-  renderer.draw(camera, Math.min(1, acc / DT), time, ui);
+  view.frame(Math.min(1, acc / DT), time, ui);
   hud.update(dt);
   requestAnimationFrame(frame);
 }
 
-start(loadOrNew());
-requestAnimationFrame(frame);
-window.settlers = { get world() { return world; }, camera, ui, hud, save };
+async function boot() {
+  view = await createView();
+  hud.setViewKind(view.kind);
+  document.getElementById('rotl').addEventListener('click', () => view.rotate(-1));
+  document.getElementById('rotr').addEventListener('click', () => view.rotate(1));
+  start(loadOrNew());
+  setInterval(() => { if (speed > 0) save(); }, 5000);
+  document.addEventListener('visibilitychange', () => { if (document.hidden) save(); });
+  window.addEventListener('pagehide', save);
+  document.body.classList.add('ready');
+  requestAnimationFrame(frame);
+  window.settlers = { get world() { return world; }, get view() { return view; }, ui, hud, save };
+}
+
+boot();

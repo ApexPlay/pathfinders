@@ -3,7 +3,8 @@
 A Settlers-style economy game that runs in any web browser, including Safari
 on the iPad. There's nothing to install.
 
-**Play:** https://snehaks.github.io/settlers/
+**Play:** https://snehaks.github.io/settlers/  
+**3D preview:** https://snehaks.github.io/settlers-3d/
 
 All art is drawn in code and original to this project. No graphics, sounds or
 names from the Ubisoft/Blue Byte games are used.
@@ -33,6 +34,7 @@ names from the Ubisoft/Blue Byte games are used.
 | Action | iPad / phone | Computer |
 |---|---|---|
 | Move the map | Drag with one finger | Drag, or two-finger scroll on a trackpad |
+| Turn the view (3D) | Twist two fingers, or the ⟲ ⟳ buttons | Right-drag, or Q / E |
 | Zoom | Pinch | Mouse wheel or trackpad pinch |
 | Place a building | Tap its button, then tap the map | Click the button, then click the map |
 | Stop placing | Tap the same button again | Click it again, or press Esc |
@@ -72,7 +74,12 @@ js/
     territory.js        who owns which land
     rng.js              seeded random numbers
     save.js             save = seed + the player's commands
-  view/                 reads the sim and draws it
+  view3d/               the 3D view (Three.js): reads the sim and draws it
+    view3d.js           scene, lighting, camera, touch controls, keeps models in sync
+    terrain.js          hills, shores, mountains and the water shader
+    models.js           low-poly buildings, trees, settlers, goods
+  vendor/three.min.js   Three.js, bundled locally (MIT license)
+  view/                 the flat 2D view, used if WebGL isn't available (or with ?2d)
     renderer.js         ground (cached), then everything else, sorted by depth
     art.js              every picture in the game, drawn in code
     camera.js           pan, zoom, tap (touch, mouse and trackpad)

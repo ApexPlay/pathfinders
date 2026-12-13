@@ -68,6 +68,10 @@ button {
 }
 
 button:active { background: #4b5568; }
+button[hidden] { display: none; }
+#rotl, #rotr { font-size: 24px; min-width: 50px; padding: 0 8px; }
+#hud { opacity: 0; transition: opacity 0.3s; }
+body.ready #hud { opacity: 1; }
 button.on { background: #3f7a3a; border-color: #7bd06f; }
 
 #message {

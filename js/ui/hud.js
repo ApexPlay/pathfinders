@@ -49,6 +49,12 @@ export class Hud {
     $('newgame').addEventListener('click', () => onNewGame());
   }
 
+  /** Shows the turn buttons and the right hint for the 3D or 2D view. */
+  setViewKind(kind) {
+    this.viewKind = kind;
+    for (const id of ['rotl', 'rotr']) document.getElementById(id).hidden = kind !== '3d';
+  }
+
   setMode(typeId) {
     this.mode = typeId;
     for (const id in this.buttons) this.buttons[id].classList.toggle('on', id === typeId);
@@ -88,6 +94,7 @@ export class Hud {
 
   hint() {
     if (this.mode) return `Tap the map to place a ${BUILDINGS[this.mode].name}. Tap its button again to stop.`;
+    if (this.viewKind === '3d') return "Tap a building to see what it's doing. Drag to move, pinch to zoom, twist to turn.";
     return "Tap a building to see what it's doing. Drag to move, pinch to zoom.";
   }
 

@@ -275,7 +275,20 @@ export class World {
   _isWorkTarget(b, i) {
     if (b.def.resource === 'tree') return this.map.trees[i] > 0;
     if (b.def.resource === 'rock') return this.map.rocks[i] > 0;
-    if (b.kind === 'plant') return this.map.isClear(i) && this.dist2(i, b.cell) >= 4;
+    if (b.kind === 'plant') return this.map.isClear(i) && this.dist2(i, b.cell) >= 4 && !this._nextToBuilding(i);
+    return false;
+  }
+
+  /** True if any of the 8 cells around i belongs to a building or its door. */
+  _nextToBuilding(i) {
+    const W = this.map.width;
+    const x = i % W;
+    const y = (i / W) | 0;
+    for (let dy = -1; dy <= 1; dy++) {
+      for (let dx = -1; dx <= 1; dx++) {
+        if (this.map.inBounds(x + dx, y + dy) && this.occupancy.has(this.map.idx(x + dx, y + dy))) return true;
+      }
+    }
     return false;
   }
 
