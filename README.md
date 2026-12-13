@@ -149,7 +149,7 @@ in `js/view/art.js` under `STYLES`. The build button appears on its own.
 ES modules don't load from `file://`, so serve the folder:
 
 ```
-python3 -m http.server 8000      # then open http://localhost:8000
+npm start                        # then open http://localhost:8000
 node tests/sim.test.js           # simulation tests
 ```
 
