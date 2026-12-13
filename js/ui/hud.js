@@ -34,15 +34,14 @@ export class Hud {
     this.buttons = {};
 
     const build = $('build');
+    for (const [mode, label, note] of [['road', 'Road', 'flag to flag'], ['unroad', 'Remove road', 'tap a road']]) {
+      this.buttons[mode] = this._modeButton(build, mode, `${label}<small>${note}</small>`);
+    }
     for (const typeId in BUILDINGS) {
       const def = BUILDINGS[typeId];
       if (def.placeable === false) continue;
-      const btn = document.createElement('button');
       const cost = Object.entries(def.cost).map(([g, n]) => `${n} ${goodName(g).toLowerCase()}`).join(', ');
-      btn.innerHTML = `${def.name}<small>${cost}</small>`;
-      btn.addEventListener('click', () => this.setMode(this.mode === typeId ? '' : typeId));
-      build.appendChild(btn);
-      this.buttons[typeId] = btn;
+      this.buttons[typeId] = this._modeButton(build, typeId, `${def.name}<small>${cost}</small>`);
     }
     $('pause').addEventListener('click', () => {
       this.paused = !this.paused;
@@ -56,6 +55,14 @@ export class Hud {
       if (!this.paused) this.onSpeed(SPEEDS[this.speedIndex]);
     });
     $('newgame').addEventListener('click', () => onNewGame());
+  }
+
+  _modeButton(bar, mode, html) {
+    const btn = document.createElement('button');
+    btn.innerHTML = html;
+    btn.addEventListener('click', () => this.setMode(this.mode === mode ? '' : mode));
+    bar.appendChild(btn);
+    return btn;
   }
 
   setMode(typeId) {
@@ -130,12 +137,15 @@ export class Hud {
   }
 
   hint() {
+    if (this.mode === 'road') return 'Tap where the road starts (a building or flag), then where it ends. Tap Road again to stop.';
+    if (this.mode === 'unroad') return 'Tap the middle of a road, or a flag you placed, to remove it.';
     if (this.mode) return `Tap the map to place a ${BUILDINGS[this.mode].name}. Tap its button again to stop.`;
     return "Tap a building to see what it's doing. Drag to move, pinch to zoom.";
   }
 
   describe(b) {
     const lines = [b.name];
+    if (b.player === 1 && !this.world.roads.connected(b)) lines.push('Not connected to a road. Tap Road, then this building, then the headquarters or a road.');
     if (b.player === 2) {
       lines[0] = b.name;
       lines.push(`Defenders: ${this.world.enemyDefenders(b)}. Capture it to take its land.`);
