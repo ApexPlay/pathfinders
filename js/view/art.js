@@ -252,6 +252,38 @@ function goodBody(c, good) {
       softShadow(c, 1, 2, 7, 2.6, 0.28);
       stone(c, 0, 1.5, 4.8, 3);
       break;
+    case 'fish': {
+      softShadow(c, 1, 2, 8, 2.8, 0.26);
+      polyGrad(c, [[-7, 0], [-3, -3], [3, -3], [6, 0], [3, 3], [-3, 3]], 'rgb(190,205,220)', 'rgb(96,120,150)');
+      poly(c, [[6, 0], [10, -3.2], [10, 3.2]], 'rgb(110,136,164)');
+      circle(c, -4.4, -0.8, 0.9, '#10202c');
+      line(c, -1, -2.4, -1, 2.4, 'rgba(255,255,255,0.35)', 0.7);
+      break;
+    }
+    case 'grain': {
+      softShadow(c, 0, 2, 7, 2.4, 0.26);
+      for (const dx of [-4, 0, 4]) {
+        line(c, dx, 2, dx + (dx > 0 ? 1.5 : dx < 0 ? -1.5 : 0), -8, 'rgb(150,120,50)', 1);
+        for (let k = 0; k < 4; k++) {
+          ellipse(c, dx + (dx > 0 ? 1.5 : dx < 0 ? -1.5 : 0) * (1 - k * 0.1), -8 + k * 1.8, 1.5, 2.2, 'rgb(224,184,70)');
+        }
+      }
+      line(c, -5, -1, 5, -1, 'rgb(120,80,40)', 1.2);
+      break;
+    }
+    case 'flour': {
+      softShadow(c, 0, 3, 7, 2.6, 0.28);
+      polyGrad(c, [[-5, 3], [-5.5, -3], [-2, -5.5], [2, -5.5], [5.5, -3], [5, 3]], 'rgb(246,240,226)', 'rgb(200,190,168)');
+      line(c, -3.5, -4.6, 3.5, -4.6, 'rgb(150,110,70)', 1.3);
+      line(c, -4.2, 0.5, 4.2, 0.5, 'rgba(120,90,60,0.35)', 0.8);
+      break;
+    }
+    case 'bread': {
+      softShadow(c, 0, 2.4, 7, 2.4, 0.26);
+      polyGrad(c, [[-6, 2], [-6.4, -1], [-3, -4], [3, -4], [6.4, -1], [6, 2]], 'rgb(226,160,82)', 'rgb(160,96,44)');
+      for (const x of [-2.8, 0, 2.8]) line(c, x - 0.8, -3, x + 0.8, 0.4, 'rgba(110,60,20,0.6)', 1);
+      break;
+    }
     default:
       circle(c, 0, 0, 3, '#fff');
   }
@@ -269,6 +301,10 @@ const ROLE_COLORS = {
   sawyer: [0.68, 0.46, 0.2],
   soldier: [0.72, 0.16, 0.14],
   carrier: [0.86, 0.76, 0.5],
+  fisher: [0.3, 0.5, 0.7],
+  farmer: [0.78, 0.66, 0.3],
+  miller: [0.86, 0.84, 0.8],
+  baker: [0.95, 0.93, 0.9],
 };
 const roleColor = (role) => ROLE_COLORS[role] || ROLE_COLORS.carrier;
 const SKIN = css([0.94, 0.77, 0.6]);
@@ -317,6 +353,18 @@ function drawHat(ctx, x, y, role) {
     case 'sawyer':
       rect(ctx, x - 4.2, y - 5.4, 8.4, 3.2, css([0.4, 0.28, 0.16]));
       break;
+    case 'fisher':
+      ellipse(ctx, x, y - 2.4, 6, 2, css([0.85, 0.78, 0.5]));
+      ellipse(ctx, x, y - 4, 3.4, 2.2, css([0.9, 0.84, 0.56]));
+      break;
+    case 'farmer':
+      ellipse(ctx, x, y - 2.4, 7, 2.2, css([0.9, 0.8, 0.45]));
+      ellipse(ctx, x, y - 4, 3.2, 2, css([0.94, 0.86, 0.5]));
+      break;
+    case 'miller':
+    case 'baker':
+      rect(ctx, x - 3.6, y - 7, 7.2, 4.4, css([0.97, 0.97, 0.95]));
+      break;
     default:
       break;
   }
@@ -331,6 +379,12 @@ function drawTool(ctx, x, bodyY, role, t) {
   line(ctx, hx, hy, tx, ty, css([0.4, 0.26, 0.12]), 2);
   if (role === 'woodcutter' || role === 'stonecutter') circle(ctx, tx, ty, 2.8, css([0.74, 0.76, 0.8]));
   if (role === 'forester') rect(ctx, tx - 2, ty - 1, 4, 4, css([0.55, 0.55, 0.6]));
+  if (role === 'farmer') {
+    line(ctx, tx - 3, ty + 1, tx + 3, ty - 1, css([0.72, 0.72, 0.76]), 1.6);
+  }
+  if (role === 'fisher') {
+    line(ctx, tx, ty, tx + 6, ty + 9, 'rgba(255,255,255,0.7)', 0.7);
+  }
 }
 
 // --- Buildings --------------------------------------------------------------------
@@ -341,6 +395,10 @@ const STYLES = {
   forester: { hw: 20, h: 15, roof: 15, wall: [0.68, 0.52, 0.33], roofCol: [0.24, 0.56, 0.32], tex: 'plank' },
   stonecutter: { hw: 22, h: 16, roof: 14, wall: [0.68, 0.68, 0.68], roofCol: [0.34, 0.38, 0.5], tex: 'stone' },
   sawmill: { hw: 26, h: 18, roof: 18, wall: [0.72, 0.56, 0.35], roofCol: [0.68, 0.3, 0.18], tex: 'plank' },
+  fisher: { hw: 20, h: 14, roof: 14, wall: [0.62, 0.56, 0.5], roofCol: [0.3, 0.46, 0.6], tex: 'plank' },
+  farm: { hw: 28, h: 15, roof: 16, wall: [0.72, 0.3, 0.24], roofCol: [0.82, 0.7, 0.34], tex: 'plank' },
+  mill: { hw: 20, h: 26, roof: 12, wall: [0.86, 0.82, 0.74], roofCol: [0.52, 0.34, 0.24], tex: 'stone' },
+  bakery: { hw: 22, h: 16, roof: 15, wall: [0.76, 0.5, 0.4], roofCol: [0.46, 0.28, 0.2], tex: 'stone' },
   guard_tower: { hw: 15, h: 42, roof: 0, wall: [0.74, 0.72, 0.68], roofCol: [0.5, 0.5, 0.5], tex: 'stone' },
 };
 const DEFAULT_STYLE = { hw: 22, h: 16, roof: 14, wall: [0.7, 0.6, 0.5], roofCol: [0.5, 0.3, 0.3], tex: 'plank' };
@@ -355,6 +413,7 @@ function anchorsOf(typeId) {
     flag: st.roof > 0 ? [0, topY - st.roof * 0.05] : [0, -LIFT - st.h - hh * 0.2],
     chimney: [st.hw * 0.34, -LIFT - st.h - st.roof * 0.58 - 9],
     saw: [-st.hw * 0.5, -LIFT - st.h * 0.55 + hh * 0.5],
+    sails: [st.hw * 0.5, -LIFT + hh * 0.5 - st.h * 0.72],
   };
 }
 
@@ -582,7 +641,7 @@ function buildingBody(c, typeId) {
 
   if (st.roof > 0) {
     hipRoof(c, hw, hh, base - st.h, st.roof, st.roofCol, typeId === 'woodcutter' ? 6 : 5);
-    if (typeId === 'headquarters' || typeId === 'sawmill' || typeId === 'stonecutter') {
+    if (typeId === 'headquarters' || typeId === 'sawmill' || typeId === 'stonecutter' || typeId === 'bakery') {
       const a = anchorsOf(typeId).chimney;
       chimneyAt(c, a[0], a[1] + 9 + 3);
     }
@@ -599,6 +658,24 @@ function buildingBody(c, typeId) {
       poly(c, [[x - 2.5, y - 3], [x + 2.5, y - 3], [x + 1.8, y + 1], [x - 1.8, y + 1]], 'rgb(150,90,50)');
       blob(c, x, y - 6.5, 4, [0.45, 0.78, 0.35], [0.16, 0.45, 0.2]);
     }
+  }
+  if (typeId === 'fisher') {
+    // drying rack with fish, and a net
+    line(c, -hw - 8, 7, -hw - 8, -4, 'rgb(96,64,36)', 1.4);
+    line(c, -hw + 2, 9, -hw + 2, -2, 'rgb(96,64,36)', 1.4);
+    line(c, -hw - 8, -3, -hw + 2, -1, 'rgb(96,64,36)', 1.2);
+    for (let k = 0; k < 3; k++) drawGood(c, -hw - 6 + k * 3.2, 3 + k * 0.6, 'fish');
+  }
+  if (typeId === 'farm') {
+    for (const [x, y] of [[hw + 6, 6], [hw + 12, 3]]) {
+      ellipse(c, x, y, 5, 3.4, 'rgb(200,160,64)');
+      poly(c, [[x - 5, y], [x + 5, y], [x + 5, y - 5], [x - 5, y - 5]], 'rgb(222,184,84)');
+      ellipse(c, x, y - 5, 5, 3, 'rgb(236,204,100)');
+    }
+  }
+  if (typeId === 'bakery') {
+    drawGood(c, hw + 5, 5, 'bread');
+    drawGood(c, hw + 5, 1.5, 'bread');
   }
   if (typeId === 'woodcutter') {
     // chopping block with an axe
@@ -633,6 +710,12 @@ export function drawBuilding(ctx, x, y, b, t, selected) {
       break;
     case 'sawmill':
       drawSaw(ctx, x + a.saw[0], y + a.saw[1], b.workTimer > 0, t);
+      if (b.workTimer > 0) drawSmoke(ctx, x + a.chimney[0], y + a.chimney[1], t, b.id);
+      break;
+    case 'mill':
+      drawSails(ctx, x + a.sails[0], y + a.sails[1], b.workTimer > 0, t);
+      break;
+    case 'bakery':
       if (b.workTimer > 0) drawSmoke(ctx, x + a.chimney[0], y + a.chimney[1], t, b.id);
       break;
     case 'stonecutter':
@@ -676,6 +759,21 @@ function drawSaw(ctx, x, y, spinning, t) {
       css([0.55, 0.57, 0.6]), 1.5);
   }
   circle(ctx, x, y, 1.8, css([0.3, 0.3, 0.3]));
+}
+
+function drawSails(ctx, x, y, working, t) {
+  const a0 = t * (working ? 1.6 : 0.35);
+  for (let k = 0; k < 4; k++) {
+    const a = a0 + k * Math.PI / 2;
+    const ex = x + Math.cos(a) * 17;
+    const ey = y + Math.sin(a) * 8.5; // squashed to sit on the slanted wall
+    line(ctx, x, y, ex, ey, css([0.4, 0.27, 0.14]), 2);
+    const nx = -Math.sin(a) * 3.4;
+    const ny = Math.cos(a) * 1.7;
+    poly(ctx, [[x + Math.cos(a) * 5, y + Math.sin(a) * 2.5], [ex, ey], [ex + nx, ey + ny],
+      [x + Math.cos(a) * 5 + nx, y + Math.sin(a) * 2.5 + ny]], 'rgba(244,240,226,0.92)');
+  }
+  circle(ctx, x, y, 2.4, css([0.35, 0.24, 0.12]));
 }
 
 function drawSmoke(ctx, x, y, t, seed) {
@@ -727,4 +825,39 @@ function drawSite(ctx, x, y, b, st) {
   const by = y - st.h - 14;
   rect(ctx, bx - 1, by - 1, 38, 7, 'rgba(0,0,0,0.6)');
   rect(ctx, bx, by, 36 * frac, 5, css([0.4, 0.85, 0.35]));
+}
+
+// --- Fields -----------------------------------------------------------------------
+function fieldBody(c, state, variant) {
+  const hw = 29;
+  const hh = 14.5;
+  const dia = [[0, -hh], [hw, 0], [0, hh], [-hw, 0]];
+  polyGrad(c, dia, 'rgb(134,98,60)', 'rgb(102,70,42)');
+  // rows run parallel to the lower-left edge
+  for (let k = 0; k < 7; k++) {
+    const f = (k + 0.5) / 7;
+    const p0 = [-hw * (1 - f), -hh * f];
+    const p1 = [hw * f, hh * (1 - f)];
+    line(c, p0[0], p0[1], p1[0], p1[1], 'rgba(58,36,18,0.45)', 1.2);
+    for (let n = 0; n < 6; n++) {
+      const g = (n + 0.5) / 6 + (hash01(variant, k * 7 + n, 3) - 0.5) * 0.08;
+      const px = p0[0] + (p1[0] - p0[0]) * g;
+      const py = p0[1] + (p1[1] - p0[1]) * g;
+      if (state === 1) {
+        line(c, px, py, px - 1, py - 3.4, 'rgb(96,170,64)', 1.1);
+        line(c, px, py, px + 1.2, py - 3, 'rgb(128,196,80)', 1.1);
+      } else {
+        line(c, px, py, px - 0.8, py - 7, 'rgb(190,150,56)', 1);
+        ellipse(c, px - 0.8, py - 8, 1.3, 2.6, 'rgb(236,196,78)');
+        line(c, px + 1.4, py, px + 2, py - 6, 'rgb(200,160,60)', 1);
+        ellipse(c, px + 2, py - 7, 1.2, 2.3, 'rgb(244,206,92)');
+      }
+    }
+  }
+  outline(c, dia, 'rgba(50,30,14,0.45)', 1);
+}
+
+export function drawField(ctx, x, y, state, cx, cy) {
+  const v = Math.floor(hash01(cx, cy, 12) * 3);
+  stamp(ctx, sprite(`field${state}${v}`, 31, 26, 17, (c) => fieldBody(c, state, v)), x, y);
 }

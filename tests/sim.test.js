@@ -99,6 +99,34 @@ console.log('Economy (8 minutes of game time)');
   check(ms < 5000, `simulation is fast enough (${ms.toFixed(0)} ms)`);
 }
 
+console.log('Food chain (10 minutes)');
+{
+  let w = null;
+  for (const seed of [20261212, 1, 42, 777, 123456, 99999, 5, 8]) {
+    const t = new World(seed);
+    if (findSpot(t, 'fisher')) { w = t; break; }
+  }
+  check(w !== null, 'found a seed with shore inside the starting territory');
+  const placed = {};
+  for (const type of ['farm', 'farm', 'mill', 'bakery', 'fisher']) {
+    const spot = findSpot(w, type);
+    if (spot) { check(w.place(type, spot[0], spot[1]) === '', `placed ${type}`); placed[type] = (placed[type] || 0) + 1; }
+    else check(false, `found a spot for ${type}`);
+  }
+  const before = w.settlers.length;
+  for (let i = 0; i < ticks(10 * 60); i++) w.step();
+  console.log(`    produced: ${JSON.stringify(w.stats)}  settlers: ${before} -> ${w.settlers.length}`);
+  check(w.buildings.every((b) => b.constructed), 'every food building was finished');
+  check((w.stats.grain || 0) >= 4, 'farms harvested grain');
+  check((w.stats.flour || 0) >= 3, 'mill made flour');
+  check((w.stats.bread || 0) >= 2, 'bakery baked bread');
+  check((w.stats.fish || 0) >= 2, 'fisher caught fish');
+  check(w.settlers.length > 14 && (w.stats.eaten || 0) > 0, 'food lets the population grow past 14');
+  check(w.map.fields.some((v) => v > 0), 'fields exist on the map');
+  const bad = w.place('farm', w.hq().x, w.hq().y);
+  check(bad !== '', 'cannot build on top of the headquarters');
+}
+
 console.log('Other seeds');
 for (const seed of [1, 42, 777, 123456, 99999]) {
   const w = buildTown(seed);

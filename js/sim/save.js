@@ -3,7 +3,7 @@
 // Loading replays those commands on a fresh world. This keeps saves tiny.
 import { World } from './world.js';
 
-export const SAVE_VERSION = 1;
+export const SAVE_VERSION = 2 // bump when game rules change, since saves are replayed;
 
 export function makeSave(world) {
   return { v: SAVE_VERSION, seed: world.seed, tick: world.tick, history: world.history };

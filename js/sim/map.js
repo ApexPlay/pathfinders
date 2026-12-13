@@ -18,13 +18,15 @@ export class GameMap {
     this.terrain = new Uint8Array(n);
     this.trees = new Uint8Array(n);  // logs left in the tree on this cell, 0 = none
     this.rocks = new Uint8Array(n);  // stone left on this cell, 0 = none
+    this.fields = new Uint8Array(n); // 0 = none, 1 = crop growing, 2 = ripe
     this.version = 0;                // bumps whenever trees or rocks change
   }
 
   idx(x, y) { return y * this.width + x; }
   inBounds(x, y) { return x >= 0 && y >= 0 && x < this.width && y < this.height; }
   isGrass(x, y) { return this.inBounds(x, y) && this.terrain[y * this.width + x] === GRASS; }
-  isClear(i) { return this.terrain[i] === GRASS && this.trees[i] === 0 && this.rocks[i] === 0; }
+  isClear(i) { return this.terrain[i] === GRASS && this.trees[i] === 0 && this.rocks[i] === 0 && this.fields[i] === 0; }
+  nextToWater(x, y) { return this._touches(x, y, WATER); }
 
   takeTree(i) {
     if (this.trees[i] === 0) return false;

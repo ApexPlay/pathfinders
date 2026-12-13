@@ -100,10 +100,11 @@ export class Renderer {
     this.ground.scale = s > 1.3 ? 2 : 1; // sharp chunks only when zoomed in enough to need them
     this.ground.draw(ctx, view, time);
     this._drawTerritory(ctx, view);
-    this._drawCursor(ctx, ui);
-
     const map = world.map;
     const W = map.width;
+    this._drawFields(ctx, view);
+    this._drawCursor(ctx, ui);
+
     const items = [];
     for (let i = 0; i < map.trees.length; i++) {
       if (map.trees[i] === 0 && map.rocks[i] === 0) continue;
@@ -197,6 +198,19 @@ export class Renderer {
     for (const [x, y] of this.posts) {
       if (x < view.x0 || x > view.x1 || y < view.y0 || y > view.y1) continue;
       stamp(ctx, spr, x, y);
+    }
+  }
+
+  _drawFields(ctx, view) {
+    const map = this.world.map;
+    const W = map.width;
+    for (let i = 0; i < map.fields.length; i++) {
+      if (map.fields[i] === 0) continue;
+      const x = i % W;
+      const y = (i / W) | 0;
+      const p = toWorld(x, y);
+      if (p.x < view.x0 || p.x > view.x1 || p.y < view.y0 || p.y > view.y1) continue;
+      art.drawField(this.ctx, p.x, p.y, map.fields[i], x, y);
     }
   }
 

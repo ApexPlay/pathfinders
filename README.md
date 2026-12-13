@@ -18,6 +18,10 @@ names from the Ubisoft/Blue Byte games are used.
   - **Forester:** plants new trees.
   - **Stonecutter:** breaks rocks for stone.
   - **Sawmill:** turns logs into planks.
+  - **Fisher:** fishes from the shore (needs water nearby).
+  - **Farm:** sows fields, waits for them to ripen, harvests grain.
+  - **Mill:** grinds grain into flour. **Bakery:** bakes flour into bread.
+  - **Food:** beyond the first 14 settlers, every new settler eats one bread or fish from the headquarters, so food grows your population.
   - **Guard Tower:** expands your territory once a soldier moves in.
 - Construction sites. Carriers bring the materials, then the building rises.
 - Workers. A free carrier becomes the woodcutter, sawyer and so on.

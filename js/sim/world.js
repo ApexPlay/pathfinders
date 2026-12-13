@@ -20,7 +20,8 @@ import { runDispatcher } from './dispatcher.js';
 
 export const TICKS_PER_SECOND = 10;
 const START_CARRIERS = 10;
-const MAX_SETTLERS = 40;
+const MAX_SETTLERS = 60;
+const FREE_SETTLERS = 14; // beyond this, every new settler eats one fish or loaf
 const SPAWN_EVERY = 60;
 
 export class World {
@@ -41,6 +42,7 @@ export class World {
     this.history = [];          // every command applied, with its tick (used for saving)
     this.messages = [];
     this.stats = {};            // good -> total produced
+    this.fieldTimers = new Map(); // cell -> ticks until the crop is ripe
     this.tick = 0;
     this.buildingsVersion = 0;
     const hq = this._addBuilding('headquarters', start);
@@ -65,6 +67,7 @@ export class World {
     this.tick++;
     this._applyCommands();
     this._updateBuildings();
+    this._growFields();
     this._assignWorkers();
     if (this.tick % 3 === 0) runDispatcher(this);
     this._updateSettlers();
@@ -96,7 +99,7 @@ export class World {
       if (!m.isGrass(cx, cy)) return 'Needs flat, dry land';
       const i = m.idx(cx, cy);
       if (this.occupancy.has(i) || this.reserved.has(i)) return 'Something is in the way';
-      if (m.trees[i] > 0 || m.rocks[i] > 0) return 'Trees or rocks are in the way';
+      if (m.trees[i] > 0 || m.rocks[i] > 0 || m.fields[i] > 0) return 'Trees, rocks or fields are in the way';
       if (this.territory.ownerAt(cx, cy) !== 1) return 'Outside your territory';
     }
     const cell = m.idx(x, y);
@@ -104,6 +107,7 @@ export class World {
       if (s.cell === cell || s.toCell === cell) return 'Someone is standing there';
     }
     if (this.paths.find(this.hq().door, m.idx(x + 1, y + 1)) === null) return "Settlers can't reach that spot";
+    if (def.resource === 'fish' && !this._hasShore(x, y, def.radius)) return 'Needs water nearby';
     return '';
   }
 
@@ -141,8 +145,41 @@ export class World {
 
   _spawnCarriers() {
     if (this.tick % SPAWN_EVERY !== 0 || this.settlers.length >= MAX_SETTLERS) return;
-    if (this.idleCarriers().length >= 4) return;
-    this._spawn(this.hq().door);
+    if (this.settlers.length < FREE_SETTLERS && this.idleCarriers().length < 4) {
+      this._spawn(this.hq().door);
+      return;
+    }
+    // Otherwise the population grows by eating (one settler per 12 seconds): bread first, then fish.
+    if (this.tick % (SPAWN_EVERY * 2) !== 0) return;
+    const hq = this.hq();
+    const food = ['bread', 'fish'].find((g) => hq.availableOut(g) > 0);
+    if (!food) return;
+    add(hq.stockOut, food, -1);
+    add(this.stats, 'eaten', 1);
+    this._spawn(hq.door);
+  }
+
+  _hasShore(x, y, r) {
+    const m = this.map;
+    for (let dy = -r; dy <= r; dy++) {
+      for (let dx = -r; dx <= r; dx++) {
+        if (dx * dx + dy * dy > r * r || !m.isGrass(x + dx, y + dy)) continue;
+        if (m.nextToWater(x + dx, y + dy)) return true;
+      }
+    }
+    return false;
+  }
+
+  _growFields() {
+    if (this.fieldTimers.size === 0) return;
+    for (const [cell, left] of this.fieldTimers) {
+      if (left > 1) this.fieldTimers.set(cell, left - 1);
+      else {
+        this.fieldTimers.delete(cell);
+        this.map.fields[cell] = 2;
+        this.map.version++;
+      }
+    }
   }
 
   // --- Buildings ----------------------------------------------------------------
@@ -167,6 +204,7 @@ export class World {
           break;
         case 'gather':
         case 'plant':
+        case 'farm':
           if (b.workerInside && b.cooldown === 0 && b.totalOut() < OUTPUT_CAP) this._sendWorkerOut(b);
           break;
         case 'military':
@@ -256,7 +294,11 @@ export class World {
       }
     }
     if (candidates.length === 0) return null;
-    if (b.kind === 'plant') {
+    if (b.kind === 'farm') {
+      // Ripe fields first, then the nearest empty ground to sow.
+      candidates.sort((p, q) => (this.map.fields[q] === 2) - (this.map.fields[p] === 2)
+        || this.dist2(p, b.cell) - this.dist2(q, b.cell));
+    } else if (b.kind === 'plant') {
       // Spread new trees around rather than always next to the door.
       for (let k = candidates.length - 1; k > 0; k--) {
         const j = this.rng.int(0, k);
@@ -275,8 +317,27 @@ export class World {
   _isWorkTarget(b, i) {
     if (b.def.resource === 'tree') return this.map.trees[i] > 0;
     if (b.def.resource === 'rock') return this.map.rocks[i] > 0;
+    if (b.def.resource === 'fish') return this.map.isClear(i) && this.map.nextToWater(i % this.map.width, (i / this.map.width) | 0);
+    if (b.kind === 'farm') return this._isFarmTarget(b, i);
     if (b.kind === 'plant') return this.map.isClear(i) && this.dist2(i, b.cell) >= 4 && !this._nextToBuilding(i);
     return false;
+  }
+
+  _isFarmTarget(b, i) {
+    const m = this.map;
+    if (m.fields[i] === 2) return true;
+    if (m.fields[i] === 1 || !m.isClear(i) || this.dist2(i, b.cell) < 4 || this._nextToBuilding(i)) return false;
+    // sow a new field only while this farm has room for more
+    const r = b.def.radius;
+    let n = 0;
+    for (let dy = -r; dy <= r; dy++) {
+      for (let dx = -r; dx <= r; dx++) {
+        const x = b.x + dx;
+        const y = b.y + dy;
+        if (m.inBounds(x, y) && m.fields[m.idx(x, y)] > 0) n++;
+      }
+    }
+    return n < b.def.maxFields;
   }
 
   /** True if any of the 8 cells around i belongs to a building or its door. */
@@ -372,12 +433,26 @@ export class World {
     s.state = S.IDLE;
   }
 
+  _tendField(s, b, cell) {
+    const m = this.map;
+    if (m.fields[cell] === 2) {
+      m.fields[cell] = 0;
+      s.carrying = b.def.output;
+    } else if (m.isClear(cell) && !this.occupancy.has(cell)) {
+      m.fields[cell] = 1;
+      this.fieldTimers.set(cell, b.def.growTicks);
+    }
+    m.version++;
+  }
+
   _finishWork(s) {
     const b = this.buildings[s.home];
     const target = b.targetCell;
     this.reserved.delete(target);
     if (b.def.resource === 'tree' && this.map.takeTree(target)) s.carrying = b.def.output;
     if (b.def.resource === 'rock' && this.map.takeRock(target)) s.carrying = b.def.output;
+    if (b.def.resource === 'fish') s.carrying = b.def.output;
+    if (b.kind === 'farm') this._tendField(s, b, target);
     if (b.kind === 'plant' && this.map.isClear(target) && !this.occupancy.has(target)) this.map.plantTree(target);
     let p = this.paths.find(s.cell, b.door);
     if (p === null) {
