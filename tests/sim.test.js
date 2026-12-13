@@ -1,6 +1,7 @@
 // Headless checks for the simulation. Run with:  node tests/sim.test.js
 // Exits with the number of failed checks (0 = all good).
 import { missingInputs } from '../js/sim/building.js';
+import { threatened, raidGap, raidTarget, RAID_GAP_WEAK, RAID_GAP_STRONG } from '../js/sim/enemy.js';
 import { World, TICKS_PER_SECOND } from '../js/sim/world.js';
 import { makeSave, loadSave } from '../js/sim/save.js';
 import { demolish, canDemolish, doomedBy } from '../js/sim/demolish.js';
@@ -203,6 +204,56 @@ console.log('Enemy town');
   for (let i = 0; i < mins(15); i++) plain.step();
   const again = loadSave(JSON.parse(JSON.stringify(makeSave(plain))));
   check(!!again && JSON.stringify(again.enemyStats) === JSON.stringify(plain.enemyStats) && again.buildings.length === plain.buildings.length, 'loading a save regrows the same enemy town');
+}
+
+console.log('An enemy that reacts');
+{
+  const mins = (m) => ticks(m * 60);
+  const theirs = (w, type) => w.buildings.filter((b) => b.player === 2 && !b.demolished && b.typeId === type);
+
+  const w = new World(20261212);
+  w.enemy.nextRaid = Infinity;
+  for (let i = 0; i < mins(20); i++) w.step();
+  check(!threatened(w) && theirs(w, 'watchtower').length === 0, 'left alone, it does not fortify');
+  const tower = theirs(w, 'guard_tower').find((b) => b.claimed);
+  tower.garrison.length = 1;
+  w.hq(2).stockOut.soldier = 6;
+  for (let i = 0; i < ticks(60); i++) w.step();
+  check(tower.garrison.length === tower.def.capacity, 'it makes good the losses in a tower');
+  check(raidGap(w) === RAID_GAP_WEAK, 'it raids sooner when you are weak');
+  w.hq().stockOut.soldier = 14;
+  check(threatened(w), 'a big army puts it on its guard');
+  for (let i = 0; i < mins(8); i++) w.step();
+  check(theirs(w, 'archery_range').length === 1 && theirs(w, 'watchtower').length >= 1, 'so it builds an archery range and watchtowers');
+  w.hq().stockOut.soldier = 40;
+  check(raidGap(w) === RAID_GAP_STRONG, 'and waits longer to raid a strong army');
+
+  const r = new World(20261212);
+  const put = (x, y, n) => {
+    const b = r._addBuilding('guard_tower', r.map.idx(x, y));
+    b.constructed = true; b.claimed = true; b.garrison = new Array(n).fill(4);
+    return b;
+  };
+  const home = r.hq();
+  put(home.x - 5, home.y, 3);
+  const weak = put(home.x + 5, home.y, 1);
+  check(raidTarget(r) === weak, 'raids pick your least defended tower');
+}
+
+console.log('Enemy expansion');
+{
+  for (const seed of [20261212, 1, 42, 777]) {
+    const w = new World(seed);
+    w.enemy.nextRaid = Infinity;
+    const land = [];
+    for (let m = 1; m <= 40; m++) {
+      for (let i = 0; i < ticks(60); i++) w.step();
+      if (m % 10 === 0) land.push(w.territory.ownedCount(2));
+    }
+    const towers = w.buildings.filter((b) => b.player === 2 && !b.demolished && b.typeId === 'guard_tower').length;
+    console.log(`    seed ${seed}: enemy land at 10/20/30/40 minutes ${land.join(', ')}; ${towers} towers`);
+    check(land[2] > land[0], `the enemy expands its territory (seed ${seed})`);
+  }
 }
 
 console.log('Fish shoals');
