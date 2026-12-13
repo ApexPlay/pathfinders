@@ -7,7 +7,7 @@ import { TILE_W, TILE_H, toWorld, diamond } from './iso.js';
 import * as art from './art.js';
 
 const CHUNK = 512;          // chunk size in world units
-const MAX_CHUNKS = 24;      // keeps memory modest on an iPad
+const MIN_KEPT = 24;        // chunks to keep even when few show, so memory stays modest on an iPad
 const BUILDS_PER_FRAME = 2; // spread the painting over frames while panning
 
 export const DEEP_WATER = [0.106, 0.208, 0.322]; // also the page background
@@ -211,7 +211,10 @@ export class Ground {
     }
     // Quietly paint the neighbours so panning never shows holes.
     if (builds === 0) this._prefetch(cx0 - 1, cx1 + 1, cy0 - 1, cy1 + 1, maxX, maxY);
-    if (this.chunks.size > MAX_CHUNKS) this._evict();
+    // Room for all that shows and the ring painted around it, or a zoomed-out view
+    // would throw away chunks it still needs and repaint them every frame.
+    const keep = Math.max(MIN_KEPT, (cx1 - cx0 + 3) * (cy1 - cy0 + 3) + 4);
+    if (this.chunks.size > keep) this._evict(keep);
     this._drawShore(ctx, view, time);
     this._drawShoals(ctx, view, time);
     this._drawSparkles(ctx, view, time);
@@ -235,15 +238,17 @@ export class Ground {
       for (let cx = Math.max(0, cx0); cx <= Math.min(cx1, maxX); cx++) {
         const key = (cy * 64 + cx) * 4 + (this.scale > 1 ? 1 : 0);
         if (this.chunks.has(key)) continue;
-        this.chunks.set(key, this._build(cx, cy));
+        const ch = this._build(cx, cy);
+        ch.used = -1; // not shown yet: the first to go
+        this.chunks.set(key, ch);
         return;
       }
     }
   }
 
-  _evict() {
+  _evict(keep) {
     const sorted = [...this.chunks.entries()].sort((a, b) => a[1].used - b[1].used);
-    while (this.chunks.size > MAX_CHUNKS - 4) this.chunks.delete(sorted.shift()[0]);
+    while (this.chunks.size > keep - 4) this.chunks.delete(sorted.shift()[0]);
   }
 
   _drawSparkles(ctx, view, time) {
