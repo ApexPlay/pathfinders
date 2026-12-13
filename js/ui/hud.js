@@ -17,6 +17,7 @@ const GROUPS = [
   ['Army', ['weaponsmith', 'barracks', 'guard_tower']],
   ['Town', ['house', 'storage']],
 ];
+const FOLDED_KEY = 'settlers-folded-groups';
 const CONFIRM_SECONDS = 3; // how long a first demolish tap waits for the second
 const HOLD_MS = 450; // press this long on a touch screen to read a button instead of choosing it
 const $ = (id) => document.getElementById(id);
@@ -67,9 +68,7 @@ export class Hud {
       group.className = 'group';
       group.setAttribute('role', 'group');
       group.setAttribute('aria-label', title);
-      const label = group.appendChild(document.createElement('span'));
-      label.textContent = title;
-      label.setAttribute('aria-hidden', 'true');
+      this._groupToggle(group, title);
       for (const typeId of ids) {
         const def = BUILDINGS[typeId];
         this.buttons[typeId] = this._modeButton(group, typeId, def.name, costText(def));
@@ -96,6 +95,30 @@ export class Hud {
       if (!this.paused) this.onSpeed(SPEEDS[this.speedIndex]);
     });
     $('newgame').addEventListener('click', () => onNewGame());
+  }
+
+  /** The group's title is a button that folds its buildings away, and is remembered. */
+  _groupToggle(group, title) {
+    const toggle = group.appendChild(document.createElement('button'));
+    toggle.type = 'button';
+    toggle.className = 'fold';
+    let folded = [];
+    try { folded = JSON.parse(localStorage.getItem(FOLDED_KEY)) || []; } catch (e) { /* storage unavailable */ }
+    const show = (closed) => {
+      group.classList.toggle('closed', closed);
+      toggle.textContent = `${closed ? '\u25b8' : '\u25be'} ${title}`;
+      toggle.setAttribute('aria-expanded', String(!closed));
+    };
+    show(Array.isArray(folded) && folded.includes(title));
+    toggle.addEventListener('click', () => {
+      const closed = !group.classList.contains('closed');
+      show(closed);
+      this.hideTip();
+      // a building you can no longer see should not stay picked
+      if (closed && this.buttons[this.mode] && group.contains(this.buttons[this.mode])) this.setMode('');
+      const all = [...group.parentElement.querySelectorAll('.group.closed')].map((g) => g.getAttribute('aria-label'));
+      try { localStorage.setItem(FOLDED_KEY, JSON.stringify(all)); } catch (e) { /* storage unavailable */ }
+    });
   }
 
   /** An icon button. Its name and note show on hover, keyboard focus, or a long press. */
