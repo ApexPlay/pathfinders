@@ -220,7 +220,7 @@ export class World {
       if (s.cell === cell || s.toCell === cell) return 'Someone is standing there';
     }
     if (this.paths.find(this.hq(player).door, m.idx(x + 1, y + 1)) === null) return "Settlers can't reach that spot";
-    if (def.resource === 'game' && !this._hasGame(x, y, def.radius)) return 'Needs deer nearby';
+    if (def.resource === 'game' && !this._hasGame(x, y, def.radius)) return 'Needs wild animals nearby';
     if (def.resource === 'fish' && !this._hasShore(x, y, def.radius)) return 'Needs fish nearby';
     return '';
   }

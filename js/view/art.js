@@ -237,8 +237,52 @@ export function drawDeer(c, x, y, way, graze = 0, chew = 0, step = 0) {
   circle(c, hx + way, hy - 0.5, 0.7, '#201008');
 }
 
-/** A deer of the herd at `time` seconds: it grazes, looks up, and ambles a little. */
-export function drawGrazingDeer(c, x, y, seed, time) {
+/** A wild boar: low, dark and bristly, rooting with its snout when `graze` is near 1. */
+function drawBoar(c, x, y, way, graze = 0, chew = 0, step = 0) {
+  softShadow(c, x, y + 1, 9, 3, 0.25);
+  [-5, -2, 2, 5].forEach((dx, k) => {
+    const swing = k % 2 ? step : -step;
+    line(c, x + dx * way, y - 4, x + (dx + swing * 0.6) * way, y, 'rgb(52,36,28)', 1.8);
+  });
+  ellipse(c, x - way, y - 7, 8.4, 5.4, 'rgb(104,74,54)');
+  for (const dx of [-5, -2, 1]) line(c, x + dx * way, y - 11.5, x + (dx - 1) * way, y - 14, 'rgb(62,44,34)', 1.2);
+  line(c, x - 9 * way, y - 8, x - 11.5 * way, y - 11 + chew, 'rgb(62,44,34)', 1);
+  const hx = x + 7.5 * way;
+  const hy = y - 8 + graze * 4 + chew * 0.6;
+  ellipse(c, hx, hy, 4.6, 3.8, 'rgb(120,86,62)');
+  ellipse(c, hx + 4.2 * way, hy + 1.2, 2, 1.7, 'rgb(170,120,100)');
+  poly(c, [[hx - 2 * way, hy - 3], [hx - way, hy - 6.5], [hx + way, hy - 3.4]], 'rgb(78,54,40)');
+  line(c, hx + 3 * way, hy + 2.4, hx + 4.4 * way, hy - 0.2, 'rgb(244,236,214)', 1);
+  circle(c, hx + 1.4 * way, hy - 1, 0.7, '#180c08');
+}
+
+/** A rabbit that sits and nibbles, and hops when it moves: `step` lifts it off the ground. */
+function drawRabbit(c, x, y, way, graze = 0, chew = 0, step = 0) {
+  const lift = Math.abs(step) * 2.2;
+  softShadow(c, x, y + 1, 5.5, 2, 0.22);
+  const by = y - 4 - lift;
+  ellipse(c, x - way, by, 4.6, 3.4, 'rgb(188,176,160)');
+  circle(c, x - 5.4 * way, by - 0.6, 1.8, 'rgb(250,248,242)');
+  ellipse(c, x - 2 * way, by + 2.6, 2.8, 1.2, 'rgb(160,148,134)');
+  const hx = x + 3.6 * way;
+  const hy = by - 2.8 + graze * 4 + chew * 0.5;
+  for (const lean of [-1.6, 0.4]) {
+    line(c, hx + (lean * 0.5) * way, hy - 2, hx + (lean - graze) * way, hy - 7.5 + graze, 'rgb(188,176,160)', 1.8);
+    line(c, hx + (lean * 0.6) * way, hy - 3, hx + (lean - graze) * way, hy - 6.6 + graze, 'rgb(226,166,166)', 0.6);
+  }
+  circle(c, hx, hy, 2.7, 'rgb(200,189,173)');
+  circle(c, hx + 1.1 * way, hy - 0.6, 0.6, '#201008');
+}
+
+/** Which animal a patch holds: all are game to the hunter, this is only how they look. */
+function speciesAt(seed) {
+  const roll = hash01(seed, 9, 11);
+  return roll < 0.55 ? drawDeer : roll < 0.8 ? drawRabbit : drawBoar;
+}
+
+/** A wild animal at `time` seconds: it feeds, looks up, and ambles a little. */
+export function drawGrazingAnimal(c, x, y, seed, time) {
+  const draw = speciesAt(seed);
   const t = time + hash01(seed, 3, 7) * 40; // each one on its own clock
   const ease = (v) => v * v * (3 - 2 * v);
   const clamp = (v) => Math.min(1, Math.max(0, v));
@@ -253,7 +297,7 @@ export function drawGrazingDeer(c, x, y, seed, time) {
   // head down to feed once it has stopped, up again before it moves on
   const graze = walking ? 0 : ease(clamp((leg - 2.8) / 0.8)) * ease(clamp((half - 0.4 - leg) / 0.8));
   const chew = graze > 0.9 ? Math.abs(Math.sin(t * 7)) * 1.2 : 0;
-  drawDeer(c, x + offset, y, way, graze, chew, walking ? Math.sin(t * 9) * 2.2 : 0);
+  draw(c, x + offset, y, way, graze, chew, walking ? Math.sin(t * 9) * 2.2 : 0);
 }
 
 // --- Goods ------------------------------------------------------------------------

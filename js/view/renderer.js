@@ -166,7 +166,7 @@ export class Renderer {
           art.drawRock(ctx, it[3], it[4], map.rocks[it[2]], it[2] % W, (it[2] / W) | 0);
           break;
         case DEER:
-          art.drawGrazingDeer(ctx, it[3], it[4], it[2], time);
+          art.drawGrazingAnimal(ctx, it[3], it[4], it[2], time);
           break;
         case BUILDING:
           art.drawBuilding(ctx, it[3], it[4], it[2], time, it[2].id === ui.selectedId);
