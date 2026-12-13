@@ -15,12 +15,14 @@ npm test >"$log" 2>&1 || { tail -40 "$log"; echo "Tests failed: not pushed."; ex
 tail -4 "$log"
 git push -q origin main || { echo "Push failed."; exit 1; }
 
-# every file the game loads
+# every file the game loads, asked for compressed as a browser does: the site has
+# served an empty compressed copy while the plain one was fine
 differing() {
   local f
   for f in $(git ls-files index.html manifest.json 'css/*' 'js/*'); do
-    curl -sf "$SITE/$f?v=$(date +%s%N)" | diff -q --strip-trailing-cr - "$f" >/dev/null 2>&1 || echo "$f"
+    curl -sf --compressed "$SITE/$f?v=$(date +%s%N)" | diff -q --strip-trailing-cr - "$f" >/dev/null 2>&1 || echo "$f"
   done
+  curl -sf --compressed "$SITE/" | diff -q --strip-trailing-cr - index.html >/dev/null 2>&1 || echo "the front page"
 }
 
 # the outcome of GitHub's deploy of the commit we pushed: success, failure, or nothing yet
