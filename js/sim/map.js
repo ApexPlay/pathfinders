@@ -17,6 +17,19 @@ export const GOLD_SEAMS = 3; // at least this many on every island, all away fro
 export const START_GAME = 4; // herds within reach of the start
 export const START_SEAMS = 2; // seams of each kind every island offers inside the starting land
 export const START_SHOALS = 5; // shoals beside the starting land, where it reaches water
+export const START_FRUIT = 8; // wild food plants every starting land offers
+export const FRUIT_SHARE = 0.11; // of the open grass grows wild food
+// wild food (map.plants): picked, then ripens again
+export const APPLE = 1;
+export const BERRY = 2;
+export const PUMPKIN = 3;
+export const MELON = 4;
+// scenery (map.decor): no use, and gone for good once built or sown over
+export const WHEAT = 1;
+export const FLOWERS = 2;
+export const MUSHROOMS = 3;
+export const REEDS = 4;
+export const LILY = 5;
 export const NEIGHBORS = [[1, 0], [-1, 0], [0, 1], [0, -1]];
 
 // not Math.hypot, which browsers may round differently; two players must build the same map
@@ -35,13 +48,17 @@ export class GameMap {
     this.rich = new Uint8Array(n);     // 1 = that deposit is a rich one
     this.fish = new Uint8Array(n);   // 1 = a shoal in this water cell, next to the shore
     this.game = new Uint8Array(n);   // 1 = wild deer graze on this grass cell
+    this.plants = new Uint8Array(n); // 0 = none, APPLE, BERRY, PUMPKIN or MELON
+    this.ripe = new Uint8Array(n);   // 1 = that plant has food to pick
+    this.decor = new Uint8Array(n);  // scenery: 0 = none, WHEAT ... LILY
     this.version = 0;                // bumps whenever trees or rocks change
   }
 
   idx(x, y) { return y * this.width + x; }
   inBounds(x, y) { return x >= 0 && y >= 0 && x < this.width && y < this.height; }
   isGrass(x, y) { return this.inBounds(x, y) && this.terrain[y * this.width + x] === GRASS; }
-  isClear(i) { return this.terrain[i] === GRASS && this.trees[i] === 0 && this.rocks[i] === 0 && this.fields[i] === 0; }
+  isClear(i) { return this.terrain[i] === GRASS && this.trees[i] === 0 && this.rocks[i] === 0 && this.fields[i] === 0
+    && this.plants[i] !== APPLE; } // bushes, vines and scenery don't get in the way
   nextToWater(x, y) { return this._touches(x, y, WATER); }
 
   nextToFish(x, y) {
@@ -60,6 +77,19 @@ export class GameMap {
     this.rocks[i]--;
     this.version++;
     return true;
+  }
+
+  takeFruit(i) {
+    if (!this.ripe[i]) return false;
+    this.ripe[i] = 0;
+    this.version++;
+    return true;
+  }
+
+  /** Something is built or sown here: whatever grew on the cell is gone. */
+  clearPlants(i) {
+    this.plants[i] = this.ripe[i] = this.decor[i] = 0;
+    this.version++;
   }
 
   plantTree(i) {
@@ -322,6 +352,86 @@ export class GameMap {
         near[k]++;
       }
     });
+  }
+
+  /**
+   * Grows wild food in patches, and scenery around it. Runs after everything else is
+   * placed, so it only takes ground nothing needs: apple trees can never be cleared, so
+   * they also keep away from the headquarters, seam doors and fishing spots.
+   */
+  placePlants(seed, starts) {
+    const rng = new Rng(seed ^ 0x0b0b5);
+    const centers = starts.map(({ center }) => [center % this.width, (center / this.width) | 0]);
+    const free = (x, y) => {
+      if (!this.isGrass(x, y)) return false;
+      const i = this.idx(x, y);
+      return this.isClear(i) && !this.plants[i] && !this.decor[i] && !this.game[i] && !this.occupied?.(i);
+    };
+    const appleFits = (x, y) => !this.nextToFish(x, y)
+      && centers.every(([cx, cy]) => Math.max(Math.abs(x - cx), Math.abs(y - cy)) > 5)
+      && ![[0, 0], [1, 0], [0, 1], [1, 1], [2, 1], [1, 2], [2, 2]].some(([dx, dy]) => this.inBounds(x - dx, y - dy) && this.deposits[this.idx(x - dx, y - dy)]);
+    const patch = (cx, cy, kind, layer) => {
+      let n = 0;
+      for (let dy = -2; dy <= 2; dy++) {
+        for (let dx = -2; dx <= 2; dx++) {
+          const x = cx + dx;
+          const y = cy + dy;
+          if (dx * dx + dy * dy > 4 || !free(x, y) || rng.next() >= 0.65) continue;
+          if (layer === this.plants && kind === APPLE && !appleFits(x, y)) continue;
+          const i = this.idx(x, y);
+          layer[i] = kind;
+          if (layer === this.plants) this.ripe[i] = 1;
+          n++;
+        }
+      }
+      return n;
+    };
+
+    const open = [];
+    for (let y = 0; y < this.height; y++) {
+      for (let x = 0; x < this.width; x++) if (free(x, y)) open.push([x, y]);
+    }
+    const pick = () => open[rng.int(0, open.length - 1)];
+    const kinds = [APPLE, BERRY, PUMPKIN, MELON];
+
+    // every starting land first, taking the kinds in turn
+    for (const { owned } of starts) {
+      const spots = open.filter(([x, y]) => owned(x, y)).map(([x, y]) => [rng.next(), x, y]).sort((a, b) => a[0] - b[0]);
+      let n = 0;
+      let turn = 1;
+      for (const [, x, y] of spots) {
+        if (n >= START_FRUIT) break;
+        if (!free(x, y)) continue;
+        const grown = patch(x, y, kinds[turn % kinds.length], this.plants);
+        if (grown) turn++;
+        n += grown;
+      }
+    }
+
+    let food = this.plants.filter((v) => v > 0).length;
+    for (let tries = 0; food < open.length * FRUIT_SHARE && tries < 400; tries++) {
+      const [x, y] = pick();
+      food += patch(x, y, kinds[tries % kinds.length], this.plants);
+    }
+    for (let k = 0; k < 9; k++) {
+      const [x, y] = pick();
+      patch(x, y, WHEAT, this.decor);
+    }
+
+    for (let y = 0; y < this.height; y++) {
+      for (let x = 0; x < this.width; x++) {
+        const i = this.idx(x, y);
+        if (this.terrain[i] === WATER) {
+          if (!this.fish[i] && this._touches(x, y, GRASS) && rng.next() < 0.12) this.decor[i] = LILY;
+        } else if (free(x, y)) {
+          const woods = NEIGHBORS.some(([dx, dy]) => this.inBounds(x + dx, y + dy) && this.trees[this.idx(x + dx, y + dy)]);
+          if (this._touches(x, y, WATER) && rng.next() < 0.2) this.decor[i] = REEDS;
+          else if (woods && rng.next() < 0.1) this.decor[i] = MUSHROOMS;
+          else if (rng.next() < 0.05) this.decor[i] = FLOWERS;
+        }
+      }
+    }
+    this.version++;
   }
 
   /** Picks a roomy, central patch of grass for the headquarters. */

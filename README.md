@@ -18,6 +18,10 @@ maps, text and interface. Never use or trace assets from the original games.
 ## What works so far
 
 - A new island each game: grass, lakes, mountains, forests and rock fields.
+- Wild food grows in patches: apple trees, berry bushes, pumpkins and melons. A
+  picked plant ripens again after 2 minutes. Building, sowing or planting clears
+  them, except apple trees, which can never be removed. Wild wheat, flowers,
+  mushrooms, reeds and lily pads are scenery.
 - A headquarters with starting planks and stone, plus 10 carriers. New carriers
   arrive over time, up to 40 settlers.
 - Buildings:
@@ -26,6 +30,8 @@ maps, text and interface. Never use or trace assets from the original games.
   - **Woodcutter:** cuts trees for logs.
   - **Forester:** plants new trees.
   - **Stonecutter:** breaks rocks for stone.
+  - **Forager:** (2 planks) picks ripe wild food, 2 fruit a trip. Farmers pick too,
+    1 at a time and more slowly, when they have nothing to reap or sow.
   - **Sawmill:** turns logs into planks.
   - **Fisher:** fishes from the shore beside the shoals you can see in the water.
   - **Farm:** sows fields, waits for them to ripen, harvests grain.
@@ -34,7 +40,7 @@ maps, text and interface. Never use or trace assets from the original games.
   - **Pig Farm:** raises pigs on grain. **Butcher:** turns a pig into two pieces of meat.
   - **Coal / Iron / Copper Mine:** built on a seam you can see on the mountainside
     (black lumps are coal, silver is iron, rust is copper). Seams with many lumps are rich
-    and dig faster. The miner eats bread, meat or fish to dig, and digs 20% faster on bread.
+    and dig faster. The miner eats bread, meat, fish or fruit to dig, and digs 20% faster on bread.
   - **Gold Mine:** gold seams are yellow, rare and outside your starting land.
     Each soldier you send out or post to a tower is paid 1 gold and fights tougher.
   - **Smelter:** 1 iron ore + 1 coal become 1 iron, or 2 copper ore + 1 coal become 2 copper.
@@ -46,7 +52,7 @@ maps, text and interface. Never use or trace assets from the original games.
   - **Sorties:** a Guard Tower holding more than one soldier sends the rest out to meet enemies who come near, then takes the survivors back. Enemy towers do the same.
   - **The enemy** (blue) lives on the far side of the island and plays by your rules: it builds, gathers, mines, makes tools and trains soldiers with its own settlers, and pushes guard towers towards you. It raids you after the first 12 minutes, and answers what you do: it reinforces towers you attack, trains archers and builds watchtowers when you mass an army or push towards it, picks on your least defended tower, and raids more often when you are weak. It also keeps pushing its border towards you with new towers. Tap an enemy building and press Send to attack; destroy its buildings to starve it, and capture the stronghold to win. Use the Enemy button to jump there.
   - **Tools:** every new worker (not soldiers) takes one tool from the headquarters. You start with 12 iron tools. Workers take iron before copper, and work with a copper tool takes 15% longer (walking doesn't). If no tools are left, the headquarters forges a spare copper one every 2 minutes, so you can't get stuck.
-  - **Food:** beyond the first 14 settlers, every new settler eats one bread, meat or fish from the headquarters, so food grows your population.
+  - **Food:** beyond the first 14 settlers, every new settler eats one bread, meat, fish or fruit from the headquarters, so food grows your population.
   - **Guard Tower:** expands your territory once a soldier moves in.
 - Construction sites. Carriers bring the materials, then the building rises.
 - Workers. A free carrier becomes the woodcutter, sawyer and so on.

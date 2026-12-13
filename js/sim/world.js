@@ -13,7 +13,7 @@
 //   7. unused paths slowly grow over
 import { BUILDINGS, GOODS, FOODS, BREAD_DIG_TIME, TOOLS, COPPER_TOOL_TIME, needsTool, recipesOf, troopOf, staysAtHq, MOUNTS, MOUNT_PARTS } from '../data.js';
 import { Rng } from './rng.js';
-import { GameMap, MOUNTAIN } from './map.js';
+import { GameMap, MOUNTAIN, APPLE } from './map.js';
 import { Pathfinder } from './pathfinding.js';
 import { Territory } from './territory.js';
 import { Building, BUILD_TICKS, OUTPUT_CAP, cnt, add } from './building.js';
@@ -27,8 +27,9 @@ import { placeEnemy, updateMilitary, attack, reinforce, arrive, retire, returnTo
 export const TICKS_PER_SECOND = 10;
 const START_CARRIERS = 10;
 const BASE_SETTLERS = 40; // the cap before any House is built; each finished House adds its `housing`
-const FREE_SETTLERS = 14; // beyond this, every new settler eats one fish or loaf
+const FREE_SETTLERS = 14; // beyond this, every new settler eats one food
 const SPAWN_EVERY = 60;
+export const REGROW_TICKS = 1200; // a picked wild plant is ripe again after 2 minutes
 export const SPARE_TOOL_TICKS = 1200; // with no tool anywhere, the headquarters forges one in 2 minutes
 
 export class World {
@@ -59,6 +60,7 @@ export class World {
     this.enemy = null;          // set by placeEnemy: { hqId, raids, nextRaid, nextBuild }
     this.result = '';           // '', 'won' or 'lost'
     this.fieldTimers = new Map(); // cell -> ticks until the crop is ripe
+    this.plantTimers = new Map(); // cell -> ticks until a picked wild plant is ripe again
     this.spareTool = [0, 0, 0];   // ticks each headquarters has spent forging a spare tool
     this.tick = 0;
     this.buildingsVersion = 0;
@@ -92,6 +94,8 @@ export class World {
     this.map.placeFish(this.seed, starts);
     this.map.placeGold(this.seed, starts.map((s) => s.center));
     this.map.placeGame(this.seed, starts);
+    this.map.occupied = (i) => this.occupancy.has(i);
+    this.map.placePlants(this.seed, starts);
   }
 
   _addHeadquarters(player, cell) {
@@ -171,6 +175,7 @@ export class World {
     this._applyCommands();
     this._updateBuildings();
     this._growFields();
+    this._growPlants();
     for (const player of [1, 2]) this._forgeSpareTool(player);
     if (this.enemy && !this.result) updateEnemyTown(this);
     this._assignWorkers();
@@ -233,7 +238,7 @@ export class World {
       if (!m.isGrass(cx, cy)) return 'Needs flat, dry land';
       const i = m.idx(cx, cy);
       if (this.occupancy.has(i) || this.reserved.has(i)) return 'Something is in the way';
-      if (m.trees[i] > 0 || m.rocks[i] > 0 || m.fields[i] > 0) return 'Trees, rocks or fields are in the way';
+      if (m.trees[i] > 0 || m.rocks[i] > 0 || m.fields[i] > 0 || m.plants[i] === APPLE) return 'Trees, rocks or fields are in the way';
       if (this.territory.ownerAt(cx, cy) !== player) return 'Outside your territory';
     }
     const cell = m.idx(x, y);
@@ -242,6 +247,7 @@ export class World {
     }
     if (this.paths.find(this.hq(player).door, m.idx(x + 1, y + 1)) === null) return "Settlers can't reach that spot";
     if (def.resource === 'game' && !this._hasGame(x, y, def.radius)) return 'Needs wild animals nearby';
+    if (def.resource === 'fruit' && !this._hasFruit(x, y, def.radius)) return 'Needs wild fruit nearby';
     if (def.resource === 'fish' && !this._hasShore(x, y, def.radius)) return 'Needs fish nearby';
     return '';
   }
@@ -271,6 +277,8 @@ export class World {
     this.paths.setBlocked(b.cell, true);
     this.map.game[b.cell] = this.map.game[b.door] = 0; // the deer move off
     this.wear.clear(b.cell); // a building replaces any path under it
+    this._clearPlants(b.cell);
+    this._clearPlants(b.door);
     this.buildingsVersion++;
     return b;
   }
@@ -306,7 +314,7 @@ export class World {
       this._spawn(hq.door, player);
       return;
     }
-    // Otherwise the population grows by eating (one settler per 12 seconds): bread, then meat, then fish.
+    // Otherwise the population grows by eating (one settler per 12 seconds): bread, meat, fish, then fruit.
     if (this.tick % (SPAWN_EVERY * 2) !== 0) return;
     // Anything at the headquarters is eaten before anything in a Storage.
     const food = FOODS.find((g) => hq.availableOut(g) > 0) || FOODS.find((g) => this.sourceOf(g, player));
@@ -314,6 +322,38 @@ export class World {
     add(this.sourceOf(food, player).stockOut, food, -1);
     add(this.statsOf(player), 'eaten', 1);
     this._spawn(hq.door, player);
+  }
+
+  _hasFruit(x, y, r) {
+    const m = this.map;
+    for (let dy = -r; dy <= r; dy++) {
+      for (let dx = -r; dx <= r; dx++) {
+        if (dx * dx + dy * dy <= r * r && m.inBounds(x + dx, y + dy) && m.plants[m.idx(x + dx, y + dy)]) return true;
+      }
+    }
+    return false;
+  }
+
+  _clearPlants(cell) {
+    this.plantTimers.delete(cell);
+    this.map.clearPlants(cell);
+  }
+
+  _growPlants() {
+    for (const [cell, left] of this.plantTimers) {
+      if (left > 1) this.plantTimers.set(cell, left - 1);
+      else {
+        this.plantTimers.delete(cell);
+        this.map.ripe[cell] = 1;
+        this.map.version++;
+      }
+    }
+  }
+
+  _pickFruit(cell) {
+    if (!this.map.takeFruit(cell)) return false;
+    this.plantTimers.set(cell, REGROW_TICKS);
+    return true;
   }
 
   _hasShore(x, y, r) {
@@ -557,15 +597,17 @@ export class World {
     }
     if (candidates.length === 0) return null;
     if (b.kind === 'farm') {
-      // Ripe fields first, then the nearest empty ground to sow.
-      candidates.sort((p, q) => (this.map.fields[q] === 2) - (this.map.fields[p] === 2)
-        || this.dist2(p, b.cell) - this.dist2(q, b.cell));
+      // Ripe fields first, then empty ground to sow, then wild fruit; bushes are dug up last.
+      const rank = (i) => (m.fields[i] === 2 ? 0 : m.ripe[i] ? 2 : m.plants[i] ? 3 : 1);
+      candidates.sort((p, q) => rank(p) - rank(q) || this.dist2(p, b.cell) - this.dist2(q, b.cell));
     } else if (b.kind === 'plant') {
       // Spread new trees around rather than always next to the door.
       for (let k = candidates.length - 1; k > 0; k--) {
         const j = this.rng.int(0, k);
         [candidates[k], candidates[j]] = [candidates[j], candidates[k]];
       }
+      // and leave wild food standing while there is other ground
+      candidates.sort((p, q) => !!m.plants[p] - !!m.plants[q]);
     } else {
       candidates.sort((p, q) => this.dist2(p, b.cell) - this.dist2(q, b.cell));
     }
@@ -579,6 +621,7 @@ export class World {
   _isWorkTarget(b, i) {
     if (b.def.resource === 'tree') return this.map.trees[i] > 0;
     if (b.def.resource === 'rock') return this.map.rocks[i] > 0;
+    if (b.def.resource === 'fruit') return this.map.ripe[i] > 0;
     if (b.def.resource === 'game') return this.map.game[i] > 0 && this.map.isClear(i);
     if (b.def.resource === 'fish') return this.map.isClear(i) && this.map.nextToFish(i % this.map.width, (i / this.map.width) | 0);
     if (b.kind === 'farm') return this._isFarmTarget(b, i);
@@ -588,7 +631,7 @@ export class World {
 
   _isFarmTarget(b, i) {
     const m = this.map;
-    if (m.fields[i] === 2) return true;
+    if (m.fields[i] === 2 || m.ripe[i]) return true;
     if (m.fields[i] === 1 || !m.isClear(i) || this.wear.level(i) >= FAINT || this.dist2(i, b.cell) < 4 || this._nextToBuilding(i)) return false;
     // sow a new field only while this farm has room for more
     const r = b.def.radius;
@@ -650,10 +693,13 @@ export class World {
           s.state = S.INSIDE;
           this.buildings[s.home].workerInside = true;
           break;
-        case S.TO_RESOURCE:
+        case S.TO_RESOURCE: {
           s.state = S.WORKING;
-          s.timer = this.workTime(s, this.buildings[s.home].def.workTicks || 30);
+          const { def, targetCell } = this.buildings[s.home];
+          const picking = def.pickTicks && this.map.ripe[targetCell];
+          s.timer = this.workTime(s, (picking ? def.pickTicks : def.workTicks) || 30);
           break;
+        }
         case S.WORKING:
           s.timer--;
           if (s.timer <= 0) this._finishWork(s);
@@ -661,7 +707,8 @@ export class World {
         case S.RETURNING: {
           const b = this.buildings[s.home];
           if (s.carrying) {
-            this._produce(b, s.carrying);
+            // a yield is for the building's own good: a farmer's fruit comes one at a time
+            this._produce(b, s.carrying, (s.carrying === b.def.output && b.def.yield) || 1);
             s.carrying = '';
           }
           s.state = S.INSIDE;
@@ -724,7 +771,10 @@ export class World {
     if (m.fields[cell] === 2) {
       m.fields[cell] = 0;
       s.carrying = b.def.output;
+    } else if (this._pickFruit(cell)) {
+      s.carrying = 'fruit';
     } else if (m.isClear(cell) && !this.occupancy.has(cell)) {
+      this._clearPlants(cell);
       m.fields[cell] = 1;
       this.wear.clear(cell);
       this.fieldTimers.set(cell, b.def.growTicks);
@@ -739,8 +789,10 @@ export class World {
     if (b.def.resource === 'tree' && this.map.takeTree(target)) s.carrying = b.def.output;
     if (b.def.resource === 'rock' && this.map.takeRock(target)) s.carrying = b.def.output;
     if (b.def.resource === 'fish' || b.def.resource === 'game') s.carrying = b.def.output;
+    if (b.def.resource === 'fruit' && this._pickFruit(target)) s.carrying = b.def.output;
     if (b.kind === 'farm') this._tendField(s, b, target);
     if (b.kind === 'plant' && this.map.isClear(target) && !this.occupancy.has(target)) {
+      this._clearPlants(target);
       this.map.plantTree(target);
       this.wear.clear(target);
     }

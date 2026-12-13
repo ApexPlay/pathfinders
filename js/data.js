@@ -12,6 +12,7 @@
 //   fish     - worker fishes from the shore (resource: 'fish' on a grass cell next to water)
 //   recipes  - a workshop with several; it makes whichever output there is least of
 //   hqLimit  - a workshop idles while the headquarters and stores already hold this many of its output
+//   gather 'fruit' - the worker picks ripe wild plants; they ripen again later
 //   mine     - (kind 'convert' with eats:true) built on a mountain edge; eats food to dig; bread digs faster
 //   farm     - worker sows fields, waits for them to ripen, and brings back the harvest
 //   military - a soldier from the headquarters moves in and the land around it is claimed;
@@ -44,13 +45,17 @@ export const BUILDINGS = {
     name: 'Fisher', kind: 'gather', cost: { plank: 2 }, worker: 'fisher',
     resource: 'fish', output: 'fish', radius: 7, workTicks: 45, restTicks: 10,
   },
+  forager: {
+    name: 'Forager', kind: 'gather', cost: { plank: 2 }, worker: 'forager',
+    resource: 'fruit', output: 'fruit', yield: 2, radius: 7, workTicks: 30, restTicks: 10,
+  },
   hunter: {
     name: 'Hunter', kind: 'gather', cost: { plank: 2 }, worker: 'hunter',
     resource: 'game', output: 'meat', radius: 7, workTicks: 55, restTicks: 40,
   },
   farm: {
     name: 'Farm', kind: 'farm', cost: { plank: 3, stone: 1 }, worker: 'farmer',
-    output: 'grain', radius: 5, workTicks: 30, restTicks: 10, maxFields: 6, growTicks: 220,
+    output: 'grain', radius: 5, workTicks: 30, pickTicks: 60, restTicks: 10, maxFields: 6, growTicks: 220,
   },
   mill: {
     name: 'Mill', kind: 'convert', cost: { plank: 3, stone: 2 }, worker: 'miller',
@@ -144,6 +149,7 @@ export const GOODS = {
   plank: { name: 'Planks', start: 30 },
   stone: { name: 'Stone', start: 14 },
   fish: { name: 'Fish', start: 0 },
+  fruit: { name: 'Fruit', start: 0 },
   grain: { name: 'Grain', start: 0 },
   flour: { name: 'Flour', start: 0 },
   bread: { name: 'Bread', start: 0 },
@@ -174,9 +180,9 @@ export const CAPACITY = { '': 1, horse: 2, camel: 3, carriage: 4 }; // '' = on f
 export const MOUNT_PARTS = { horse: { horse: 1 }, camel: { camel: 1 }, carriage: { carriage: 1, horse: 2 } };
 
 // What miners and new settlers can eat, in the order it is reached for.
-export const FOODS = ['bread', 'meat', 'fish'];
+export const FOODS = ['bread', 'meat', 'fish', 'fruit'];
 
-// A miner who eats bread digs in this fraction of the usual time (meat and fish give no bonus).
+// A miner who eats bread digs in this fraction of the usual time (other food gives no bonus).
 export const BREAD_DIG_TIME = 0.8;
 
 // The kinds of tool, in the order a new worker reaches for them.

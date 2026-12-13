@@ -5,7 +5,7 @@ import { check as need, finish, section } from './report.js';
 import { STYLES, ROLE_COLORS, goodBody } from '../js/view/art.js';
 
 const KINDS = ['storage', 'gather', 'plant', 'convert', 'farm', 'military', 'watch', 'housing'];
-const RESOURCES = ['tree', 'rock', 'fish', 'game'];
+const RESOURCES = ['tree', 'rock', 'fish', 'game', 'fruit'];
 
 const isGood = (g) => Object.hasOwn(GOODS, g);
 const needGoods = (where, goods) => {

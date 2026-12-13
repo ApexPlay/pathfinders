@@ -13,7 +13,7 @@ const SPEEDS = [1, 2, 4];
 // follow their supply chain. Anything not listed here lands in "Other".
 const GROUPS = [
   ['Wood & stone', ['woodcutter', 'forester', 'sawmill', 'stonecutter']],
-  ['Food', ['fisher', 'hunter', 'farm', 'mill', 'bakery', 'pig_farm', 'butcher']],
+  ['Food', ['forager', 'fisher', 'hunter', 'farm', 'mill', 'bakery', 'pig_farm', 'butcher']],
   ['Metal', ['coal_mine', 'iron_mine', 'copper_mine', 'gold_mine', 'smelter', 'toolsmith']],
   ['Army', ['weaponsmith', 'barracks', 'guard_tower', 'archery_range', 'watchtower']],
   ['Transport', ['horse_stable', 'camel_stable', 'carriage_works']],
@@ -397,7 +397,7 @@ export class Hud {
       if (b.kind === 'convert') {
         if (b.workTimer > 0) return 'Working';
         const wanted = recipesOf(b.def).map((r) => missingInputs(b, FOODS, r.input)
-          .map((g) => (g === 'food' ? 'food (bread, meat or fish)' : goodName(g).toLowerCase())).join(' and '));
+          .map((g) => (g === 'food' ? 'food (bread, meat, fish or fruit)' : goodName(g).toLowerCase())).join(' and '));
         // an empty entry is a recipe with everything in, so it is the limit holding it back
         return wanted.every(Boolean) ? `Waiting for ${wanted.join(', or ')}` : 'Enough made for now, waiting until it is used';
       }

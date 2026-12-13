@@ -10,6 +10,7 @@ export function checksum(world) {
   const mix = (n) => { h = Math.imul(h ^ (n | 0), 16777619) >>> 0; };
   mix(world.tick);
   mix(world.rng.s);
+  mix(world.map.version); // fields, trees and wild plants
   for (const s of world.settlers) if (!s.retired) { mix(s.id); mix(s.cell); mix(s.player); }
   for (const b of world.buildings) {
     mix(b.player);
