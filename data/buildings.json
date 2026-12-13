@@ -1,0 +1,56 @@
+{
+	"headquarters": {
+		"name": "Headquarters",
+		"kind": "storage",
+		"placeable": false,
+		"cost": {},
+		"territory": 9
+	},
+	"woodcutter": {
+		"name": "Woodcutter",
+		"kind": "gather",
+		"cost": {"plank": 2},
+		"worker": "woodcutter",
+		"resource": "tree",
+		"output": "log",
+		"radius": 7,
+		"work_ticks": 30,
+		"rest_ticks": 10
+	},
+	"forester": {
+		"name": "Forester",
+		"kind": "plant",
+		"cost": {"plank": 2},
+		"worker": "forester",
+		"radius": 5,
+		"work_ticks": 25,
+		"rest_ticks": 40
+	},
+	"stonecutter": {
+		"name": "Stonecutter",
+		"kind": "gather",
+		"cost": {"plank": 2},
+		"worker": "stonecutter",
+		"resource": "rock",
+		"output": "stone",
+		"radius": 7,
+		"work_ticks": 40,
+		"rest_ticks": 10
+	},
+	"sawmill": {
+		"name": "Sawmill",
+		"kind": "convert",
+		"cost": {"plank": 2, "stone": 2},
+		"worker": "sawyer",
+		"input": {"log": 1},
+		"output": "plank",
+		"work_ticks": 40
+	},
+	"guard_tower": {
+		"name": "Guard Tower",
+		"kind": "military",
+		"cost": {"plank": 3, "stone": 3},
+		"worker": "soldier",
+		"territory": 7
+	}
+}

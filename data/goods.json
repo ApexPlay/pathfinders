@@ -1,0 +1,5 @@
+{
+	"log": {"name": "Logs", "start": 0},
+	"plank": {"name": "Planks", "start": 20},
+	"stone": {"name": "Stone", "start": 12}
+}
