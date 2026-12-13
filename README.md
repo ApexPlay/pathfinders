@@ -3,7 +3,7 @@
 A Settlers-style economy game that runs in any web browser, including Safari
 on the iPad. There's nothing to install.
 
-**Play:** https://snehaks.github.io/settlers/
+**Play:** https://apexplay.github.io/settlement-explorer/
 
 All art is drawn in code and original to this project. No graphics, sounds or
 names from the Ubisoft/Blue Byte games are used.
@@ -212,9 +212,9 @@ GitHub runs the tests on every pull request and on every push to `main`.
 
 ## Publishing
 
-The live copy is served by GitHub Pages from the `settlers/` folder of
-`snehaks/snehaks.github.io`. To update it, copy `index.html`, `css/`, `js/`,
-`manifest.json` and the icons into that folder and push.
+The live copy is served by GitHub Pages straight from the root of this repo
+(`apexplay/settlement-explorer`, branch `main`). Push to `main` and it updates in a
+minute or two. The old address, `snehaks.github.io/settlers/`, only redirects here.
 
 ## Ideas for next steps
 
