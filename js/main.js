@@ -1,4 +1,4 @@
-// Wires the simulation to the view (2D by default, 3D with ?3d) and the HUD,
+// Wires the simulation to the view and the HUD,
 // runs the simulation at a fixed tick rate independent of frame rate,
 // and saves progress.
 import { World, TICKS_PER_SECOND } from './sim/world.js';
@@ -30,24 +30,6 @@ const callbacks = {
     ui.hoverCell = cell;
   },
 };
-
-/** The flat 2D view by default. Add ?3d to the address to try the 3D view. */
-async function createView() {
-  const canvas = document.getElementById('game');
-  const want3d = new URLSearchParams(location.search).has('3d');
-  if (want3d) {
-    try {
-      const { View3D } = await import('./view3d/view3d.js');
-      return new View3D(canvas, callbacks);
-    } catch (e) {
-      console.warn('3D view unavailable, using 2D:', e);
-    }
-  }
-  // A canvas that tried WebGL can't switch to 2D drawing, so start fresh.
-  const fresh = canvas.cloneNode(false);
-  canvas.replaceWith(fresh);
-  return new View2D(fresh, callbacks);
-}
 
 const hud = new Hud({
   onBuildMode(typeId) {
@@ -111,8 +93,6 @@ for (const type of ['gesturestart', 'gesturechange', 'gestureend']) {
 document.addEventListener('dblclick', (e) => e.preventDefault());
 window.addEventListener('keydown', (e) => {
   if (e.key === 'Escape') hud.setMode('');
-  if (e.key === 'q' || e.key === 'Q') view.rotate(-1);
-  if (e.key === 'e' || e.key === 'E') view.rotate(1);
 });
 
 // --- Main loop --------------------------------------------------------------------
@@ -136,10 +116,7 @@ function frame(now) {
 }
 
 async function boot() {
-  view = await createView();
-  hud.setViewKind(view.kind);
-  document.getElementById('rotl').addEventListener('click', () => view.rotate(-1));
-  document.getElementById('rotr').addEventListener('click', () => view.rotate(1));
+  view = new View2D(document.getElementById('game'), callbacks);
   start(loadOrNew());
   setInterval(() => { if (speed > 0) save(); }, 5000);
   document.addEventListener('visibilitychange', () => { if (document.hidden) save(); });
