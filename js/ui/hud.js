@@ -21,8 +21,6 @@ const GROUPS = [
   ['Town', ['house', 'storage']],
 ];
 const STOCK_GROUPS = STORE_GROUPS;
-// each group is shown by one of its goods
-const GROUP_ICON = { Materials: 'plank', Food: 'bread', Metal: 'iron', Tools: 'iron_tool', Army: 'sword', Transport: 'horse' };
 const ALWAYS_SHOWN = ['log', 'plank', 'stone', 'iron_tool', 'soldier'];
 // Why a building is waiting, in the order the list shows them.
 const WAIT_KINDS = [
@@ -397,7 +395,7 @@ export class Hud {
     const goods = groups.map(([title, ids]) => {
       const shown = ids.filter((g) => g in GOODS && (w.stored(g, me) > 0 || (w.statsOf(me)[g] || 0) > 0 || ALWAYS_SHOWN.includes(g)));
       if (shown.length === 0) return '';
-      const head = GROUP_ICON[title] ? `<img class="gi" src="${goodIcon(GROUP_ICON[title])}" alt="${title}" data-tip="${title}">` : `<i>${title}</i>`;
+      const head = `<i>${title}</i>`;
       const items = shown.map((g) => `<span class="it" data-tip="${goodName(g)}"><img src="${goodIcon(g)}" alt="${goodName(g)}">${w.stored(g, me)}</span>`);
       return `<span class="grp">${head}${items.join('')}</span>`;
     }).join('');
