@@ -1,6 +1,6 @@
 {
-  "name": "Settlers",
-  "short_name": "Settlers",
+  "name": "Settlement Explorer",
+  "short_name": "Explorer",
   "start_url": ".",
   "display": "fullscreen",
   "orientation": "any",
