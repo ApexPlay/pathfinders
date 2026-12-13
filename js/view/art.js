@@ -720,9 +720,12 @@ export const setViewer = (player) => { viewer = player; };
 export const ROLE_COLORS = {
   weaponsmith: [0.4, 0.4, 0.46],
   forager: [0.6, 0.3, 0.55],
-  beekeeper: [0.93, 0.9, 0.82],
+  beekeeper: [0.95, 0.62, 0.12],
   mage: [0.4, 0.26, 0.7],
-  healer: [0.9, 0.93, 0.9],
+  healer: [0.62, 0.88, 0.74],
+  hunter: [0.55, 0.36, 0.2],
+  pigfarmer: [0.9, 0.6, 0.66],
+  butcher: [0.62, 0.14, 0.2],
   trainer: [0.55, 0.2, 0.2],
   woodcutter: [0.24, 0.48, 0.24],
   forester: [0.45, 0.66, 0.3],
@@ -733,7 +736,7 @@ export const ROLE_COLORS = {
   carrier: [0.86, 0.76, 0.5],
   fisher: [0.3, 0.5, 0.7],
   farmer: [0.78, 0.66, 0.3],
-  miller: [0.86, 0.84, 0.8],
+  miller: [0.7, 0.76, 0.86],
   baker: [0.95, 0.93, 0.9],
   miner: [0.38, 0.36, 0.42],
   stablehand: [0.52, 0.38, 0.24],
@@ -743,6 +746,14 @@ export const ROLE_COLORS = {
 };
 const roleColor = (role) => ROLE_COLORS[role] || ROLE_COLORS.carrier;
 const SKIN = css([0.94, 0.77, 0.6]);
+
+const HAIR = [[0.2, 0.13, 0.08], [0.42, 0.26, 0.12], [0.86, 0.7, 0.34], [0.12, 0.1, 0.1], [0.66, 0.28, 0.12]];
+
+/** Settlers are men and women; which is fixed by their id, so each one keeps the same look. */
+export function looksOf(id) {
+  const h = Math.imul(id + 1, 2654435761) >>> 0;
+  return { woman: ((h >>> 12) & 1) === 1, hair: HAIR[(h >>> 16) % HAIR.length], beard: ((h >>> 20) % 5) < 2 };
+}
 
 export function drawSettler(ctx, x, y, s, t, mapWidth) {
   const moving = s.isMoving();
@@ -777,16 +788,33 @@ export function drawSettler(ctx, x, y, s, t, mapWidth) {
     line(ctx, x + 2, y - 7 - bob, x + 2 - swing, y, pants, 2.8);
   }
   const bodyY = y - 12.5 - bob;
+  const look = looksOf(s.id);
+  const standing = !driving && !ride;
   // arms swing opposite to the legs
   line(ctx, x - 4, bodyY - 2, x - 5 - swing * 0.5, bodyY + 3, css(darken(col, 0.2)), 2.2);
   ellipse(ctx, x, bodyY, 4.8, 6.4, css(darken(col, 0.18)));
   ellipse(ctx, x - 0.6, bodyY - 0.4, 4.1, 5.9, css(col));
   rect(ctx, x - 4.2, bodyY + 1.6, 8.4, 1.3, css([0.3, 0.2, 0.12]));
+  if (look.woman && standing) {
+    // a skirt in the tunic's colour, swaying as she walks
+    poly(ctx, [[x - 4.4, bodyY + 2.6], [x + 4.4, bodyY + 2.6], [x + 6.2 + swing * 0.35, y - 2.4], [x - 6.2 + swing * 0.35, y - 2.4]], css(darken(col, 0.1)));
+    line(ctx, x - 6.2 + swing * 0.35, y - 2.4, x + 6.2 + swing * 0.35, y - 2.4, css(darken(col, 0.3)), 1);
+  }
   line(ctx, x + 4, bodyY - 2, x + 5 + swing * 0.5, bodyY + 3, css(darken(col, 0.05)), 2.2);
   const headY = y - 21.5 - bob;
+  const hair = css(look.hair);
+  if (look.woman) ellipse(ctx, x, headY + 2.6, 4.7, 6.2, hair); // long hair behind the head
   circle(ctx, x, headY, 3.9, SKIN);
   circle(ctx, x + 1.2, headY + 0.6, 3.2, css([0.88, 0.7, 0.54]));
   circle(ctx, x - 0.4, headY - 0.2, 3.4, SKIN);
+  if (look.woman) {
+    ellipse(ctx, x - 0.2, headY - 2.4, 4, 1.9, hair); // fringe
+    line(ctx, x - 3.8, headY - 1.4, x - 4.2, headY + 4.6, hair, 1.8);
+    line(ctx, x + 3.8, headY - 1.4, x + 4.2, headY + 4.6, hair, 1.8);
+  } else {
+    ellipse(ctx, x - 0.2, headY - 2.6, 3.9, 1.7, hair); // short hair
+    if (look.beard) ellipse(ctx, x, headY + 2.8, 2.9, 1.9, hair);
+  }
   drawHat(ctx, x, headY, s.role);
   if (s.state === S.WORKING) drawTool(ctx, x, bodyY, s.role, t);
   if (s.role === 'archer') drawBow(ctx, x, bodyY);
@@ -866,6 +894,19 @@ function drawHat(ctx, x, y, role) {
       rect(ctx, x - 4, y - 5.6, 8, 3.4, css([0.97, 0.97, 0.95]));
       rect(ctx, x - 0.7, y - 5.2, 1.4, 2.6, 'rgb(200,40,40)');
       rect(ctx, x - 1.6, y - 4.5, 3.2, 1.2, 'rgb(200,40,40)');
+      break;
+    case 'hunter':
+      // green cap with a feather
+      poly(ctx, [[x - 4.6, y - 1.6], [x - 1, y - 6.6], [x + 4.6, y - 1.6]], css([0.2, 0.42, 0.24]));
+      line(ctx, x + 1, y - 5.6, x + 5, y - 9, 'rgb(220,70,50)', 1.2);
+      break;
+    case 'pigfarmer':
+      ellipse(ctx, x, y - 2.4, 6.4, 2, css([0.7, 0.5, 0.3]));
+      ellipse(ctx, x, y - 3.8, 3.2, 2, css([0.8, 0.6, 0.38]));
+      break;
+    case 'butcher':
+      rect(ctx, x - 4, y - 7.4, 8, 5, css([0.97, 0.97, 0.95]));
+      rect(ctx, x - 4.6, y - 3, 9.2, 1.2, css([0.85, 0.85, 0.85]));
       break;
     case 'farmer':
       ellipse(ctx, x, y - 2.4, 7, 2.2, css([0.9, 0.8, 0.45]));
