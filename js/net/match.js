@@ -5,11 +5,12 @@ import { matchLog } from './log.js';
 
 export const ORDERS = ['place', 'attack', 'demolish', 'reinforce', 'storefilter']; // every order the game takes: tests/rules.test.js checks the list
 export const CHECK_EVERY = 100; // ticks between comparing the two games
-export const PROTOCOL = 4;      // bump when the messages change: two games on different protocols refuse to start
-const ACK_EVERY = 20;           // the guest tells the host how far it has got, so the host can forget old messages
-const ASK_AGAIN = 5;            // messages heard while one is still missing, before asking for it again
-const ORDER_QUIET = 20;         // messages heard without the host confirming an order, before the guest sends it again
-const RESEND_AT_MOST = 200;     // messages sent back in answer to one request
+export const PROTOCOL = 5;      // bump when the messages change: two games on different protocols refuse to start
+export const SEND_EVERY = 4;    // ticks between the host's messages: public relays drop them if sent faster
+export const MAX_LEAD = 40;     // ticks the host may run ahead of where the guest says it is, then it waits
+const ASK_AGAIN = 3;            // messages heard while one is still missing, before asking for it again
+const ORDER_QUIET = 8;          // messages heard without the host confirming an order, before the guest sends it again
+const RESEND_AT_MOST = 100;     // old messages sent back, all in one, in answer to one request
 
 /**
  * What two games must share to play together: the save version, and a fingerprint of every
@@ -71,6 +72,7 @@ export class Match {
     this.seq = 0;          // messages sent so far, each numbered
     this.history = [];     // ... kept until the guest says it has them
     this.heardOrders = 0;  // how many of the guest's orders have arrived, in order
+    this.guestTick = 0;    // how far the guest last said it had got
     // guest: what the host has said
     this.until = 0;
     this.orders = new Map();   // tick -> orders
@@ -82,6 +84,7 @@ export class Match {
     this.ordersMade = 0;       // the guest's own orders, numbered
     this.unconfirmed = [];     // ... until the host says it has them
     this.quiet = 0;
+    this.reported = 0;         // the message the guest was waiting for at its last report
     matchLog.add(`match started as ${this.host ? 'host' : 'guest'}, seed ${world.seed}`);
   }
 
@@ -89,6 +92,9 @@ export class Match {
 
   /** How many ticks the guest still has to run to catch up. */
   get behind() { return this.host ? 0 : this.until - this.world.tick; }
+
+  /** The host has run as far ahead of the guest as it may. */
+  get waiting() { return this.host && this.world.tick - this.guestTick >= MAX_LEAD; }
 
   /** You gave an order. */
   order(cmd) {
@@ -103,6 +109,19 @@ export class Match {
   receive(msg) {
     if (this.host) this.hostHears(msg);
     else if (msg.k === 'ticks') this.guestHears(msg);
+    else if (msg.k === 'batch') for (const m of msg.msgs) this.guestHears(m, false);
+  }
+
+  /**
+   * The guest says how far it has got: call a couple of times a second. It lets the host
+   * forget old messages and wait if need be, and asks again if nothing new has come.
+   */
+  report() {
+    if (this.host) return;
+    this.send({ k: 'ack', n: this.next - 1, tick: this.world.tick });
+    // the last message may be the lost one, with nothing after it to show the gap
+    if (this.world.tick >= this.until && this.reported === this.next) this.send({ k: 'resend', from: this.next });
+    this.reported = this.next;
   }
 
   hostHears(msg) {
@@ -116,19 +135,21 @@ export class Match {
       }
     } else if (msg.k === 'resend') {
       const again = this.history.filter((m) => m.n >= msg.from).slice(0, RESEND_AT_MOST);
+      if (!again.length) return;
       this.stats.resent += again.length;
       matchLog.add(`guest asked for messages from ${msg.from}: sending ${again.length} again`);
-      for (const m of again) this.send(m);
+      this.send({ k: 'batch', msgs: again });
     } else if (msg.k === 'ack') {
+      this.guestTick = Math.max(this.guestTick, msg.tick | 0);
       this.history = this.history.filter((m) => m.n > msg.n);
     }
   }
 
-  guestHears(msg) {
+  guestHears(msg, ask = true) {
     if (msg.n < this.next) return; // heard it already
     if (msg.n > this.next) {
       this.early.set(msg.n, msg);
-      this.askAgain();
+      if (ask) this.askAgain(); // not from inside an answer to the last asking
       return;
     }
     this.apply(msg);
@@ -148,7 +169,6 @@ export class Match {
       this.orders.get(t).push(c);
     }
     for (const [t, sum, parts] of msg.checks) this.expected.set(t, [sum, parts]);
-    if (msg.n % ACK_EVERY === 0) this.send({ k: 'ack', n: msg.n });
     // the host says how many of this side's orders it has: send the rest again if it is slow to
     this.unconfirmed = this.unconfirmed.filter((o) => o.n > msg.got);
     if (!this.unconfirmed.length) this.quiet = 0;
@@ -172,7 +192,7 @@ export class Match {
     this.send({ k: 'resend', from: this.next });
   }
 
-  canStep() { return this.host || this.world.tick < this.until; }
+  canStep() { return this.host ? !this.waiting : this.world.tick < this.until; }
 
   /** Runs one tick, if this side is allowed to. */
   step() {
@@ -212,7 +232,7 @@ export class Match {
 
   /** Tells the guest how far the game has got. Call after stepping. */
   flush() {
-    if (!this.host || this.world.tick === this.sentTo) return;
+    if (!this.host || this.world.tick - this.sentTo < SEND_EVERY) return;
     this.sentTo = this.world.tick;
     const msg = { k: 'ticks', n: ++this.seq, to: this.sentTo, got: this.heardOrders, orders: this.outbox.splice(0), checks: this.checks.splice(0) };
     this.history.push(msg);

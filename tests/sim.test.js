@@ -5,7 +5,7 @@ import { Building, missingInputs, cnt } from '../js/sim/building.js';
 import { threatened, raidGap, raidTarget, RAID_GAP_WEAK, RAID_GAP_STRONG } from '../js/sim/enemy.js';
 import { World, TICKS_PER_SECOND, REGROW_TICKS } from '../js/sim/world.js';
 import { makeSave, loadSave } from '../js/sim/save.js';
-import { Match, checksum } from '../js/net/match.js';
+import { Match, checksum, MAX_LEAD } from '../js/net/match.js';
 import { packet, unpackets } from '../js/net/mqtt.js';
 import { demolish, canDemolish, doomedBy } from '../js/sim/demolish.js';
 import { toWorld, toCell } from '../js/view/iso.js';
@@ -446,8 +446,9 @@ section('Two players');
   const run = (n) => {
     for (let i = 0; i < n; i++) {
       host.step();
-      if (i % 3 === 0) host.flush();
+      host.flush();
       if (i % 5 === 0) {
+        guest.report();
         for (const m of wire.toGuest.splice(0)) guest.receive(JSON.parse(m));
         for (const m of wire.toHost.splice(0)) host.receive(JSON.parse(m));
       }
@@ -462,7 +463,7 @@ section('Two players');
   const built = (w, p) => w.buildings.some((b) => b.player === p && b.typeId === 'woodcutter' && b.constructed);
   check(built(host.world, 1) && built(host.world, 2), 'each player builds on their own land');
   check(built(guest.world, 1) && built(guest.world, 2), 'and the other sees it');
-  check(!guest.broken && guest.expected.size === 0 && host.world.tick - guest.world.tick < 6, 'the two games stay in step');
+  check(!guest.broken && guest.expected.size === 0 && host.world.tick - guest.world.tick < 10, 'the two games stay in step');
   host.pending.length = 0;
   host.receive({ k: 'order', n: host.heardOrders + 1, c: { type: 'demolish', id: host.world.hqIds[1], player: 1 } });
   check(host.pending[0].player === 2, "the guest's orders only ever count as their own");
@@ -499,8 +500,9 @@ section('Two players');
       if (theirsHere) guestF.order({ type: 'place', building: 'woodcutter', x: theirsHere[0], y: theirsHere[1] });
     }
     hostF.step();
-    if (i % 3 === 0) hostF.flush();
+    hostF.flush();
     if (i % 5 === 0) {
+      guestF.report();
       for (const m of flaky.toGuest.splice(0)) guestF.receive(JSON.parse(m));
       for (const m of flaky.toHost.splice(0)) hostF.receive(JSON.parse(m));
     }
@@ -511,6 +513,13 @@ section('Two players');
   check(!guestF.broken && hostF.world.tick - guestF.world.tick < 30, 'the two games stay in step even then');
   check(count(hostF.world, 2) === count(guestF.world, 2) && count(hostF.world, 2) >= 3, "and none of the guest's orders is lost");
   check(hostF.history.length < 100, 'the host forgets messages the guest has confirmed');
+
+  // nothing from the guest: the host waits, then carries on once it hears from them
+  const alone = new Match(new World(7, { versus: true }), 1, () => {});
+  for (let i = 0; i < MAX_LEAD * 3; i++) alone.step();
+  check(alone.waiting && alone.world.tick === MAX_LEAD, 'the host does not run far ahead of a silent guest');
+  alone.receive({ k: 'ack', n: 0, tick: MAX_LEAD });
+  check(alone.step(), 'and goes on once the guest has caught up');
 
   // send an army over and take the headquarters
   const w = new World(11, { versus: true });
@@ -649,8 +658,9 @@ section('Two players against the computer');
   guest.order({ type: 'place', building: 'woodcutter', x: theirs[0], y: theirs[1] });
   for (let i = 0; i < 6000; i++) {
     host.step();
-    if (i % 3 === 0) host.flush();
+    host.flush();
     if (i % 5 === 0) {
+      guest.report();
       for (const m of wire.toGuest.splice(0)) guest.receive(JSON.parse(m));
       for (const m of wire.toHost.splice(0)) host.receive(JSON.parse(m));
     }
@@ -658,7 +668,7 @@ section('Two players against the computer');
   }
   const built = (wd, p) => wd.buildings.some((b) => b.player === p && b.typeId === 'woodcutter' && b.constructed);
   check(built(host.world, 1) && built(host.world, 3) && built(guest.world, 3), "the guest's orders are player 3's, and both games see both towns");
-  check(!guest.broken && host.world.tick - guest.world.tick < 6 && host.world.buildings.filter((b) => b.player === 2).length > 5,
+  check(!guest.broken && host.world.tick - guest.world.tick < 10 && host.world.buildings.filter((b) => b.player === 2).length > 5,
     'the two games stay in step while the computer builds its town');
 }
 
