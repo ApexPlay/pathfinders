@@ -5,7 +5,7 @@ import { OUTPUT_CAP, cnt, missingInputs } from '../sim/building.js';
 import { S } from '../sim/settler.js';
 import { canDemolish, doomedBy } from '../sim/demolish.js';
 import { awayFrom } from '../sim/military.js';
-import { TICKS_PER_SECOND } from '../sim/world.js';
+import { TICKS_PER_SECOND, SPARE_TOOL_TICKS } from '../sim/world.js';
 import { buildIcon } from './icons.js';
 
 const SPEEDS = [1, 2, 4];
@@ -337,8 +337,16 @@ export class Hud {
     const goods = shown.map((g) => `<b>${goodName(g)}</b> ${w.stored(g, me)}`).join('&nbsp; ');
     const secs = Math.floor(w.tick / TICKS_PER_SECOND);
     const clock = `${Math.floor(secs / 60)}:${String(secs % 60).padStart(2, '0')}`;
-    this.stock.innerHTML = `${goods}<span class="sep"></span><b>Settlers</b> ${w.population(me)}/${w.maxSettlers(me)} (${w.idleCarriers(me).length} free)<span class="sep"></span>${clock}`;
+    const percent = this.forging();
+    const forge = percent === null ? '' : `<span class="sep"></span><b>Forging a tool</b> ${percent}%`;
+    this.stock.innerHTML = `${goods}${forge}<span class="sep"></span><b>Settlers</b> ${w.population(me)}/${w.maxSettlers(me)} (${w.idleCarriers(me).length} free)<span class="sep"></span>${clock}`;
     this.info.textContent = this.selected ? this.describe(this.selected) : this.hint();
+  }
+
+  /** How far your headquarters is with a spare tool, in percent, or null when it isn't making one. */
+  forging() {
+    const ticks = this.world.spareTool[this.world.viewer];
+    return ticks > 0 ? Math.floor((ticks * 100) / SPARE_TOOL_TICKS) : null;
   }
 
   hint() {
@@ -373,6 +381,8 @@ export class Hud {
       lines.push(`Under construction: ${need.join(', ')}`);
     } else if (b.id === this.world.hqIds[this.world.viewer]) {
       lines.push('Storehouse. New carriers come from here.');
+      const ticks = this.world.spareTool[this.world.viewer];
+      if (ticks > 0) lines.push(`No tools left: forging a spare one (${Math.floor((ticks * 100) / SPARE_TOOL_TICKS)}%)`);
       lines.push('With gold in store, each soldier you send out is paid 1 and fights tougher.');
       lines.push(`Defenders: ${b.garrison.length} militia + ${cnt(b.stockOut, 'soldier')} soldiers`);
       const riding = (kind) => this.world.settlers.filter((s) => !s.retired && s.player === this.world.viewer && s.mount === kind).length;
