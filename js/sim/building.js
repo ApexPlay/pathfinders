@@ -20,6 +20,7 @@ export class Building {
     this.door = (y + 1) * mapWidth + (x + 1); // where settlers come and go
     this.player = 1;
     this.constructed = false;
+    this.demolished = false; // torn down; stays in the list so ids don't move
     this.buildProgress = 0;
     this.delivered = {};   // construction materials that have arrived
     this.incoming = {};    // goods a carrier is bringing here right now
@@ -61,5 +62,5 @@ export class Building {
   totalOut() { return sum(this.stockOut); }
   /** Space left in a store, counting goods already on their way. No capacity means no limit. */
   room() { return (this.def.capacity ?? Infinity) - this.totalOut() - sum(this.incoming); }
-  needsWorker() { return this.constructed && !!this.def.worker && this.workerId === -1; }
+  needsWorker() { return !this.demolished && this.constructed && !!this.def.worker && this.workerId === -1; }
 }

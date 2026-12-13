@@ -178,7 +178,7 @@ export function reinforce(world, id) {
 // --- Arriving, fighting, going home -------------------------------------------------
 export function arrive(world, s) {
   const b = world.buildings[s.target];
-  if (!b || b.player === s.player || world.result) goHome(world, s);
+  if (!b || b.demolished || b.player === s.player || world.result) goHome(world, s);
   else s.state = S.FIGHTING;
 }
 

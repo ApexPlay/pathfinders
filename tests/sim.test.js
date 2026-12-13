@@ -2,6 +2,7 @@
 // Exits with the number of failed checks (0 = all good).
 import { World, TICKS_PER_SECOND } from '../js/sim/world.js';
 import { makeSave, loadSave } from '../js/sim/save.js';
+import { demolish, canDemolish, doomedBy } from '../js/sim/demolish.js';
 import { toWorld, toCell } from '../js/view/iso.js';
 import { GRASS, WATER, MOUNTAIN, COAL, IRON, COPPER, START_SEAMS } from '../js/sim/map.js';
 import { S, Settler, STEP_TICKS } from '../js/sim/settler.js';
@@ -434,6 +435,106 @@ console.log('Settler cap');
   h.constructed = true;
   check(w.maxSettlers() === 50, 'a finished House raises the cap by 10');
   check(!h.needsWorker(), 'a House needs no worker');
+}
+
+console.log('Demolishing');
+{
+  const w = new World(20261212);
+  const hq = w.hq();
+  const run = (s) => { for (let i = 0; i < ticks(s); i++) w.step(); };
+  const put = (type) => {
+    const s = findSpot(w, type);
+    check(w.place(type, s[0], s[1]) === '', `placed ${type}`);
+    return w.buildings[w.buildings.length - 1];
+  };
+  const raze = (b) => { w.queue({ type: 'demolish', id: b.id }); w.step(); };
+
+  const mill = put('sawmill');
+  run(90);
+  check(mill.constructed && mill.workerId >= 0, 'the sawmill is built and staffed');
+  mill.stockIn = { log: 3 };
+  mill.stockOut = {};
+  const before = { ...hq.stockOut };
+  const worker = w.settlers[mill.workerId];
+  const spot = [mill.x, mill.y];
+  raze(mill);
+  check(hq.stockOut.plank === before.plank + 1 && hq.stockOut.stone === before.stone + 1,
+    'a sawmill (2 planks, 2 stone) gives back 1 and 1');
+  check(hq.stockOut.log === (before.log || 0) + 2, '3 logs inside give back 2');
+  check(hq.stockOut.tool === before.tool + 1, "the worker's tool comes back");
+  check(worker.role === 'carrier' && mill.demolished && !w.buildingAt(mill.cell), 'the worker is a carrier and the building is gone');
+  check(w.canPlace('sawmill', spot[0], spot[1]) !== 'Something is in the way', 'the ground is free again');
+
+  const planks = () => hq.stockOut.plank + w.settlers.filter((s) => s.carrying === 'plank').length;
+  const had = planks();
+  const site = put('barracks');
+  run(3);
+  check(!site.constructed, 'the barracks is still a site');
+  raze(site);
+  run(30);
+  check(planks() === had, 'cancelling a site returns every material, including what was on the way');
+  check(w.buildings.every((b) => [...Object.values(b.reservedOut), ...Object.values(b.incoming)].every((v) => v === 0)),
+    'no reservations are left behind');
+
+  w.queue({ type: 'demolish', id: w.hqId });
+  w.queue({ type: 'demolish', id: w.enemy.hqId });
+  w.step();
+  check(!hq.demolished && !w.buildings[w.enemy.hqId].demolished, 'the headquarters and enemy buildings stay');
+
+  // a tower takes the buildings on its land with it
+  const tower = put('guard_tower');
+  run(90);
+  check(tower.claimed, 'the tower is manned');
+  let outside = null;
+  for (let y = 0; y < w.map.height && !outside; y++) {
+    for (let x = 0; x < w.map.width && !outside; x++) {
+      if (w.canPlace('house', x, y)) continue;
+      w.place('house', x, y);
+      const h = w.buildings[w.buildings.length - 1];
+      if (doomedBy(w, tower.id).includes(h)) outside = h;
+      else { demolish(w, h.id); }
+    }
+  }
+  check(!!outside, 'built a house on the land only the tower holds');
+  const land = w.territory.ownedCount(1);
+  const soldiers = hq.stockOut.soldier;
+  const houseStone = () => hq.stockOut.stone;
+  const stone = houseStone();
+  outside.constructed = true;
+  raze(tower);
+  check(outside.demolished, 'the house outside the border is destroyed');
+  check(w.territory.ownedCount(1) < land, 'the land shrinks');
+  check(hq.stockOut.soldier === soldiers + 1, 'the soldier comes home');
+  check(houseStone() === stone + 2, 'only the tower (3 stone -> 2) is refunded');
+
+  // under attack
+  const t2 = put('guard_tower');
+  run(90);
+  const enemy = w._spawn(t2.door);
+  enemy.player = 2;
+  enemy.state = S.FIGHTING;
+  enemy.target = t2.id;
+  check(canDemolish(w, t2.id) !== '', "a tower under attack can't be demolished");
+
+  // raiders already on their way find nothing and go home
+  enemy.retired = true;
+  const raider = w._spawn(t2.door);
+  raider.player = 2;
+  raider.role = 'soldier';
+  raider.state = S.ATTACKING;
+  raider.target = t2.id;
+  raze(t2);
+  run(5);
+  check(t2.demolished && t2.player === 1 && raider.state !== S.FIGHTING, 'raiders do not capture a demolished tower');
+
+  // saving
+  const a = buildTown(777);
+  for (let i = 0; i < ticks(60); i++) a.step();
+  a.queue({ type: 'demolish', id: a.buildings.find((b) => b.typeId === 'sawmill').id });
+  for (let i = 0; i < ticks(30); i++) a.step();
+  const loaded = loadSave(JSON.parse(JSON.stringify(makeSave(a))));
+  check(loaded.buildings.filter((b) => b.demolished).length === 1
+    && JSON.stringify(loaded.hq().stockOut) === JSON.stringify(a.hq().stockOut), 'a save with a demolition loads the same game');
 }
 
 console.log('Determinism and saving');

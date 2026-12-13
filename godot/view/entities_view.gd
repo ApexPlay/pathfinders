@@ -6,16 +6,25 @@ extends Node2D
 
 enum Kind { TREE, ROCK, BUILDING, SETTLER }
 
+const DUST_SECONDS := 0.9
+
 var world: GameWorld
 var alpha := 0.0  ## 0..1 progress between sim ticks, for smooth walking
 var hover_cell := Vector2i(-1, -1)
 var build_mode := ""
 var selected_id := -1
+var marked := {}  ## ids of the buildings a second demolish tap would remove
+var _puffs: Array = []  ## [world position, start time]
 var _time := 0.0
 
 
 func _process(delta: float) -> void:
 	_time += delta
+	if world != null:
+		for c in world.dust:
+			_puffs.append([Iso.to_world(Vector2(c)), _time])
+		world.dust.clear()
+		_puffs = _puffs.filter(func(p: Array) -> bool: return _time - p[1] < DUST_SECONDS)
 	queue_redraw()
 
 
@@ -37,6 +46,8 @@ func _draw() -> void:
 				continue
 			items.append([float(x + y), Kind.TREE if map.trees[i] > 0 else Kind.ROCK, c, pos])
 	for b in world.buildings:
+		if b.demolished:
+			continue
 		var pos := Iso.to_world(Vector2(b.cell))
 		if view.has_point(pos):
 			items.append([float(b.cell.x + b.cell.y) + 0.2, Kind.BUILDING, b, pos])
@@ -56,8 +67,29 @@ func _draw() -> void:
 				NatureArt.draw_rock(self, it[3], map.rock_at(it[2]), it[2])
 			Kind.BUILDING:
 				BuildingArt.draw_building(self, it[3], it[2], _time, it[2].id == selected_id)
+				if marked.has(it[2].id):
+					_draw_mark(it[3])
 			Kind.SETTLER:
 				SettlerArt.draw_settler(self, it[3], it[2], _time)
+	_draw_dust()
+
+
+func _draw_mark(at: Vector2) -> void:
+	var pts := Iso.diamond(at)
+	draw_colored_polygon(pts, Color(1, 0.24, 0.2, 0.3))
+	pts.append(pts[0])
+	draw_polyline(pts, Color(1, 0.24, 0.2), 2.5, true)
+
+
+## A short cloud where a building has just come down.
+func _draw_dust() -> void:
+	for p in _puffs:
+		var t: float = (_time - p[1]) / DUST_SECONDS
+		for i in 9:
+			var a := TAU * i / 9.0
+			var out := 8.0 + t * 26.0
+			var at: Vector2 = p[0] + Vector2(cos(a) * out, -8.0 - t * 14.0 + sin(a) * out * 0.5)
+			draw_circle(at, 7.0 + t * 8.0 - (i % 3), Color(0.75, 0.67, 0.55, (1.0 - t) * 0.75))
 
 
 func _draw_cursor() -> void:
@@ -65,7 +97,9 @@ func _draw_cursor() -> void:
 		return
 	var center := Iso.to_world(Vector2(hover_cell))
 	var color := Color(1, 1, 1, 0.5)
-	if build_mode != "":
+	if build_mode == "demolish":
+		color = Color(1, 0.35, 0.3, 0.9)
+	elif build_mode != "":
 		var ok := world.can_place(build_mode, hover_cell) == ""
 		color = Color(0.4, 1, 0.4, 0.9) if ok else Color(1, 0.35, 0.3, 0.9)
 		var door := Iso.to_world(Vector2(hover_cell + Vector2i(1, 1)))

@@ -14,7 +14,7 @@ func run(world: GameWorld) -> void:
 	if idle.is_empty():
 		return
 	for b in world.buildings:
-		if b.is_storage():
+		if b.demolished or b.is_storage():
 			continue
 		var wants := _wants(b)
 		for good in wants:

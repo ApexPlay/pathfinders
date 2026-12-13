@@ -2,7 +2,7 @@
 // shown as it looks on the map, with a badge for what it makes so that similar
 // houses (the two mines, say) can be told apart at a glance.
 import { BUILDINGS } from '../data.js';
-import { circle, drawBuildingStill, drawGood, drawTree } from '../view/art.js';
+import { circle, drawBuildingStill, drawGood, drawTree, line, poly } from '../view/art.js';
 
 export const ICON_SIZE = 144; // backing pixels; the CSS decides the size on screen
 
@@ -44,12 +44,23 @@ function badge(c, draw) {
   fit(c, cutOut(draw), at - r * 0.75, at - r * 0.75, r * 1.5, r * 1.5);
 }
 
-/** The picture for a build mode: a building type. */
+/** A sledgehammer, for the demolish tool. */
+function hammer(c) {
+  line(c, 34, 116, 90, 54, '#8a5a2e', 14);
+  poly(c, [[62, 30], [86, 8], [134, 56], [110, 78]], '#aeb6c4');
+  poly(c, [[62, 30], [74, 19], [122, 67], [110, 78]], '#7c8494');
+}
+
+/** The picture for a build mode: a building type, or 'demolish'. */
 export function buildIcon(mode) {
   const canvas = document.createElement('canvas');
   canvas.width = canvas.height = ICON_SIZE;
   canvas.setAttribute('aria-hidden', 'true');
   const c = canvas.getContext('2d');
+  if (mode === 'demolish') {
+    hammer(c);
+    return canvas;
+  }
   fit(c, cutOut((g) => drawBuildingStill(g, mode)), 0, 0, ICON_SIZE, ICON_SIZE);
   const def = BUILDINGS[mode];
   if (def.kind === 'plant') badge(c, (g) => drawTree(g, 0, 0, 1, 1, 1));

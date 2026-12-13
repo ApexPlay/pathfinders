@@ -10,7 +10,7 @@ const SAVE_KEY = 'settlers-save-v1';
 const MAX_STEPS_PER_FRAME = 12;
 const DT = 1 / TICKS_PER_SECOND;
 
-const ui = { hoverCell: null, buildMode: '', selectedId: -1 };
+const ui = { hoverCell: null, buildMode: '', selectedId: -1, marked: new Set() };
 let world = null;
 let speed = 1;
 let acc = 0;
@@ -18,11 +18,15 @@ let acc = 0;
 const callbacks = {
   onTap(cell) {
     ui.hoverCell = cell;
+    const b = world.map.inBounds(cell.x, cell.y) ? world.buildingAt(world.map.idx(cell.x, cell.y)) : null;
+    if (ui.buildMode === 'demolish') {
+      hud.tapDemolish(b);
+      return;
+    }
     if (ui.buildMode) {
       world.queue({ type: 'place', building: ui.buildMode, x: cell.x, y: cell.y });
       return;
     }
-    const b = world.map.inBounds(cell.x, cell.y) ? world.buildingAt(world.map.idx(cell.x, cell.y)) : null;
     ui.selectedId = b ? b.id : -1;
     hud.select(b);
   },
@@ -60,6 +64,7 @@ function start(w) {
   ui.hoverCell = null;
   hud.world = w;
   hud.select(null);
+  hud.disarm();
   hud.resultShown = '';
   document.getElementById('result').hidden = true;
   hud.setMode('');
@@ -110,8 +115,10 @@ function frame(now) {
     steps++;
   }
   if (steps === MAX_STEPS_PER_FRAME) acc = 0;
-  view.frame(Math.min(1, acc / DT), time, ui);
   hud.update(dt);
+  ui.marked = hud.marked;
+  if (ui.selectedId >= 0 && world.buildings[ui.selectedId].demolished) ui.selectedId = -1;
+  view.frame(Math.min(1, acc / DT), time, ui);
   requestAnimationFrame(frame);
 }
 

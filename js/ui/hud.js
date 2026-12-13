@@ -3,6 +3,7 @@
 import { BUILDINGS, GOODS, goodName } from '../data.js';
 import { OUTPUT_CAP, cnt } from '../sim/building.js';
 import { S } from '../sim/settler.js';
+import { canDemolish, doomedBy } from '../sim/demolish.js';
 import { TICKS_PER_SECOND } from '../sim/world.js';
 import { buildIcon } from './icons.js';
 
@@ -16,6 +17,7 @@ const GROUPS = [
   ['Army', ['weaponsmith', 'barracks', 'guard_tower']],
   ['Town', ['house', 'storage']],
 ];
+const CONFIRM_SECONDS = 3; // how long a first demolish tap waits for the second
 const HOLD_MS = 450; // press this long on a touch screen to read a button instead of choosing it
 const $ = (id) => document.getElementById(id);
 const costText = (def) => Object.entries(def.cost).map(([g, n]) => `${n} ${goodName(g).toLowerCase()}`).join(', ');
@@ -34,6 +36,11 @@ export class Hud {
     this.onCommand = onCommand;
     this.actions = $('actions');
     this.shownActions = '';
+    this.armed = null;       // { id, left }: a demolition waiting for its second tap
+    this.marked = new Set(); // buildings that second tap would remove
+    $('demolish').addEventListener('click', () => {
+      if (this.selected) this.tapDemolish(this.selected);
+    });
     $('enemy').addEventListener('click', () => onShowEnemy());
     $('send3').addEventListener('click', () => this.sendSelected(3));
     $('sendall').addEventListener('click', () => this.sendSelected(99));
@@ -69,6 +76,14 @@ export class Hud {
       }
       build.appendChild(group);
     }
+    const tools = build.appendChild(document.createElement('div'));
+    tools.className = 'group';
+    tools.setAttribute('role', 'group');
+    tools.setAttribute('aria-label', 'Clear');
+    const toolsLabel = tools.appendChild(document.createElement('span'));
+    toolsLabel.textContent = 'Clear';
+    toolsLabel.setAttribute('aria-hidden', 'true');
+    this.buttons.demolish = this._modeButton(tools, 'demolish', 'Demolish', 'tap a building twice');
     $('pause').addEventListener('click', () => {
       this.paused = !this.paused;
       $('pause').textContent = this.paused ? 'Play' : 'Pause';
@@ -148,6 +163,7 @@ export class Hud {
 
   setMode(typeId) {
     this.mode = typeId;
+    this.disarm();
     for (const id in this.buttons) {
       this.buttons[id].classList.toggle('on', id === typeId);
       this.buttons[id].setAttribute('aria-pressed', String(id === typeId));
@@ -158,8 +174,39 @@ export class Hud {
   }
 
   select(b) {
+    if (b !== this.selected) this.disarm();
     this.selected = b;
     this.refreshLeft = 0;
+  }
+
+  /** The first tap on a building arms it; a second within a few seconds demolishes it. */
+  tapDemolish(b) {
+    const err = b ? canDemolish(this.world, b.id) : '';
+    if (!b || err) {
+      this.disarm();
+      if (err) this.showMessage(err);
+      return;
+    }
+    if (this.armed && this.armed.id === b.id) {
+      this.onCommand({ type: 'demolish', id: b.id });
+      this.disarm();
+      return;
+    }
+    this.armed = { id: b.id, left: CONFIRM_SECONDS };
+    this.marked = new Set([b.id, ...doomedBy(this.world, b.id).map((d) => d.id)]);
+    this.refreshLeft = 0;
+  }
+
+  disarm() {
+    this.armed = null;
+    this.marked = new Set();
+    this.refreshLeft = 0;
+  }
+
+  /** The warning shown while a demolition waits for its second tap. */
+  confirmText() {
+    const others = this.marked.size - 1;
+    return others > 0 ? `Confirm: also destroys ${others} building${others > 1 ? 's' : ''}` : 'Confirm demolish?';
   }
 
   sendSelected(count) {
@@ -173,9 +220,15 @@ export class Hud {
     let kind = '';
     if (b && !w.result && b.constructed && b.player === 2 && b.typeId !== 'headquarters') kind = 'attack';
     else if (b && b.player === 1 && b.kind === 'military' && b.claimed) kind = 'reinforce';
+    const removable = !!b && !w.result && b.player === 1 && b.id !== w.hqId;
+    this.actions.hidden = kind === '' && !removable;
+    const button = $('demolish');
+    button.hidden = !removable;
+    const armed = removable && !!this.armed && this.armed.id === b.id;
+    button.textContent = armed ? this.confirmText() : 'Demolish';
+    button.classList.toggle('armed', armed);
     if (kind !== this.shownActions) {
       this.shownActions = kind;
-      this.actions.hidden = kind === '';
       $('send3').hidden = kind !== 'attack';
       $('sendall').hidden = kind !== 'attack';
       $('addsoldier').hidden = kind !== 'reinforce';
@@ -208,6 +261,11 @@ export class Hud {
       el.textContent = w.result === 'won' ? 'Victory! You captured the enemy stronghold.' : 'Defeat. Your headquarters has fallen.';
       el.hidden = false;
     }
+    if (this.armed) {
+      this.armed.left -= dt;
+      if (this.armed.left <= 0 || canDemolish(w, this.armed.id)) this.disarm();
+    }
+    if (this.selected && this.selected.demolished) this.select(null);
     this.refreshLeft -= dt;
     if (this.refreshLeft > 0) return;
     this.refreshLeft = 0.25;
@@ -221,6 +279,11 @@ export class Hud {
   }
 
   hint() {
+    if (this.mode === 'demolish') {
+      return this.armed
+        ? `${this.confirmText()} Tap the ${this.world.buildings[this.armed.id].name} again.`
+        : 'Tap one of your buildings twice to demolish it. Tap the hammer again to stop.';
+    }
     if (this.mode) {
       const def = BUILDINGS[this.mode];
       return `Tap ${def.seam || 'the map'} to place a ${def.name} (costs ${costText(def)}). Tap its button again to stop.`;
