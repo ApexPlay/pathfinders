@@ -13,9 +13,10 @@ const SPEEDS = [1, 2, 4];
 // follow their supply chain. Anything not listed here lands in "Other".
 const GROUPS = [
   ['Wood & stone', ['woodcutter', 'forester', 'sawmill', 'stonecutter']],
-  ['Food', ['forager', 'fisher', 'hunter', 'farm', 'mill', 'bakery', 'pig_farm', 'butcher']],
+  ['Food', ['forager', 'fisher', 'hunter', 'farm', 'mill', 'bakery', 'pig_farm', 'butcher', 'beekeeper']],
   ['Metal', ['coal_mine', 'iron_mine', 'copper_mine', 'gold_mine', 'smelter', 'toolsmith']],
   ['Army', ['weaponsmith', 'barracks', 'guard_tower', 'archery_range', 'watchtower']],
+  ['Magic', ['mage_hut', 'healer']],
   ['Transport', ['horse_stable', 'camel_stable', 'carriage_works']],
   ['Town', ['house', 'storage']],
 ];
@@ -472,6 +473,9 @@ export class Hud {
       if (held.length) lines.push(`Holding: ${held.join(', ')}`);
     } else {
       lines.push(this.workerStatus(b));
+      if (b.typeId === 'beekeeper') lines.push('Honey goes to the Mage Hut and the Healer.');
+      if (b.typeId === 'mage_hut') lines.push('Brews gold and honey into spells. Each spell shields 3 soldiers you send to attack.');
+      if (b.typeId === 'healer') lines.push('Spends honey to mend wounded defenders in towers within 12 tiles.');
       const tool = b.workerId >= 0 ? this.world.settlers[b.workerId].tool : '';
       if (tool) lines.push(tool === 'copper_tool' ? 'Using a copper tool: works slower' : 'Using an iron tool');
       if (b.def.deposit) lines.push(b.rich ? 'On a rich seam: digs faster' : 'On a poor seam');
@@ -503,6 +507,7 @@ export class Hud {
         const wanted = recipesOf(b.def).map((r) => missingInputs(b, FOODS, r.input)
           .map((g) => (g === 'food' ? 'food (bread, meat, fish or fruit)' : goodName(g).toLowerCase())).join(' and '));
         // an empty entry is a recipe with everything in, so it is the limit holding it back
+        if (b.def.effect === 'heal' && wanted.every((x) => !x)) return 'Nobody nearby is wounded';
         return wanted.every(Boolean) ? `Waiting for ${wanted.join(', or ')}` : 'Enough made for now, waiting until it is used';
       }
       if (b.totalOut() >= OUTPUT_CAP) return 'Stock is full, waiting for carriers';

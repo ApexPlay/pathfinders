@@ -160,6 +160,41 @@ function launchRaid(world) {
   world.say(target.player, `Enemy soldiers are marching on your ${target.name}!`);
 }
 
+export const SPELL_HP = 2;      // extra hit points a spell gives
+export const SPELL_SOLDIERS = 3; // soldiers one spell covers
+
+/** The most hit points a defender in this building normally has. */
+const fullHp = (b) => (troopOf(b.def) === 'archer' ? ARCHER_HP : DEFENDER_HP);
+
+/** Your buildings with wounded defenders in them, within `radius` of `from`. */
+export function woundedNear(world, from, radius) {
+  return world.buildings.filter((b) => b.player === from.player && !b.demolished && b.constructed
+    && b.garrison.some((hp) => hp < fullHp(b)) && world.dist2(b.door, from.door) <= radius * radius);
+}
+
+/** One healer's work: every wounded defender nearby gets a hit point back. Returns how many were mended. */
+export function heal(world, healer) {
+  let n = 0;
+  for (const b of woundedNear(world, healer, healer.def.radius || 12)) {
+    b.garrison = b.garrison.map((hp) => {
+      if (hp >= fullHp(b)) return hp;
+      n++;
+      return hp + 1;
+    });
+  }
+  return n;
+}
+
+/** Spells in your stores are spent on the soldiers just sent out: one spell shields three of them. */
+function shield(world, player, soldiers) {
+  for (let i = 0; i < soldiers.length; i += SPELL_SOLDIERS) {
+    const src = world.sourceOf('spell', player);
+    if (!src) return;
+    add(src.stockOut, 'spell', -1);
+    for (const s of soldiers.slice(i, i + SPELL_SOLDIERS)) s.hp += SPELL_HP;
+  }
+}
+
 /** Pays one of your soldiers a piece of gold if there is any; returns the extra hit points it buys. */
 function pay(world, player) {
   const src = world.sourceOf('gold', player);
@@ -176,11 +211,13 @@ export function attack(world, targetId, count, player = 1) {
   const n = Math.min(count, hq.availableOut('soldier'));
   if (n <= 0) return 'No soldiers in the headquarters. Build a Barracks.';
   let sent = 0;
+  const out = [];
   for (let k = 0; k < n; k++) {
     const s = spawnSoldier(world, player, hq, t);
-    if (s) { sent++; s.hp += pay(world, player); }
+    if (s) { sent++; s.hp += pay(world, player); out.push(s); }
     else { world.settlers[world.settlers.length - 1].retired = true; }
   }
+  shield(world, player, out);
   if (sent === 0) return "Your soldiers can't reach it";
   add(hq.stockOut, 'soldier', -sent);
   world.say(player, `${sent} soldier${sent > 1 ? 's' : ''} sent to attack the ${t.name}`);

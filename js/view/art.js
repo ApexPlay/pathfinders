@@ -564,6 +564,21 @@ export function goodBody(c, good) {
       line(c, -4.2, 0.5, 4.2, 0.5, 'rgba(120,90,60,0.35)', 0.8);
       break;
     }
+    case 'honey': {
+      softShadow(c, 0, 2.6, 6, 2.2, 0.26);
+      poly(c, [[-4.6, 2.4], [-5.2, -2.6], [-3, -4.6], [3, -4.6], [5.2, -2.6], [4.6, 2.4]], 'rgb(232,160,28)');
+      poly(c, [[-4.6, 2.4], [-5.2, -2.6], [-1, -2.6], [-1.4, 2.4]], 'rgb(255,200,70)');
+      rect(c, -3.4, -6.4, 6.8, 2.2, 'rgb(150,96,48)');
+      line(c, -2.4, -0.4, 2.8, -0.4, 'rgb(150,90,10)', 1);
+      break;
+    }
+    case 'spell': {
+      softShadow(c, 0, 3, 7, 2.2, 0.24);
+      circle(c, 0, -2.4, 5.4, 'rgb(120,70,200)');
+      circle(c, -1.4, -3.8, 3.2, 'rgb(176,130,250)');
+      poly(c, [[0, -7], [1.1, -3.6], [4.4, -3.2], [1.8, -1.4], [2.6, 1.8], [0, 0.2], [-2.6, 1.8], [-1.8, -1.4], [-4.4, -3.2], [-1.1, -3.6]], 'rgb(255,236,120)');
+      break;
+    }
     case 'bread': {
       softShadow(c, 0, 2.4, 7, 2.4, 0.26);
       polyGrad(c, [[-6, 2], [-6.4, -1], [-3, -4], [3, -4], [6.4, -1], [6, 2]], 'rgb(226,160,82)', 'rgb(160,96,44)');
@@ -705,6 +720,9 @@ export const setViewer = (player) => { viewer = player; };
 export const ROLE_COLORS = {
   weaponsmith: [0.4, 0.4, 0.46],
   forager: [0.6, 0.3, 0.55],
+  beekeeper: [0.93, 0.9, 0.82],
+  mage: [0.4, 0.26, 0.7],
+  healer: [0.9, 0.93, 0.9],
   trainer: [0.55, 0.2, 0.2],
   woodcutter: [0.24, 0.48, 0.24],
   forester: [0.45, 0.66, 0.3],
@@ -832,6 +850,23 @@ function drawHat(ctx, x, y, role) {
       poly(ctx, [[x - 5, y - 1.5], [x, y - 7], [x + 5, y - 1.5]], css([0.62, 0.3, 0.5]));
       circle(ctx, x + 3, y - 5, 1.6, 'rgb(196,34,30)');
       break;
+    case 'beekeeper':
+      // wide straw hat with a veil
+      ellipse(ctx, x, y - 2.6, 7, 2.2, css([0.9, 0.82, 0.5]));
+      ellipse(ctx, x, y - 4.2, 3.2, 2, css([0.94, 0.86, 0.54]));
+      rect(ctx, x - 4.4, y - 2.2, 8.8, 5, 'rgba(255,255,255,0.28)');
+      break;
+    case 'mage':
+      // tall pointed hat with a star
+      poly(ctx, [[x - 5.6, y - 2], [x + 0.6, y - 13], [x + 5.6, y - 2]], css([0.34, 0.2, 0.62]));
+      ellipse(ctx, x, y - 2, 6.6, 1.8, css([0.26, 0.15, 0.5]));
+      circle(ctx, x + 0.6, y - 7, 1.1, 'rgb(255,230,110)');
+      break;
+    case 'healer':
+      rect(ctx, x - 4, y - 5.6, 8, 3.4, css([0.97, 0.97, 0.95]));
+      rect(ctx, x - 0.7, y - 5.2, 1.4, 2.6, 'rgb(200,40,40)');
+      rect(ctx, x - 1.6, y - 4.5, 3.2, 1.2, 'rgb(200,40,40)');
+      break;
     case 'farmer':
       ellipse(ctx, x, y - 2.4, 7, 2.2, css([0.9, 0.8, 0.45]));
       ellipse(ctx, x, y - 4, 3.2, 2, css([0.94, 0.86, 0.5]));
@@ -881,6 +916,9 @@ export const STYLES = {
   forester: { hw: 20, h: 15, roof: 15, wall: [0.68, 0.52, 0.33], roofCol: [0.24, 0.56, 0.32], tex: 'plank' },
   stonecutter: { hw: 22, h: 16, roof: 14, wall: [0.68, 0.68, 0.68], roofCol: [0.34, 0.38, 0.5], tex: 'stone' },
   sawmill: { hw: 26, h: 18, roof: 18, wall: [0.72, 0.56, 0.35], roofCol: [0.68, 0.3, 0.18], tex: 'plank' },
+  beekeeper: { hw: 19, h: 14, roof: 14, wall: [0.86, 0.7, 0.36], roofCol: [0.82, 0.56, 0.16], tex: 'plank' },
+  mage_hut: { hw: 18, h: 26, roof: 22, wall: [0.5, 0.46, 0.62], roofCol: [0.34, 0.2, 0.62], tex: 'stone' },
+  healer: { hw: 20, h: 15, roof: 14, wall: [0.93, 0.92, 0.88], roofCol: [0.28, 0.6, 0.42], tex: 'plaster' },
   forager: { hw: 20, h: 14, roof: 15, wall: [0.66, 0.5, 0.32], roofCol: [0.56, 0.3, 0.46], tex: 'plank' },
   fisher: { hw: 20, h: 14, roof: 14, wall: [0.62, 0.56, 0.5], roofCol: [0.3, 0.46, 0.6], tex: 'plank' },
   farm: { hw: 28, h: 15, roof: 16, wall: [0.72, 0.3, 0.24], roofCol: [0.82, 0.7, 0.34], tex: 'plank' },
@@ -1180,6 +1218,26 @@ function buildingBody(c, typeId) {
       poly(c, [[x - 2.5, y - 3], [x + 2.5, y - 3], [x + 1.8, y + 1], [x - 1.8, y + 1]], 'rgb(150,90,50)');
       blob(c, x, y - 6.5, 4, [0.45, 0.78, 0.35], [0.16, 0.45, 0.2]);
     }
+  }
+  if (typeId === 'beekeeper') {
+    // three straw hives, and a bee or two
+    for (const [x, y] of [[-hw - 5, 6], [hw + 6, 7], [hw + 13, 3]]) {
+      ellipse(c, x, y + 1, 5.2, 2.4, 'rgba(0,0,0,0.22)');
+      poly(c, [[x - 4, y], [x - 3.2, y - 5], [x + 3.2, y - 5], [x + 4, y]], 'rgb(224,176,60)');
+      poly(c, [[x - 3.4, y - 5], [x, y - 9], [x + 3.4, y - 5]], 'rgb(200,146,40)');
+      line(c, x - 3.6, y - 2.4, x + 3.6, y - 2.4, 'rgb(140,90,20)', 0.9);
+      circle(c, x, y - 1.2, 1, 'rgb(40,28,16)');
+    }
+  }
+  if (typeId === 'mage_hut') {
+    circle(c, 0, -LIFT - st.h - st.roof - 3, 2.4, 'rgb(255,232,110)');
+    drawGood(c, hw + 7, 6, 'spell');
+  }
+  if (typeId === 'healer') {
+    // a green cross by the door and a bench of herbs
+    rect(c, hw * 0.1, -LIFT - 18, 7, 2.4, 'rgb(46,150,80)');
+    rect(c, hw * 0.1 + 2.3, -LIFT - 21, 2.4, 8, 'rgb(46,150,80)');
+    for (const x of [-hw - 4, -hw + 3]) blob(c, x, 4, 3.2, [0.5, 0.82, 0.4], [0.2, 0.5, 0.26]);
   }
   if (typeId === 'forager') {
     // two baskets of the day's picking

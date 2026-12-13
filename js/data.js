@@ -19,6 +19,8 @@
 //              it holds up to `capacity` defenders
 //   watch    - a watchtower: archers from the headquarters move in and shoot enemy soldiers
 //              within `range`; it claims no land
+//   effect   - (on a convert building's recipe or definition) instead of making a good, it does
+//              something when the work is done: 'heal' mends wounded defenders within `radius`
 //   housing  - no worker; each finished one raises the settler cap by `housing`
 
 export const BUILDINGS = {
@@ -64,6 +66,10 @@ export const BUILDINGS = {
   bakery: {
     name: 'Bakery', kind: 'convert', cost: { plank: 3, stone: 2 }, worker: 'baker',
     input: { flour: 1 }, output: 'bread', workTicks: 50,
+  },
+  beekeeper: {
+    name: 'Beekeeper', kind: 'convert', cost: { plank: 3, stone: 1 }, worker: 'beekeeper',
+    input: {}, output: 'honey', yield: 2, workTicks: 110, hqLimit: 20,
   },
   pig_farm: {
     name: 'Pig Farm', kind: 'convert', cost: { plank: 3, stone: 2 }, worker: 'pigfarmer',
@@ -121,6 +127,16 @@ export const BUILDINGS = {
   guard_tower: {
     name: 'Guard Tower', kind: 'military', cost: { plank: 3, stone: 3 }, worker: 'soldier', territory: 7, capacity: 3,
   },
+  // Magic. The mage turns gold and honey into spells, and each spell shields soldiers you
+  // send to attack. The healer spends honey to mend wounded defenders in the towers nearby.
+  mage_hut: {
+    name: 'Mage Hut', kind: 'convert', cost: { plank: 4, stone: 4 }, worker: 'mage',
+    input: { gold: 1, honey: 1 }, output: 'spell', workTicks: 120, hqLimit: 6,
+  },
+  healer: {
+    name: 'Healer', kind: 'convert', cost: { plank: 3, stone: 3 }, worker: 'healer',
+    input: { honey: 1 }, effect: 'heal', radius: 12, workTicks: 80,
+  },
   archery_range: {
     name: 'Archery Range', kind: 'convert', cost: { plank: 4, stone: 3 }, worker: 'trainer',
     input: { plank: 2, bread: 1 }, output: 'archer', workTicks: 80, hqLimit: 8,
@@ -161,6 +177,8 @@ export const GOODS = {
   copper: { name: 'Copper ore', start: 0 },
   copper_ingot: { name: 'Copper', start: 0 },
   gold: { name: 'Gold', start: 0 },
+  honey: { name: 'Honey', start: 0 },
+  spell: { name: 'Spells', start: 0 },
   iron_tool: { name: 'Iron tools', start: 12 },
   copper_tool: { name: 'Copper tools', start: 0 },
   sword: { name: 'Swords', start: 0 },
@@ -193,7 +211,7 @@ export const COPPER_TOOL_TIME = 1.15;
 
 /** What a workshop can make: its `recipes`, or else the single one written on the building. */
 export const recipesOf = (def) => def.recipes
-  || [{ input: def.input || {}, output: def.output, yield: def.yield, hqLimit: def.hqLimit }];
+  || [{ input: def.input || {}, output: def.output, yield: def.yield, hqLimit: def.hqLimit, effect: def.effect }];
 
 // Troops are trained people: they are kept at the headquarters, never in a Storage.
 export const TROOPS = ['soldier', 'archer'];
@@ -201,7 +219,7 @@ export const isTroop = (good) => TROOPS.includes(good);
 
 // Troops, riding animals and carriages are kept at the headquarters only, and never lose
 // any of their number when a building is demolished.
-export const staysAtHq = (good) => isTroop(good) || MOUNTS.includes(good);
+export const staysAtHq = (good) => isTroop(good) || MOUNTS.includes(good) || good === 'spell';
 
 /** The troop that mans a building of this kind, or '' for an ordinary building. */
 export const troopOf = (def) => (def.kind === 'military' ? 'soldier' : def.kind === 'watch' ? 'archer' : '');
@@ -214,9 +232,9 @@ export const goodName = (good) => (GOODS[good] ? GOODS[good].name : good);
 /** Goods sorted into groups: the top bar lists them this way, and a Storage can be told which groups to take. */
 export const STORE_GROUPS = [
   ['Materials', ['log', 'plank', 'stone']],
-  ['Food', ['fish', 'fruit', 'grain', 'flour', 'bread', 'pig', 'meat']],
+  ['Food', ['fish', 'fruit', 'grain', 'flour', 'bread', 'pig', 'meat', 'honey']],
   ['Metal', ['coal', 'ore', 'iron', 'copper', 'copper_ingot', 'gold']],
   ['Tools', ['iron_tool', 'copper_tool']],
-  ['Army', ['sword', 'soldier', 'archer']],
+  ['Army', ['sword', 'soldier', 'archer', 'spell']],
   ['Transport', ['horse', 'camel', 'carriage']],
 ];

@@ -22,7 +22,7 @@ import { runDispatcher } from './dispatcher.js';
 import { Wear, FAINT } from './wear.js';
 import { demolish, claimsLand } from './demolish.js';
 import { updateEnemyTown } from './enemy.js';
-import { placeEnemy, updateMilitary, attack, reinforce, arrive, retire, returnToPost, DEFENDER_HP, ARCHER_HP, MILITIA } from './military.js';
+import { placeEnemy, updateMilitary, heal, woundedNear, attack, reinforce, arrive, retire, returnToPost, DEFENDER_HP, ARCHER_HP, MILITIA } from './military.js';
 
 export const TICKS_PER_SECOND = 10;
 const START_CARRIERS = 10;
@@ -457,7 +457,8 @@ export class World {
       b.workTimer--;
       if (b.workTimer === 0) {
         const made = recipesOf(b.def)[b.recipe];
-        this._produce(b, made.output, made.yield || 1);
+        if (made.effect === 'heal') heal(this, b);
+        else this._produce(b, made.output, made.yield || 1);
       }
       return;
     }
@@ -468,6 +469,7 @@ export class World {
     recipesOf(b.def).forEach((r, k) => {
       const have = r.output ? this.stored(r.output, b.player) + cnt(b.stockOut, r.output) : 0;
       if (r.hqLimit && this.stored(r.output, b.player) >= r.hqLimit) return;
+      if (r.effect === 'heal' && woundedNear(this, b, b.def.radius || 12).length === 0) return; // nobody to mend
       if (Object.keys(r.input).some((g) => cnt(b.stockIn, g) < r.input[g])) return;
       if (have < least) { least = have; pick = k; }
     });

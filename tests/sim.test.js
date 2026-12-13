@@ -944,6 +944,58 @@ section('Storage filter');
   check(Object.keys(hq.refuses).length === 0, 'the headquarters cannot refuse goods');
 }
 
+section('Beekeeper, mage and healer');
+{
+  const w = new World(20261212);
+  const hq = w.hq();
+  const near = (t, lo, hi) => {
+    for (let y = 0; y < w.map.height; y++) for (let x = 0; x < w.map.width; x++) {
+      const d = w.dist2(w.map.idx(x, y), hq.cell);
+      if (d >= lo && d < hi && w.canPlace(t, x, y) === '') return [x, y];
+    }
+    return null;
+  };
+  hq.stockOut.plank = 80;
+  hq.stockOut.stone = 60;
+  hq.stockOut.gold = 4;
+  for (const [t, lo, hi] of [['beekeeper', 16, 40], ['mage_hut', 40, 64], ['healer', 56, 80]]) {
+    const at = near(t, lo, hi);
+    check(!!at, `found a place for the ${t}`);
+    w.queue({ type: 'place', building: t, x: at[0], y: at[1] });
+    w.step();
+  }
+  for (let i = 0; i < ticks(480); i++) w.step();
+  const built = (t) => w.buildings.find((b) => b.typeId === t && b.constructed);
+  check(built('beekeeper') && built('mage_hut') && built('healer'), 'all three got built');
+  check((w.stats.honey || 0) >= 2, `the beekeeper made honey (${w.stats.honey})`);
+  check((w.stats.spell || 0) >= 1, `the mage made spells from gold and honey (${w.stats.spell})`);
+  check(w.stored('spell') <= (w.stats.spell || 0), 'spells stay in the headquarters');
+
+  // nobody wounded: the healer keeps its honey
+  const healer = built('healer');
+  const honeyBefore = w.stats.honey;
+  check((w.stats.heals || 0) === 0 && !w.buildings.some((b) => b.garrison.some((hp) => hp < 4 && b.player === 1)), 'nobody is wounded at first');
+
+  // a wounded defender in a tower in range gets mended
+  const tower = w.buildings.find((b) => b.typeId === 'guard_tower' && b.player === 1) || hq;
+  tower.garrison = tower.garrison.length ? tower.garrison : [4];
+  tower.garrison[0] = 1;
+  hq.stockOut.honey = (hq.stockOut.honey || 0) + 4;
+  for (let i = 0; i < ticks(240); i++) w.step();
+  check(hq.garrison.every((hp) => hp >= 1) && tower.garrison[0] > 1, `the healer mended a wounded defender (hp ${tower.garrison[0]})`);
+
+  // spells shield the soldiers sent out
+  const e = w.buildings.find((b) => b.player === 2 && b.kind === 'military');
+  hq.stockOut.spell = 2;
+  hq.stockOut.gold = 0;
+  hq.stockOut.soldier = 6;
+  w.queue({ type: 'attack', target: e.id, count: 6 });
+  w.step();
+  const sent = w.settlers.filter((s) => s.role === 'soldier' && s.player === 1 && !s.retired);
+  check(sent.length === 6 && sent.every((s) => s.hp === 5), 'two spells shielded six soldiers (+2 hit points each)');
+  check(!hq.stockOut.spell, 'the spells were used up');
+}
+
 section('Other seeds');
 for (const seed of [1, 42, 777, 123456, 99999]) {
   const w = buildTown(seed);

@@ -45,6 +45,7 @@ maps, text and interface. Never use or trace assets from the original games.
     Each soldier you send out or post to a tower is paid 1 gold and fights tougher.
   - **Smelter:** 1 iron ore + 1 coal become 1 iron, or 2 copper ore + 1 coal become 2 copper.
     **Toolsmith:** iron or copper, plus planks, become an iron or a copper tool.
+  - **Beekeeper:** makes honey. **Mage Hut:** gold + honey become spells; each spell shields 3 soldiers you send to attack (+2 hit points). **Healer:** spends honey to mend wounded defenders in towers within 12 tiles.
     Both make whichever you have least of, out of what has been delivered. Iron is rarer:
     there are 20% more copper seams than iron ones.
   - **Weaponsmith:** iron + coal become swords. **Barracks:** a sword + bread train a soldier. **Guard Tower:** needs a trained soldier to claim land (holds 3).
