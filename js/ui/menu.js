@@ -3,6 +3,7 @@ import { host, join, readCode, CODE_LENGTH } from '../net/link.js';
 import { SAVE_VERSION } from '../sim/save.js';
 import { BUILDINGS, GOODS } from '../data.js';
 import { rulesId } from '../net/match.js';
+import { matchLog } from '../net/log.js';
 
 const $ = (id) => document.getElementById(id);
 const BAD_CODE = `A code is ${CODE_LENGTH} letters and numbers. Check it and try again.`;
@@ -23,6 +24,8 @@ export class Menu {
     $('continue').addEventListener('click', () => on.onContinue());
     $('solo').addEventListener('click', () => on.onSolo());
     $('friend').addEventListener('click', () => this.page('friend'));
+    $('showlog').addEventListener('click', () => this.showLog());
+    $('clearlog').addEventListener('click', () => { matchLog.clear(); this.showLog(); });
     $('hostgame').addEventListener('click', () => this.host());
     $('joingame').addEventListener('click', () => this.page('join'));
     $('join').addEventListener('click', () => this.join($('codein').value));
@@ -51,6 +54,13 @@ export class Menu {
     this.el.hidden = false;
     for (const p of this.el.querySelectorAll('[data-page]')) p.hidden = p.dataset.page !== name;
     this.status('');
+  }
+
+  showLog() {
+    this.page('log');
+    const text = matchLog.text();
+    $('logtext').value = text || 'Nothing yet. A two player game writes its log here.';
+    $('logtext').scrollTop = $('logtext').scrollHeight;
   }
 
   status(text) { $('status').textContent = text; }

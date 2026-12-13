@@ -448,12 +448,53 @@ section('Two players');
   check(built(guest.world, 1) && built(guest.world, 2), 'and the other sees it');
   check(!guest.broken && guest.expected.size === 0 && host.world.tick - guest.world.tick < 6, 'the two games stay in step');
   host.pending.length = 0;
-  host.receive({ k: 'order', c: { type: 'demolish', id: host.world.hqIds[1], player: 1 } });
+  host.receive({ k: 'order', n: host.heardOrders + 1, c: { type: 'demolish', id: host.world.hqIds[1], player: 1 } });
   check(host.pending[0].player === 2, "the guest's orders only ever count as their own");
-  host.receive({ k: 'order', c: { type: 'cheat' } });
+  host.receive({ k: 'order', n: host.heardOrders + 1, c: { type: 'cheat' } });
   check(host.pending.length === 1, 'and unknown orders are dropped');
   run(20);
   check(!host.world.hq(1).demolished && checksum(host.world) !== 0, "neither can demolish the other's headquarters");
+
+  // a wire that loses messages: every sixth one, either way, never arrives
+  let sentSoFar = 0;
+  const flaky = { toHost: [], toGuest: [] };
+  const lost = () => ++sentSoFar % 6 === 0;
+  const hostF = new Match(new World(9, { versus: true }), 1, (m) => { if (!lost()) flaky.toGuest.push(JSON.stringify(m)); });
+  const guestF = new Match(new World(9, { versus: true }), 2, (m) => { if (!lost()) flaky.toHost.push(JSON.stringify(m)); });
+  guestF.world.viewer = 2;
+  const spotsFor = (w, player) => {
+    const hq = w.hq(player);
+    const out = [];
+    for (let dy = -9; dy <= 9; dy++) {
+      for (let dx = -9; dx <= 9; dx++) {
+        const x = hq.x + dx, y = hq.y + dy;
+        if (!w.canPlace('woodcutter', x, y, player) && out.every(([a, b]) => Math.abs(a - x) + Math.abs(b - y) > 3)) out.push([x, y]);
+      }
+    }
+    return out.slice(0, 5);
+  };
+  const hostSpots = spotsFor(hostF.world, 1);
+  const guestSpots = spotsFor(guestF.world, 2);
+  for (let i = 0; i < 2600; i++) {
+    if (i % 100 === 0 && i < 1000) {
+      const mineHere = hostSpots[i / 100];
+      const theirsHere = guestSpots[i / 100];
+      if (mineHere) hostF.order({ type: 'place', building: 'woodcutter', x: mineHere[0], y: mineHere[1] });
+      if (theirsHere) guestF.order({ type: 'place', building: 'woodcutter', x: theirsHere[0], y: theirsHere[1] });
+    }
+    hostF.step();
+    if (i % 3 === 0) hostF.flush();
+    if (i % 5 === 0) {
+      for (const m of flaky.toGuest.splice(0)) guestF.receive(JSON.parse(m));
+      for (const m of flaky.toHost.splice(0)) hostF.receive(JSON.parse(m));
+    }
+    while (guestF.step());
+  }
+  const count = (w, p) => w.buildings.filter((b) => b.player === p && b.typeId === 'woodcutter').length;
+  check(guestF.stats.gaps > 0 && hostF.stats.resent > 0, 'lost messages are noticed and sent again');
+  check(!guestF.broken && hostF.world.tick - guestF.world.tick < 30, 'the two games stay in step even then');
+  check(count(hostF.world, 2) === count(guestF.world, 2) && count(hostF.world, 2) >= 3, "and none of the guest's orders is lost");
+  check(hostF.history.length < 100, 'the host forgets messages the guest has confirmed');
 
   // send an army over and take the headquarters
   const w = new World(11, { versus: true });

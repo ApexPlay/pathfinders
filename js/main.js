@@ -6,6 +6,7 @@ import { makeSave, loadSave, saveStatus } from './sim/save.js';
 import { Hud } from './ui/hud.js';
 import { Menu } from './ui/menu.js';
 import { Match } from './net/match.js';
+import { matchLog } from './net/log.js';
 import { View2D } from './view/view2d.js';
 
 const SAVE_KEY = 'settlers-save-v1';
@@ -82,6 +83,7 @@ const menu = new Menu({
   },
   onConnected(made, isHost) {
     link = made;
+    matchLog.add(`connected as ${isHost ? 'host' : 'guest'}`);
     if (!isHost) { menu.status('Connected. Waiting for the island…'); return; }
     const seed = randomSeed();
     link.send({ k: 'start', seed });
@@ -92,7 +94,7 @@ const menu = new Menu({
     if (msg.k === 'start' && !match) startMatch(msg.seed, 2);
     else if (match) match.receive(msg);
   },
-  onClose() { endMatch('The connection to your friend was lost.'); },
+  onClose() { matchLog.add('the connection closed'); endMatch('The connection to your friend was lost.'); },
 });
 
 function startMatch(seed, me) {
@@ -198,7 +200,7 @@ function advance(dt, most) {
   while (match.behind > 3 && steps < most) step();
   acc = Math.min(acc, DT);
   match.flush();
-  if (match.broken) endMatch('The two games drifted apart, so the match had to stop.');
+  if (match.broken) endMatch(`The two games drifted apart, so the match had to stop. ${match.why} The Match log on this screen has the details.`);
 }
 
 function frame(now) {

@@ -49,6 +49,16 @@
         <button id="continue" type="button">Continue your town</button>
         <button id="solo" type="button">Play against the computer</button>
         <button id="friend" type="button">Play against a friend</button>
+        <button id="showlog" class="quiet" type="button">Match log</button>
+      </div>
+      <div data-page="log" hidden>
+        <p>What happened in your last two player game. Copy it and send it if something went wrong.</p>
+        <textarea id="logtext" readonly rows="10" spellcheck="false"></textarea>
+        <div class="row">
+          <button type="button" data-copy="logtext">Copy log</button>
+          <button id="clearlog" type="button">Clear</button>
+        </div>
+        <button class="back quiet" type="button">Back</button>
       </div>
       <div data-page="friend" hidden>
         <p>One of you starts the game and gives the other the code.</p>

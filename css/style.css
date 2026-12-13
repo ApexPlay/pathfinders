@@ -221,6 +221,7 @@ button.on { background: #3f7a3a; border-color: #7bd06f; }
   -webkit-user-select: text; user-select: text;
 }
 #start button.quiet { background: transparent; }
+#start textarea { width: 100%; box-sizing: border-box; font: 11px/1.35 ui-monospace, Menlo, monospace; background: #0e1424; color: #cdd7ea; border: 1px solid #3a4560; border-radius: 8px; padding: 8px; resize: none; }
 
 /* how many you have of each building */
 #build button[data-count] { position: relative; }
