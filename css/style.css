@@ -72,19 +72,29 @@ button[hidden] { display: none; }
 body.ready #hud { opacity: 1; }
 button.on { background: #3f7a3a; border-color: #7bd06f; }
 
+/* alerts: a pill under the top bar; one about a place can be tapped to go there */
 #message {
   position: absolute;
   top: calc(env(safe-area-inset-top) + 96px);
-  left: 0;
-  right: 0;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 4;
+  width: max-content;
+  max-width: calc(100% - 16px);
+  box-sizing: border-box;
+  padding: 6px 16px;
+  border-radius: 999px;
+  background: rgba(20, 24, 32, 0.84);
   text-align: center;
-  font-size: 19px;
+  font-size: 17px;
   font-weight: 600;
   color: #fff1a0;
-  text-shadow: 0 0 4px #000, 0 0 4px #000;
   opacity: 0;
   transition: opacity 0.4s;
 }
+#message.shown { opacity: 1; }
+#message.go { pointer-events: auto; cursor: pointer; }
+#message.go::after { content: ' \203a'; }
 
 #bottom {
   position: absolute;
@@ -101,40 +111,40 @@ button.on { background: #3f7a3a; border-color: #7bd06f; }
   text-shadow: 0 0 4px #000, 0 0 3px #000, 0 0 2px #000;
 }
 
+/* the build dock: a row of tabs, and under it the open group's buildings */
 #build {
   display: flex;
-  gap: 4px 14px;
-  flex-wrap: wrap;
-  justify-content: center;
+  flex-direction: column;
+  gap: 4px;
   padding: 4px calc(env(safe-area-inset-right) + 4px) calc(env(safe-area-inset-bottom) + 4px) calc(env(safe-area-inset-left) + 4px);
 }
 
-#build .group { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px; }
-#build .group > .fold {
-  flex: 0 0 100%; width: auto; height: auto; min-height: 24px; padding: 2px 8px;
-  display: block; border: 0; background: none; font-size: 13px; color: #ffe9a8; touch-action: manipulation;
-}
-#build .group > span { flex-basis: 100%; min-height: 24px; text-align: center; font-size: 13px; line-height: 24px; color: #ffe9a8; }
-#build .group.closed { align-self: center; }
-#build .group.closed > :not(.fold) { display: none; }
-#build .group.closed > .fold { flex-basis: auto; border: 1px solid #5b6578; border-radius: 8px; min-height: 36px; }
+#build .tabs, #build .group { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 4px; }
+#build .group[hidden] { display: none; }
+#build .tab { min-height: 40px; padding: 0 12px; border-radius: 8px; font-size: 14px; color: #ffe9a8; background: transparent; }
+#build .tab.open { background: #56617a; border-color: #ffe9a8; }
 
-#build button {
+#build button[data-mode] {
   flex: 0 0 auto;
   display: grid;
   place-items: center;
-  width: 54px;
-  height: 54px;
+  width: 62px;
+  height: 62px;
   padding: 0;
   border-radius: 8px;
   touch-action: none; /* a finger that wobbles during a long press must not start a pan */
 }
 
 #build canvas {
-  width: 48px;
-  height: 48px;
+  width: 54px;
+  height: 54px;
   pointer-events: none;
 }
+
+#build .tabs button[data-mode] { width: 44px; height: 40px; min-height: 40px; }
+#build .tabs canvas { width: 36px; height: 36px; }
+/* not enough in store yet: greyed, but it can still be placed */
+#build button.short canvas { filter: grayscale(0.85); opacity: 0.55; }
 
 #tooltip {
   position: fixed;
@@ -161,16 +171,17 @@ button.on { background: #3f7a3a; border-color: #7bd06f; }
   #stock { font-size: 13px; }
   #stock .sep { width: 10px; }
   button { font-size: 14px; padding: 0 10px; min-height: 42px; }
-  #build { gap: 2px 10px; }
-  #build .group { gap: 2px; }
-  #build button { width: 52px; height: 52px; min-height: 52px; padding: 0; }
-  #build canvas { width: 46px; height: 46px; }
+  #build .tabs, #build .group { gap: 3px; }
+  #build .tab { min-height: 38px; padding: 0 8px; font-size: 13px; }
+  #build .group button[data-mode] { width: 56px; height: 56px; min-height: 56px; }
+  #build .group canvas { width: 49px; height: 49px; }
+  #message { font-size: 14px; }
   #info { font-size: 14px; }
 }
 
 @media (max-width: 360px) {
-  #build button { width: 46px; height: 46px; min-height: 46px; }
-  #build canvas { width: 42px; height: 42px; }
+  #build .group button[data-mode] { width: 50px; height: 50px; min-height: 50px; }
+  #build .group canvas { width: 44px; height: 44px; }
 }
 
 .noscript {
@@ -256,3 +267,28 @@ button.on { background: #3f7a3a; border-color: #7bd06f; }
 #stock > .it { vertical-align: middle; }
 #stock > .it img { height: 30px; width: 30px; object-fit: contain; }
 #start #buildid { margin: -6px 0 10px; font-size: 12px; letter-spacing: 0.04em; color: #8fa0bb; }
+
+/* cost in a build button's tooltip */
+#tooltip .cost { display: inline-flex; align-items: center; gap: 3px; margin: 0 5px; }
+#tooltip .cost img { width: 22px; height: 22px; object-fit: contain; }
+#tooltip .cost em { font-style: normal; color: #b9c4d8; }
+#tooltip .cost.short, #tooltip .cost.short em { color: #ff8a7a; }
+
+/* Goods & workers */
+#overview {
+  position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); z-index: 6;
+  width: min(440px, calc(100% - 16px)); max-height: 66%; display: flex; flex-direction: column;
+  border-radius: 14px; background: rgba(20, 28, 46, 0.96);
+}
+#overview[hidden] { display: none; }
+#overview header { display: flex; justify-content: space-between; align-items: center; padding: 8px 8px 4px 14px; }
+#overviewbody { overflow: auto; padding: 0 12px 12px; font-size: 14px; touch-action: pan-y; }
+#overview p { margin: 4px 0 8px; }
+#overview table { width: 100%; border-collapse: collapse; }
+#overview th { text-align: left; font-weight: 500; }
+#overview th img { width: 22px; height: 22px; object-fit: contain; vertical-align: middle; margin-right: 6px; }
+#overview td { text-align: right; padding: 1px 0 1px 10px; }
+#overview thead th, #overview thead td { color: #9fb0cc; font-size: 12px; }
+#overview tr.short th, #overview tr.short td, #overview em { color: #ff8a7a; font-style: normal; }
+#overview .kinds { display: flex; flex-direction: column; gap: 4px; margin-top: 10px; }
+#overview .kinds button { display: flex; justify-content: space-between; gap: 10px; align-items: center; min-height: 40px; font-size: 14px; }

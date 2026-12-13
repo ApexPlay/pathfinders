@@ -20,12 +20,17 @@
     <div id="top" class="panel">
       <div id="stock"></div>
       <button id="waiting" type="button" hidden></button>
+      <button id="overviewbtn" type="button" aria-label="Goods and workers">Goods</button>
       <button id="enemy" type="button">Enemy</button>
       <button id="newgame" type="button">Menu</button>
       <button id="pause" type="button">Pause</button>
       <button id="speed" type="button">1x</button>
     </div>
     <div id="message"></div>
+    <div id="overview" class="panel" role="dialog" aria-label="Goods and workers" hidden>
+      <header><b>Goods &amp; workers</b><button id="overviewclose" type="button">Close</button></header>
+      <div id="overviewbody"></div>
+    </div>
     <div id="result" hidden></div>
     <div id="bottom">
       <div id="info"></div>

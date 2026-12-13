@@ -30,7 +30,8 @@ const WAIT_KINDS = [
   ['full', 'stock full'],
 ];
 const STUCK_SECONDS = 30; // a building is listed as waiting only after this long, game time
-const FOLDED_KEY = 'settlers-folded-groups';
+const TAB_KEY = 'settlers-build-tab';
+const TAP_TIP_MS = 2500; // how long a tapped button keeps its cost on show
 const CONFIRM_SECONDS = 3; // how long a first demolish tap waits for the second
 const HOLD_MS = 450; // press this long on a touch screen to read a button instead of choosing it
 const $ = (id) => document.getElementById(id);
@@ -66,23 +67,23 @@ export class Hud {
     this.stock = $('stock');
     this.waitingBtn = $('waiting');
     // a name tip for the pictures in the stock bar: on hover with a mouse, on tap with a finger
-    this.tip = document.createElement('div');
-    this.tip.id = 'tip';
-    this.tip.hidden = true;
-    document.body.appendChild(this.tip);
+    this.stockTip = document.createElement('div');
+    this.stockTip.id = 'tip';
+    this.stockTip.hidden = true;
+    document.body.appendChild(this.stockTip);
     const showTip = (e, autoHide) => {
       const el = e.target.closest && e.target.closest('[data-tip]');
       if (!el || !this.stock.contains(el)) return;
       const r = el.getBoundingClientRect();
-      this.tip.textContent = el.dataset.tip;
-      this.tip.hidden = false;
-      this.tip.style.left = `${Math.max(4, Math.min(innerWidth - this.tip.offsetWidth - 4, r.left + r.width / 2 - this.tip.offsetWidth / 2))}px`;
-      this.tip.style.top = `${r.bottom + 6}px`;
+      this.stockTip.textContent = el.dataset.tip;
+      this.stockTip.hidden = false;
+      this.stockTip.style.left = `${Math.max(4, Math.min(innerWidth - this.stockTip.offsetWidth - 4, r.left + r.width / 2 - this.stockTip.offsetWidth / 2))}px`;
+      this.stockTip.style.top = `${r.bottom + 6}px`;
       clearTimeout(this.tipTimer);
-      if (autoHide) this.tipTimer = setTimeout(() => { this.tip.hidden = true; }, 2200);
+      if (autoHide) this.tipTimer = setTimeout(() => { this.stockTip.hidden = true; }, 2200);
     };
     this.stock.addEventListener('mouseover', (e) => showTip(e, false));
-    this.stock.addEventListener('mouseout', () => { this.tip.hidden = true; });
+    this.stock.addEventListener('mouseout', () => { this.stockTip.hidden = true; });
     this.stock.addEventListener('click', (e) => showTip(e, true));
     // one toggle per group of goods, for the Storage building that is selected
     const filter = $('storefilter');
@@ -112,27 +113,34 @@ export class Hud {
     window.addEventListener('keydown', (e) => { if (e.key === 'Escape') this.hideTip(); });
     const grouped = GROUPS.flatMap(([, ids]) => ids);
     const other = Object.keys(BUILDINGS).filter((id) => BUILDINGS[id].placeable !== false && !grouped.includes(id));
+    // one tab per group, and only the open group's buildings on show
+    const tabs = build.appendChild(document.createElement('div'));
+    tabs.className = 'tabs';
+    this.tabs = [];
     for (const [title, ids] of [...GROUPS, ['Other', other]]) {
       if (ids.length === 0) continue;
+      const tab = tabs.appendChild(document.createElement('button'));
+      tab.type = 'button';
+      tab.className = 'tab';
+      tab.textContent = title;
       const group = document.createElement('div');
       group.className = 'group';
       group.setAttribute('role', 'group');
       group.setAttribute('aria-label', title);
-      this._groupToggle(group, title);
       for (const typeId of ids) {
         const def = BUILDINGS[typeId];
         this.buttons[typeId] = this._modeButton(group, typeId, def.name, costText(def));
       }
+      tab.addEventListener('click', () => this.openTab(group.hidden ? title : ''));
+      this.tabs.push({ title, tab, group });
       build.appendChild(group);
     }
-    const tools = build.appendChild(document.createElement('div'));
-    tools.className = 'group';
-    tools.setAttribute('role', 'group');
-    tools.setAttribute('aria-label', 'Clear');
-    const toolsLabel = tools.appendChild(document.createElement('span'));
-    toolsLabel.textContent = 'Clear';
-    toolsLabel.setAttribute('aria-hidden', 'true');
-    this.buttons.demolish = this._modeButton(tools, 'demolish', 'Demolish', 'tap a building twice');
+    this.buttons.demolish = this._modeButton(tabs, 'demolish', 'Demolish', 'tap a building twice');
+    let open = null;
+    try { open = localStorage.getItem(TAB_KEY); } catch (e) { /* storage unavailable */ }
+    this.openTab(open === null ? this.tabs[0].title : open);
+    this._bindMessage();
+    this._bindOverview();
     $('pause').addEventListener('click', () => {
       this.paused = !this.paused;
       $('pause').textContent = this.paused ? 'Play' : 'Pause';
@@ -147,28 +155,18 @@ export class Hud {
     $('newgame').addEventListener('click', () => onNewGame());
   }
 
-  /** The group's title is a button that folds its buildings away, and is remembered. */
-  _groupToggle(group, title) {
-    const toggle = group.appendChild(document.createElement('button'));
-    toggle.type = 'button';
-    toggle.className = 'fold';
-    let folded = [];
-    try { folded = JSON.parse(localStorage.getItem(FOLDED_KEY)) || []; } catch (e) { /* storage unavailable */ }
-    const show = (closed) => {
-      group.classList.toggle('closed', closed);
-      toggle.textContent = `${closed ? '\u25b8' : '\u25be'} ${title}`;
-      toggle.setAttribute('aria-expanded', String(!closed));
-    };
-    show(Array.isArray(folded) && folded.includes(title));
-    toggle.addEventListener('click', () => {
-      const closed = !group.classList.contains('closed');
-      show(closed);
-      this.hideTip();
+  /** Shows one group of buildings, or none for '', and remembers which. */
+  openTab(title) {
+    this.hideTip();
+    for (const t of this.tabs) {
+      const open = t.title === title;
+      t.group.hidden = !open;
+      t.tab.classList.toggle('open', open);
+      t.tab.setAttribute('aria-expanded', String(open));
       // a building you can no longer see should not stay picked
-      if (closed && this.buttons[this.mode] && group.contains(this.buttons[this.mode])) this.setMode('');
-      const all = [...group.parentElement.querySelectorAll('.group.closed')].map((g) => g.getAttribute('aria-label'));
-      try { localStorage.setItem(FOLDED_KEY, JSON.stringify(all)); } catch (e) { /* storage unavailable */ }
-    });
+      if (!open && this.mode && this.buttons[this.mode] && t.group.contains(this.buttons[this.mode])) this.setMode('');
+    }
+    try { localStorage.setItem(TAB_KEY, title); } catch (e) { /* storage unavailable */ }
   }
 
   /** How many of each building you have, sites included, in the corner of its button. */
@@ -181,10 +179,25 @@ export class Hud {
       if (typeId === 'demolish') continue;
       const btn = this.buttons[typeId];
       const n = counts[typeId] || 0;
-      if (btn.dataset.count === String(n)) continue; // nothing to redraw
+      // greyed, but still placeable: a site waits for its materials
+      const short = this.shortOf(typeId).length > 0;
+      if (btn.dataset.count === String(n) && btn.classList.contains('short') === short) continue; // nothing to redraw
       btn.dataset.count = n;
-      btn.setAttribute('aria-label', `${btn.dataset.label}${n ? `, you have ${n}` : ''}`);
+      btn.classList.toggle('short', short);
+      btn.setAttribute('aria-label', `${btn.dataset.label}${n ? `, you have ${n}` : ''}${short ? ', not enough materials yet' : ''}`);
     }
+  }
+
+  /** The goods you don't yet have enough of in store to build this. */
+  shortOf(typeId) {
+    return Object.entries(BUILDINGS[typeId].cost).filter(([g, n]) => this.world.stored(g, this.me) < n).map(([g]) => g);
+  }
+
+  /** A building's cost as pictures and counts, against what you have. */
+  costHtml(typeId) {
+    const short = this.shortOf(typeId);
+    return Object.entries(BUILDINGS[typeId].cost).map(([g, n]) => `<span class="cost${short.includes(g) ? ' short' : ''}">`
+      + `<img src="${goodIcon(g)}" alt="">${n} ${goodName(g).toLowerCase()} <em>(have ${this.world.stored(g, this.me)})</em></span>`).join('');
   }
 
   /** An icon button. Its name and note show on hover, keyboard focus, or a long press. */
@@ -199,6 +212,7 @@ export class Hud {
 
     let timer = 0;
     let held = false;
+    let touch = false;
     const show = () => this.showTip(btn, name, note);
     const release = () => {
       clearTimeout(timer);
@@ -208,8 +222,10 @@ export class Hud {
     btn.addEventListener('pointerleave', (e) => { if (e.pointerType !== 'touch') this.hideTip(btn); });
     btn.addEventListener('pointerdown', (e) => {
       held = false;
+      touch = e.pointerType !== 'mouse';
       clearTimeout(timer);
-      if (e.pointerType === 'mouse') return;
+      clearTimeout(this.tapTipTimer);
+      if (!touch) return;
       this.hideTip();
       timer = setTimeout(() => { held = true; show(); }, HOLD_MS);
     });
@@ -221,7 +237,13 @@ export class Hud {
       // The click that ends a long press only closes the tooltip. (detail is 0 for keyboard clicks.)
       const wasHold = held && e.detail !== 0;
       held = false;
-      if (!wasHold) this.setMode(this.mode === mode ? '' : mode);
+      if (wasHold) return;
+      this.setMode(this.mode === mode ? '' : mode);
+      // a finger can't hover, so a tap shows the cost for a moment
+      if (!touch || e.detail === 0) return;
+      if (this.mode !== mode) { this.hideTip(btn); return; }
+      show();
+      this.tapTipTimer = setTimeout(() => this.hideTip(btn), TAP_TIP_MS);
     });
     bar.appendChild(btn);
     return btn;
@@ -232,7 +254,8 @@ export class Hud {
     const tip = this.tip;
     this.tipOwner = btn;
     tip.firstElementChild.textContent = name;
-    tip.lastElementChild.textContent = note;
+    if (this.world && BUILDINGS[btn.dataset.mode]) tip.lastElementChild.innerHTML = this.costHtml(btn.dataset.mode);
+    else tip.lastElementChild.textContent = note;
     tip.hidden = false;
     tip.style.left = '0px'; // measure at full width, not squeezed against the edge it was last at
     tip.style.top = '0px';
@@ -359,10 +382,107 @@ export class Hud {
   }
 
   showMessage(text) {
+    this.messageTarget = this.world ? this.alertTarget(text) : null;
     this.message.textContent = text;
     this.message.style.top = `${$('top').offsetHeight + 8}px`; // the top bar grows on narrow screens
-    this.message.style.opacity = '1';
-    this.messageLeft = 3;
+    this.message.classList.add('shown');
+    this.message.classList.toggle('go', !!this.messageTarget);
+    this.messageLeft = this.messageTarget ? 5 : 3;
+  }
+
+  _bindMessage() {
+    this.message.addEventListener('click', () => {
+      if (this.messageTarget) this.onShowBuilding(this.messageTarget);
+    });
+  }
+
+  /**
+   * The building an alert is about, or null. The messages are plain text, so this
+   * reads the name in them and looks for what has just happened to such a building.
+   */
+  alertTarget(text) {
+    const w = this.world;
+    const me = this.me;
+    const foes = w.buildings.filter((b) => !b.demolished && b.player && w.foes(b.player, me));
+    if (text.includes('pushed its border')) return foes.filter((b) => b.kind === 'military').pop() || null;
+    if (text.includes('fortifying')) return w.hq(2);
+    if (text.includes('spare tool')) return w.hq(me);
+    if (text.includes('marching on')) {
+      const army = w.settlers.filter((s) => !s.retired && s.state === S.ATTACKING && w.foes(s.player, me));
+      const at = army.map((s) => w.buildings[s.target]).filter((b) => b && !b.demolished && text.includes(b.name));
+      return at.pop() || null;
+    }
+    const named = w.buildings.filter((b) => text.includes(b.name));
+    const changed = named.filter((b) => this.seen.has(b.id) && this.seen.get(b.id) !== this._state(b));
+    return changed.pop() || null;
+  }
+
+  /** What an alert can be about: whose it is, and whether it is built, manned or gone. */
+  _state(b) { return `${b.player} ${!!b.constructed} ${!!b.claimed} ${!!b.workerInside && b.workerId >= 0} ${!!b.demolished}`; }
+
+  _remember() {
+    if (this.seenWorld !== this.world) { this.seenWorld = this.world; this.seen = new Map(); }
+    for (const b of this.world.buildings) this.seen.set(b.id, this._state(b));
+  }
+
+  // --- Goods & workers ----------------------------------------------------------
+
+  _bindOverview() {
+    this.overview = $('overview');
+    this.overviewNext = {};
+    $('overviewbtn').addEventListener('click', () => this.showOverview(this.overview.hidden));
+    $('overviewclose').addEventListener('click', () => this.showOverview(false));
+    // each tap on a row goes to the next building of that kind
+    $('overviewbody').addEventListener('click', (e) => {
+      const row = e.target.closest('[data-type]');
+      if (!row) return;
+      const type = row.dataset.type;
+      const list = this.world.buildings.filter((b) => b.player === this.me && b.typeId === type && !b.demolished && !b.razed);
+      if (!list.length) return;
+      this.overviewNext[type] = (this.overviewNext[type] || 0) % list.length;
+      const b = list[this.overviewNext[type]++];
+      this.showOverview(false);
+      this.onShowBuilding(b);
+    });
+  }
+
+  showOverview(open) {
+    this.overview.hidden = !open;
+    $('overviewbtn').classList.toggle('on', open);
+    this.overviewHtml = '';
+    this.refreshLeft = 0;
+  }
+
+  /** What is in store against what building sites still need, and how the workers are doing. */
+  overviewContent() {
+    const w = this.world;
+    const me = this.me;
+    const mine = w.buildings.filter((b) => b.player === me && !b.demolished && !b.razed);
+    const needed = {};
+    for (const b of mine) {
+      if (b.constructed) continue;
+      for (const [g, n] of Object.entries(b.cost)) needed[g] = (needed[g] || 0) + Math.max(0, n - cnt(b.delivered, g));
+    }
+    const goods = Object.keys(GOODS)
+      .filter((g) => ALWAYS_SHOWN.includes(g) || needed[g] || w.stored(g, me) > 0 || (w.statsOf(me)[g] || 0) > 0)
+      .map((g) => `<tr${needed[g] > w.stored(g, me) ? ' class="short"' : ''}><th><img src="${goodIcon(g)}" alt="">${goodName(g)}</th>`
+        + `<td>${w.stored(g, me)}</td><td>${needed[g] || ''}</td><td>${w.statsOf(me)[g] || ''}</td></tr>`).join('');
+    const kinds = new Map();
+    for (const b of mine) {
+      if (w.isHq(b)) continue;
+      const k = kinds.get(b.typeId) || { name: b.name, total: 0, sites: 0, waiting: 0 };
+      k.total++;
+      if (!b.constructed) k.sites++;
+      else if (this.waitingKind(b)) k.waiting++;
+      kinds.set(b.typeId, k);
+    }
+    const rows = [...kinds].map(([type, k]) => {
+      const notes = [k.sites ? `${k.sites} being built` : '', k.waiting ? `<em>${k.waiting} waiting</em>` : ''].filter(Boolean).join(', ');
+      return `<button type="button" data-type="${type}"><b>${k.name} \u00d7${k.total}</b><span>${notes || 'all well'}</span></button>`;
+    }).join('');
+    return `<p>Settlers ${w.population(me)}/${w.maxSettlers(me)} \u00b7 ${w.idleCarriers(me).length} free carriers \u00b7 ${cnt(w.hq(me).stockOut, 'soldier')} soldiers ready</p>`
+      + `<table><thead><tr><th>Goods</th><td>Stored</td><td>Sites need</td><td>Made</td></tr></thead><tbody>${goods}</tbody></table>`
+      + `<div class="kinds">${rows || 'No buildings yet.'}</div>`;
   }
 
   update(dt) {
@@ -370,7 +490,7 @@ export class Hud {
     while (w.messages.length > 0) this.showMessage(w.messages.shift());
     if (this.messageLeft > 0) {
       this.messageLeft -= dt;
-      if (this.messageLeft <= 0) this.message.style.opacity = '0';
+      if (this.messageLeft <= 0) this.message.classList.remove('shown', 'go');
     }
     // the game is over; or, playing with an ally, your town has fallen and you watch them
     const ending = w.result || (w.out[this.me] ? 'out' : '');
@@ -394,6 +514,11 @@ export class Hud {
     this.refreshLeft = 0.25;
     this._updateActions();
     this._updateCounts();
+    this._remember(); // after the messages above, so they can see what changed
+    if (!this.overview.hidden) {
+      const content = this.overviewContent();
+      if (content !== this.overviewHtml) { this.overviewHtml = content; $('overviewbody').innerHTML = content; }
+    }
     const me = this.me;
     const known = new Set(STOCK_GROUPS.flatMap(([, ids]) => ids));
     const groups = [...STOCK_GROUPS, ['Other', Object.keys(GOODS).filter((g) => !known.has(g))]];
