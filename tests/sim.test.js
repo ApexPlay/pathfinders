@@ -7,6 +7,7 @@ import { World, TICKS_PER_SECOND } from '../js/sim/world.js';
 import { makeSave, loadSave } from '../js/sim/save.js';
 import { demolish, canDemolish, doomedBy } from '../js/sim/demolish.js';
 import { toWorld, toCell } from '../js/view/iso.js';
+import { Hud } from '../js/ui/hud.js';
 import { GRASS, WATER, MOUNTAIN, COAL, IRON, COPPER, GOLD, GOLD_SEAMS, START_SEAMS } from '../js/sim/map.js';
 import { S, Settler, STEP_TICKS } from '../js/sim/settler.js';
 import { BUILDINGS, CAPACITY } from '../js/data.js';
@@ -614,6 +615,8 @@ section('Military');
   for (let i = 0; i < ticks(120); i++) w.step();
   note(`    tower: player ${towers[0].player}, garrison ${JSON.stringify(towers[0].garrison)}, stats ${JSON.stringify(w.stats)}`);
   check(towers[0].player === 1 && towers[0].claimed, 'eight soldiers captured the enemy tower');
+  check(Hud.prototype.describe.call({ world: w, workerStatus: Hud.prototype.workerStatus }, towers[0]).includes('Manned by'),
+    'the info panel can describe a captured tower');
   check(w.territory.ownedCount(1) > before, 'capturing it gave you its land');
   check(w.hq().stockOut.soldier >= 3, 'surviving soldiers came home');
   const alive = w.settlers.filter((s) => !s.retired && s.player === 1).length;

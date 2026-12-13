@@ -362,15 +362,16 @@ export class Hud {
     if (b.workerId === -1 && b.noTool && b.needs === 'soldier') return 'Needs a trained soldier. Soldiers come from a Barracks (sword + bread).';
     if (b.workerId === -1 && b.noTool) return `Needs a tool for the ${b.def.worker}. The headquarters is forging a spare; a Toolsmith (iron or copper, and planks) makes them faster.`;
     if (b.workerId === -1) return `Waiting for a free carrier to become the ${b.def.worker}`;
+    // a captured tower is manned by the soldiers who took it, with no worker to look up
+    if (b.kind === 'military' && b.claimed) {
+      const away = awayFrom(this.world, b);
+      return `Manned by ${b.garrison.length} of ${b.def.capacity} soldiers${away ? `, ${away} out fighting` : ''}. The land around it is yours.\nWith more than one inside, the rest march out to meet enemies who come near.`;
+    }
+    if (b.kind === 'watch' && b.claimed) return `Manned by ${b.garrison.length} of ${b.def.capacity} archers, who shoot enemy soldiers nearby.`;
     const s = this.world.settlers[b.workerId];
     if (s.state === S.TO_WORKPLACE) return 'Worker is on the way';
     if (s.state === S.WORKING) return 'Working outside';
     if (s.state === S.INSIDE) {
-      if (b.kind === 'military') {
-        const away = awayFrom(this.world, b);
-        return `Manned by ${b.garrison.length} of ${b.def.capacity} soldiers${away ? `, ${away} out fighting` : ''}. The land around it is yours.\nWith more than one inside, the rest march out to meet enemies who come near.`;
-      }
-      if (b.kind === 'watch') return `Manned by ${b.garrison.length} of ${b.def.capacity} archers, who shoot enemy soldiers nearby.`;
       if (b.kind === 'convert') {
         if (b.workTimer > 0) return 'Working';
         const wanted = recipesOf(b.def).map((r) => missingInputs(b, FOODS, r.input)
