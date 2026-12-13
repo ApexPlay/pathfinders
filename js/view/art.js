@@ -216,16 +216,44 @@ export function drawRock(ctx, px, py, amount, cx, cy) {
   stamp(ctx, spr, px, py);
 }
 
-/** A grazing or watchful deer standing at (x, y). `way` is 1 to face right, -1 left. */
-export function drawDeer(c, x, y, way) {
+/**
+ * A deer standing at (x, y). `way` is 1 to face right, -1 left. `graze` runs from
+ * 0 (head up) to 1 (nose in the grass); `chew` nibbles; `step` swings the legs.
+ */
+export function drawDeer(c, x, y, way, graze = 0, chew = 0, step = 0) {
   softShadow(c, x, y + 1, 9, 3, 0.25);
-  for (const dx of [-5, -2, 3, 6]) line(c, x + dx * way, y - 6, x + dx * way, y, 'rgb(96,62,36)', 1.4);
+  [-5, -2, 3, 6].forEach((dx, k) => {
+    const swing = k % 2 ? step : -step;
+    line(c, x + dx * way, y - 6, x + (dx + swing) * way, y, 'rgb(96,62,36)', 1.4);
+  });
   ellipse(c, x, y - 8, 8, 4.4, 'rgb(172,118,66)');
   ellipse(c, x - 7 * way, y - 9, 2.2, 2.6, 'rgb(240,230,210)');
-  line(c, x + 5 * way, y - 9, x + 9 * way, y - 15, 'rgb(172,118,66)', 3.4);
-  ellipse(c, x + 10 * way, y - 15.5, 3.4, 2.4, 'rgb(186,132,78)');
-  for (const lean of [-2.6, 1.6]) line(c, x + 9 * way, y - 17, x + (9 + lean) * way, y - 23, 'rgb(230,214,180)', 1.1);
-  circle(c, x + 11 * way, y - 16, 0.7, '#201008');
+  // the neck swings down from the shoulder to reach the grass
+  const hx = x + (10 + graze * 3) * way;
+  const hy = y - 15.5 + graze * 13 + chew;
+  line(c, x + 5 * way, y - 9, hx - way, hy + 0.5, 'rgb(172,118,66)', 3.4);
+  ellipse(c, hx, hy, 3.4, 2.4, 'rgb(186,132,78)');
+  for (const lean of [-2.6, 1.6]) line(c, hx - way, hy - 1.5, hx + (lean - 1) * way, hy - 7.5, 'rgb(230,214,180)', 1.1);
+  circle(c, hx + way, hy - 0.5, 0.7, '#201008');
+}
+
+/** A deer of the herd at `time` seconds: it grazes, looks up, and ambles a little. */
+export function drawGrazingDeer(c, x, y, seed, time) {
+  const t = time + hash01(seed, 3, 7) * 40; // each one on its own clock
+  const ease = (v) => v * v * (3 - 2 * v);
+  const clamp = (v) => Math.min(1, Math.max(0, v));
+  // ambles a few steps one way and back, standing still in between
+  const half = 9 + hash01(seed, 4, 7) * 6;
+  const leg = t % half;
+  const forward = Math.floor(t / half) % 2 === 0;
+  const walk = ease(clamp(leg / 2.5));
+  const offset = (forward ? walk : 1 - walk) * 12 - 6;
+  const walking = leg < 2.5;
+  const way = forward ? 1 : -1;
+  // head down to feed once it has stopped, up again before it moves on
+  const graze = walking ? 0 : ease(clamp((leg - 2.8) / 0.8)) * ease(clamp((half - 0.4 - leg) / 0.8));
+  const chew = graze > 0.9 ? Math.abs(Math.sin(t * 7)) * 1.2 : 0;
+  drawDeer(c, x + offset, y, way, graze, chew, walking ? Math.sin(t * 9) * 2.2 : 0);
 }
 
 // --- Goods ------------------------------------------------------------------------
