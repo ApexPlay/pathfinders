@@ -81,7 +81,7 @@ export function refundFor(world, b) {
     // manned: the garrison walks out. Not yet: the soldier on the way there.
     give('soldier', b.claimed ? b.garrison.length : (s ? 1 : 0));
   } else if (s && needsTool(b.def)) {
-    give('tool', 1);
+    give(s.tool, 1);
   }
   return back;
 }

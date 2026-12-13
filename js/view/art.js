@@ -361,11 +361,21 @@ function goodBody(c, good) {
       line(c, 0, -6, 0, -9, 'rgb(190,40,34)', 2);
       break;
     }
-    case 'tool': {
+    case 'copper_ingot': {
+      softShadow(c, 0, 3, 8, 2.8, 0.28);
+      for (const [x, y] of [[-3.4, 1.4], [3.4, 1.4], [0, -2.2]]) {
+        polyGrad(c, [[x - 5, y + 2], [x - 3.6, y - 1.6], [x + 3.6, y - 1.6], [x + 5, y + 2]], 'rgb(240,150,90)', 'rgb(140,66,30)');
+        poly(c, [[x - 3.6, y - 1.6], [x + 3.6, y - 1.6], [x + 3.2, y - 0.6], [x - 3.2, y - 0.6]], 'rgba(255,215,180,0.6)');
+      }
+      break;
+    }
+    case 'iron_tool':
+    case 'copper_tool': {
+      const metal = good === 'copper_tool' ? 'rgb(212,112,56)' : 'rgb(150,156,168)';
       softShadow(c, 0, 3, 8, 2.6, 0.26);
       line(c, -5, 3, 4, -5, 'rgb(130,86,46)', 2);
-      poly(c, [[1.5, -7.6], [7, -4], [5.4, -1.6], [0, -5.4]], 'rgb(150,156,168)');
-      line(c, -4, -5, 5, 3, 'rgb(150,156,168)', 1.4);
+      poly(c, [[1.5, -7.6], [7, -4], [5.4, -1.6], [0, -5.4]], metal);
+      line(c, -4, -5, 5, 3, metal, 1.4);
       line(c, 2.4, 2, 5.6, 5.4, 'rgb(130,86,46)', 1.6);
       break;
     }
@@ -828,7 +838,7 @@ function buildingBody(c, typeId) {
     poly(c, [[hw + 1, 8], [hw + 9, 8], [hw + 8, 3], [hw + 2, 3]], 'rgb(110,78,48)');
     poly(c, [[hw - 1, 3], [hw + 11, 3], [hw + 8, -0.6], [hw + 2, -0.6]], 'rgb(66,70,80)');
     poly(c, [[hw + 11, 3], [hw + 14, 1], [hw + 11, 0]], 'rgb(66,70,80)');
-    drawGood(c, -hw - 4, 6, 'tool');
+    drawGood(c, -hw - 4, 6, 'iron_tool');
   }
   if (typeId === 'pig_farm') {
     // two pigs in the yard

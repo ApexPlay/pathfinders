@@ -37,10 +37,13 @@ maps, text and interface. Never use or trace assets from the original games.
     and dig faster. The miner eats bread, meat or fish to dig, and digs 20% faster on bread.
   - **Gold Mine:** gold seams are yellow, rare and outside your starting land.
     Each soldier you send out or post to a tower is paid 1 gold and fights tougher.
-  - **Smelter:** iron ore + coal become iron. **Toolsmith:** copper + planks become tools.
+  - **Smelter:** 1 iron ore + 1 coal become 1 iron, or 2 copper ore + 1 coal become 2 copper.
+    **Toolsmith:** iron or copper, plus planks, become an iron or a copper tool.
+    Both make whichever you have least of, out of what has been delivered. Iron is rarer:
+    there are 20% more copper seams than iron ones.
   - **Weaponsmith:** iron + coal become swords. **Barracks:** a sword + bread train a soldier. **Guard Tower:** needs a trained soldier to claim land (holds 3).
   - **The enemy** (blue) lives on the far side of the island with a stronghold and two towers. Its town grows: a new building every few minutes, and more towers pushing towards you. Send soldiers to destroy its buildings (without a barracks it cannot train; without a farm it trains more slowly), though it rebuilds in time. It raids you every few minutes after the first 12. Tap an enemy building and press Send to attack; capture the stronghold to win. Use the Enemy button to jump there.
-  - **Tools:** every new worker (not soldiers) takes one tool from the headquarters. You start with 12. If none are left, the headquarters forges a spare every 2 minutes, so you can't get stuck.
+  - **Tools:** every new worker (not soldiers) takes one tool from the headquarters. You start with 12 iron tools. Workers take iron before copper, and work with a copper tool takes 15% longer (walking doesn't). If no tools are left, the headquarters forges a spare copper one every 2 minutes, so you can't get stuck.
   - **Food:** beyond the first 14 settlers, every new settler eats one bread, meat or fish from the headquarters, so food grows your population.
   - **Guard Tower:** expands your territory once a soldier moves in.
 - Construction sites. Carriers bring the materials, then the building rises.
