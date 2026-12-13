@@ -5,7 +5,7 @@ import { matchLog } from './log.js';
 
 export const ORDERS = ['place', 'attack', 'demolish', 'reinforce', 'storefilter']; // every order the game takes: tests/rules.test.js checks the list
 export const CHECK_EVERY = 100; // ticks between comparing the two games
-export const PROTOCOL = 2;      // bump when the messages change: two games on different protocols refuse to start
+export const PROTOCOL = 3;      // bump when the messages change: two games on different protocols refuse to start
 const ACK_EVERY = 20;           // the guest tells the host how far it has got, so the host can forget old messages
 const ASK_AGAIN = 5;            // messages heard while one is still missing, before asking for it again
 const ORDER_QUIET = 20;         // messages heard without the host confirming an order, before the guest sends it again

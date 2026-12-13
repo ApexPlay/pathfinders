@@ -127,7 +127,7 @@ export function remove(world, b) {
   world.buildingsVersion++;
 }
 
-function cancelDeliveries(world, b) {
+export function cancelDeliveries(world, b) {
   for (const s of world.settlers) {
     if (s.retired || (s.state !== S.TO_PICKUP && s.state !== S.TO_DROP)) continue;
     const fromHere = s.jobFrom === b.id && s.state === S.TO_PICKUP; // once picked up, it carries on
@@ -150,7 +150,7 @@ function cancelDeliveries(world, b) {
 }
 
 /** The building's worker goes back to being a carrier, where they stand. */
-function releaseWorker(world, b) {
+export function releaseWorker(world, b) {
   if (b.workerId >= 0) {
     const s = world.settlers[b.workerId];
     if (world.reserved.get(b.targetCell) === b.id) world.reserved.delete(b.targetCell);

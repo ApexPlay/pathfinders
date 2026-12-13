@@ -14,7 +14,7 @@ import { S } from './settler.js';
 import { add, cnt } from './building.js';
 import { troopOf } from '../data.js';
 import { FIRST_BUILD, FIRST_EXPAND, stockEnemy, raidTarget, raidGap } from './enemy.js';
-import { remove } from './demolish.js';
+import { remove, cancelDeliveries, releaseWorker } from './demolish.js';
 
 export const DEFENDER_HP = 4;
 export const ATTACKER_HP = 3;
@@ -497,7 +497,33 @@ function capture(world, b, winners) {
     else goHome(world, w);
   });
   world.recomputeTerritory();
+  const taken = takeOverLand(world, owner, player, b);
   world.stats.captured = (world.stats.captured || 0) + 1;
-  world.say(player, `You captured the ${name}! Your land grows.`);
-  world.say(owner, `The enemy captured your ${name}!`);
+  world.say(player, `You captured the ${name}! Your land grows.${taken ? ` ${taken} building${taken > 1 ? 's' : ''} came with it.` : ''}`);
+  world.say(owner, `The enemy captured your ${name}!${taken ? ` ${taken} of your buildings went with the land.` : ''}`);
+}
+
+/**
+ * Buildings standing on land that just changed hands go to the new owner, with what is inside
+ * them. Their workers go back to being carriers for the old owner, and goods on the way are
+ * sent back, so the new owner assigns a fresh worker. Towers and headquarters are not moved:
+ * they hold their own land and have to be fought for. Returns how many moved.
+ */
+function takeOverLand(world, from, to, tower) {
+  let n = 0;
+  for (const b of world.buildings) {
+    if (b === tower || b.player !== from || b.demolished || b.razed) continue;
+    if (b.kind === 'military' || b.kind === 'watch' || b.id === world.hqIds[from]) continue;
+    // the cells that had to be yours to build it (a mine only needs its door)
+    const cells = b.def.onMountain ? [b.door] : [b.cell, b.door];
+    if (!cells.some((c) => world.territory.ownerAt(c % world.map.width, Math.floor(c / world.map.width)) === to)) continue;
+    cancelDeliveries(world, b);
+    releaseWorker(world, b);
+    b.player = to;
+    b.noTool = false;
+    b.needs = '';
+    n++;
+  }
+  if (n) world.buildingsVersion++;
+  return n;
 }

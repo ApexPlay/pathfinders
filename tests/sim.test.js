@@ -790,6 +790,41 @@ section('Military');
   const alive = w.settlers.filter((s) => !s.retired && s.player === 1).length;
   check(w.population() === alive, 'population counts only your living settlers');
 
+  // buildings on the captured land change hands with their goods
+  {
+    // first find a spot that changes hands: enemy land now, yours after the capture
+    const probe = new World(20261212);
+    const pt = probe.buildings.filter((b) => b.player === 2 && b.kind === 'military')[0];
+    const owned = (w0) => Array.from(w0.territory.owners);
+    const was = owned(probe);
+    probe.hq().stockOut.soldier = 12;
+    probe.queue({ type: 'attack', target: pt.id, count: 8 });
+    for (let i = 0; i < ticks(120); i++) probe.step();
+    const now = owned(probe);
+    const c = new World(20261212);
+    const tw = c.buildings.filter((b) => b.player === 2 && b.kind === 'military')[0];
+    let site = null;
+    for (let y = 0; y < c.map.height && !site; y++) {
+      for (let x = 0; x < c.map.width && !site; x++) {
+        const i = y * c.map.width + x;
+        const j = (y + 1) * c.map.width + x + 1;
+        if (was[i] === 2 && now[i] === 1 && was[j] === 2 && now[j] === 1 && !c.canPlace('woodcutter', x, y, 2)) site = [x, y];
+      }
+    }
+    check(!!site, 'there is room for an enemy building on land the tower holds');
+    if (site) {
+      c.place('woodcutter', site[0], site[1], 2);
+      const hut = c.buildings[c.buildings.length - 1];
+      hut.stockIn.plank = 2; // something inside it
+      c.hq().stockOut.soldier = 12;
+      c.queue({ type: 'attack', target: tw.id, count: 8 });
+      for (let i = 0; i < ticks(120); i++) c.step();
+      check(tw.player === 1, 'the tower was captured');
+      check(hut.player === 1 && !hut.demolished && hut.stockIn.plank === 2, 'a building on the captured land is yours, goods kept');
+      check(c.buildings.filter((b) => b.player === 2 && b.kind === 'military').length === 1, 'the enemy keeps the other tower');
+    }
+  }
+
   // too few soldiers lose
   const l = new World(20261212);
   const lt = l.buildings.filter((b) => b.player === 2 && b.kind === 'military')[0];
