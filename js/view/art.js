@@ -928,10 +928,10 @@ export function drawSettler(ctx, x, y, s, t, mapWidth) {
   // a load is stacked side by side, then on top
   if (!driving) s.held().forEach((good, k, all) => {
     const gx = x + (all.length > 1 && k < 2 ? k * 11 - 5.5 : 0);
-    const gy = headY - 9 - (k === 2 ? 9 : 0);
+    const gy = headY - 10 - (k === 2 ? 11 : 0);
     ctx.save();
     ctx.translate(gx, gy);
-    ctx.scale(1.35, 1.35);
+    ctx.scale(1.75, 1.75); // loads stay easy to see on a small person
     ellipse(ctx, 0, 0, 7.4, 5.4, 'rgba(24,16,8,0.45)');
     drawGood(ctx, 0, 0, good);
     ctx.restore();
@@ -1166,6 +1166,18 @@ export const STYLES = {
   watchtower: { hw: 13, h: 46, roof: 16, wall: [0.6, 0.43, 0.26], roofCol: [0.3, 0.44, 0.24], tex: 'log' },
   guard_tower: { hw: 15, h: 42, roof: 0, wall: [0.74, 0.72, 0.68], roofCol: [0.5, 0.5, 0.5], tex: 'stone' },
 };
+// Buildings are drawn bigger than the sizes above, mostly taller, so that a settler
+// stands about half as high as a small house without the houses crowding their neighbours.
+const WIDER = 1.15;
+const TALLER = 1.6;
+const ROOFIER = 1.35;
+const TOWER_TALLER = 1.3; // towers are tall already
+for (const [typeId, st] of Object.entries(STYLES)) {
+  const tower = typeId === 'watchtower' || typeId === 'guard_tower';
+  st.hw = Math.round(st.hw * WIDER);
+  st.h = Math.round(st.h * (tower ? TOWER_TALLER : TALLER));
+  st.roof = Math.round(st.roof * ROOFIER);
+}
 const DEFAULT_STYLE = { hw: 22, h: 16, roof: 14, wall: [0.7, 0.6, 0.5], roofCol: [0.5, 0.3, 0.3], tex: 'plank' };
 export const styleOf = (typeId) => STYLES[typeId] || DEFAULT_STYLE;
 
@@ -1307,6 +1319,10 @@ function softGlow(c, x, y, r, a) {
 
 /** A round grain silo with a domed cap. */
 function siloAt(c, x, y) {
+  c.save();
+  c.translate(x, y);
+  c.scale(1.1, 1.4); // as much taller as the barn beside it
+  c.translate(-x, -y);
   ellipse(c, x + 3, y + 1, 12, 5, 'rgba(10,25,8,0.35)');
   const g = c.createLinearGradient(x - 9, 0, x + 9, 0);
   g.addColorStop(0, 'rgb(138,128,112)');
@@ -1321,6 +1337,7 @@ function siloAt(c, x, y) {
   c.ellipse(x, y - 36, 10, 10, 0, Math.PI, 0);
   c.fill();
   circle(c, x, y - 47, 1.6, 'rgb(230,196,90)');
+  c.restore();
 }
 
 function chimneyAt(c, x, y) {
@@ -1398,7 +1415,7 @@ function buildingBody(c, typeId, cast) {
   const hh = hw / 2;
   const wall = st.wall;
   const base = -LIFT;
-  if (cast) castBlock(c, hw * 1.07, hh * 1.07, (st.h + st.roof * 0.5) * 1.3);
+  if (cast) castBlock(c, hw * 1.07, hh * 1.07, (st.h + st.roof * 0.5) * 0.95);
   softShadow(c, 2, 2, hw * 1.35, hh * 1.35, 0.3);
   poly(c, [[-hw * 1.2, 0], [0, -hh * 1.2], [hw * 1.2, 0], [0, hh * 1.2]], 'rgba(10,25,8,0.22)'); // where it meets the ground
 
@@ -1457,21 +1474,21 @@ function buildingBody(c, typeId, cast) {
   if (open) {
     // nothing to hang a door on
   } else if (typeId === 'guard_tower' || typeId === 'watchtower') {
-    doorOn(c, B, R, 0.18, 0.42, 9);
+    doorOn(c, B, R, 0.18, 0.48, 19);
     for (const [p0, p1, u] of [[L, B, 0.5], [B, R, 0.68]]) {
       const at = (uu, v) => [p0[0] + (p1[0] - p0[0]) * uu, p0[1] + (p1[1] - p0[1]) * uu - v];
-      poly(c, [at(u - 0.04, 22), at(u + 0.04, 22), at(u + 0.04, 31), at(u - 0.04, 31)], 'rgb(24,18,16)');
+      poly(c, [at(u - 0.05, st.h * 0.55), at(u + 0.05, st.h * 0.55), at(u + 0.05, st.h * 0.55 + 11), at(u - 0.05, st.h * 0.55 + 11)], 'rgb(24,18,16)');
     }
   } else if (typeId === 'headquarters' || typeId === 'stronghold') {
-    doorOn(c, B, R, 0.2, 0.42, 15);
-    windowOn(c, B, R, 0.58, 0.72, 8, 17);
-    windowOn(c, B, R, 0.78, 0.92, 8, 17);
-    windowOn(c, L, B, 0.18, 0.32, 8, 17);
-    windowOn(c, L, B, 0.42, 0.56, 8, 17);
-    windowOn(c, L, B, 0.66, 0.8, 8, 17);
+    doorOn(c, B, R, 0.2, 0.42, 23);
+    windowOn(c, B, R, 0.58, 0.72, st.h * 0.36, st.h * 0.36 + 11);
+    windowOn(c, B, R, 0.78, 0.92, st.h * 0.36, st.h * 0.36 + 11);
+    windowOn(c, L, B, 0.18, 0.32, st.h * 0.36, st.h * 0.36 + 11);
+    windowOn(c, L, B, 0.42, 0.56, st.h * 0.36, st.h * 0.36 + 11);
+    windowOn(c, L, B, 0.66, 0.8, st.h * 0.36, st.h * 0.36 + 11);
   } else {
-    doorOn(c, B, R, 0.18, 0.42, Math.min(11, st.h * 0.65));
-    windowOn(c, L, B, 0.4, 0.6, st.h * 0.4, st.h * 0.4 + 6);
+    doorOn(c, B, R, 0.16, 0.44, Math.min(20, st.h * 0.72));
+    windowOn(c, L, B, 0.38, 0.62, st.h * 0.42, st.h * 0.42 + 9);
     if (typeId === 'toolsmith') forgeAt(c, B, R, st.h);
   }
 
@@ -1501,7 +1518,7 @@ function buildingBody(c, typeId, cast) {
   }
   if (typeId === 'storage') {
     // wide double doors, with stacked goods outside
-    doorOn(c, B, R, 0.46, 0.68, Math.min(11, st.h * 0.65));
+    doorOn(c, B, R, 0.48, 0.74, Math.min(20, st.h * 0.72));
     for (let k = 0; k < 3; k++) drawGood(c, -hw - 5, 7 - k * 3.2, 'plank');
     drawGood(c, hw + 5, 5, 'stone');
     drawGood(c, hw + 9, 3, 'stone');
@@ -1529,8 +1546,8 @@ function buildingBody(c, typeId, cast) {
   }
   if (typeId === 'healer') {
     // a green cross by the door and a bench of herbs
-    rect(c, hw * 0.1, -LIFT - 18, 7, 2.4, 'rgb(46,150,80)');
-    rect(c, hw * 0.1 + 2.3, -LIFT - 21, 2.4, 8, 'rgb(46,150,80)');
+    rect(c, hw * 0.55, -LIFT - st.h * 0.72, 9, 3, 'rgb(46,150,80)');
+    rect(c, hw * 0.55 + 3, -LIFT - st.h * 0.72 - 3, 3, 9, 'rgb(46,150,80)');
     for (const x of [-hw - 4, -hw + 3]) blob(c, x, 4, 3.2, [0.5, 0.82, 0.4], [0.2, 0.5, 0.26]);
   }
   if (typeId === 'forager') {
@@ -1561,14 +1578,14 @@ function buildingBody(c, typeId, cast) {
     drawGood(c, -hw - 4, 6, g);
     drawGood(c, -hw + 4, 9, g);
     // timber frame around a dark tunnel mouth, and a cart
-    poly(c, [[hw * 0.1, hh * 0.9], [hw * 0.45, hh * 0.9 - hh * 0.35], [hw * 0.45, hh * 0.9 - hh * 0.35 - 11], [hw * 0.1, hh * 0.9 - 11]], 'rgb(18,14,14)');
+    poly(c, [[hw * 0.1, hh * 0.9], [hw * 0.45, hh * 0.9 - hh * 0.35], [hw * 0.45, hh * 0.9 - hh * 0.35 - 18], [hw * 0.1, hh * 0.9 - 18]], 'rgb(18,14,14)');
     ellipse(c, hw + 6, 6, 5.6, 3.2, 'rgb(70,58,50)');
     poly(c, [[hw + 1, 6], [hw + 11, 6], [hw + 10, 1.4], [hw + 2, 1.4]], 'rgb(112,92,80)');
     circle(c, hw + 3, 7.4, 1.5, 'rgb(40,36,36)');
     circle(c, hw + 9, 7.4, 1.5, 'rgb(40,36,36)');
   }
   if (typeId === 'smelter') {
-    windowOn(c, B, R, 0.56, 0.8, 4, 11);
+    windowOn(c, B, R, 0.56, 0.8, 7, 18);
     poly(c, [[-3, -LIFT - 5], [3, -LIFT - 5], [3, -LIFT - 10], [-3, -LIFT - 10]], 'rgba(255,140,40,0.0)');
     drawGood(c, -hw - 4, 6, 'ore');
     drawGood(c, hw + 5, 5, 'iron');
@@ -1743,8 +1760,8 @@ function drawSails(ctx, x, y, working, t) {
   const a0 = t * (working ? 1.6 : 0.35);
   for (let k = 0; k < 4; k++) {
     const a = a0 + k * Math.PI / 2;
-    const ex = x + Math.cos(a) * 29;
-    const ey = y + Math.sin(a) * 18; // squashed to sit on the slanted wall // squashed to sit on the slanted wall
+    const ex = x + Math.cos(a) * 35;
+    const ey = y + Math.sin(a) * 23; // squashed to sit on the slanted wall // squashed to sit on the slanted wall
     line(ctx, x, y, ex, ey, css([0.4, 0.27, 0.14]), 2.4);
     const nx = -Math.sin(a) * 7;
     const ny = Math.cos(a) * 4.2;

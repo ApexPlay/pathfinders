@@ -33,7 +33,7 @@ function postBody(c, color = BORDER_C) {
   art.outline(c, [[-3.4, 0], [-3, -7.6], [0, -9.8], [3, -7.6], [3.4, 0], [0, 1.4]], 'rgba(40,36,30,0.6)', 0.8);
 }
 
-const PEOPLE = 1.3; // how much larger than life settlers are drawn
+const PEOPLE = 0.85; // about 24 tall, half the height of a small building
 const DUST_SECONDS = 0.9;
 const ARROW_SECONDS = 0.35;
 
@@ -181,10 +181,10 @@ export class Renderer {
       let py = p.y + (((st.id * 5) % 7) - 3) * 1.2;
       // someone at work stands beside what they are working on, facing it, and in front of its neighbours
       const working = st.state === S.WORKING;
-      if (working) { px = p.x - 15; py = p.y + 5; }
+      if (working) { px = p.x - 12; py = p.y + 5; }
       if (px < view.x0 || px > view.x1 || py < view.y0 || py > view.y1) continue;
       items.push([vx + vy + (working ? 1.3 : 0.3), SETTLER, st, px, py]);
-      if (working) chips.push([px + 17, py - 4, st]);
+      if (working) chips.push([px + 12, py - 3, st]);
     }
     items.sort((a, b) => a[0] - b[0]);
     ctx.imageSmoothingEnabled = true;
