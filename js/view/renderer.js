@@ -33,7 +33,8 @@ function postBody(c, color = BORDER_C) {
   art.outline(c, [[-3.4, 0], [-3, -7.6], [0, -9.8], [3, -7.6], [3.4, 0], [0, 1.4]], 'rgba(40,36,30,0.6)', 0.8);
 }
 
-const PEOPLE = 1.3; // how much larger than life settlers are drawn
+const PEOPLE = 0.85; // about 24 tall, half the height of a small building
+const ANIMALS = 0.72;
 const DUST_SECONDS = 0.9;
 const ARROW_SECONDS = 0.35;
 
@@ -181,10 +182,10 @@ export class Renderer {
       let py = p.y + (((st.id * 5) % 7) - 3) * 1.2;
       // someone at work stands beside what they are working on, facing it, and in front of its neighbours
       const working = st.state === S.WORKING;
-      if (working) { px = p.x - 15; py = p.y + 5; }
+      if (working) { px = p.x - 12; py = p.y + 5; }
       if (px < view.x0 || px > view.x1 || py < view.y0 || py > view.y1) continue;
       items.push([vx + vy + (working ? 1.3 : 0.3), SETTLER, st, px, py]);
-      if (working) chips.push([px + 17, py - 4, st]);
+      if (working) chips.push([px + 12, py - 3, st]);
     }
     items.sort((a, b) => a[0] - b[0]);
     ctx.imageSmoothingEnabled = true;
@@ -204,7 +205,12 @@ export class Renderer {
           art.drawDecor(ctx, it[3], it[4], map.decor[it[2]], it[2] % W, (it[2] / W) | 0);
           break;
         case DEER:
-          art.drawGrazingAnimal(ctx, it[3], it[4], it[2], time);
+          // wild animals are drawn a size down, to suit the people
+          ctx.save();
+          ctx.translate(it[3], it[4]);
+          ctx.scale(ANIMALS, ANIMALS);
+          art.drawGrazingAnimal(ctx, 0, 0, it[2], time);
+          ctx.restore();
           break;
         case BUILDING:
           art.drawBuilding(ctx, it[3], it[4], it[2], time, it[2].id === ui.selectedId);

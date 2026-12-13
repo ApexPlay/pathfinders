@@ -5,7 +5,8 @@ import { World, TICKS_PER_SECOND } from './sim/world.js';
 import { makeSave, loadSave, saveStatus } from './sim/save.js';
 import { Hud } from './ui/hud.js';
 import { Menu } from './ui/menu.js';
-import { Match } from './net/match.js';
+import { startAwake } from './ui/awake.js';
+import { Match, SEND_EVERY } from './net/match.js';
 import { matchLog } from './net/log.js';
 import { View2D } from './view/view2d.js';
 
@@ -20,6 +21,7 @@ let acc = 0;
 let match = null; // set while playing a friend
 let link = null;  // ... and the connection to them
 let heard = 0;    // when the host was last heard from
+let stuck = 0;    // seconds the host has spent waiting for the guest
 
 /** Gives an order: straight to your own game, or through the match. */
 const order = (c) => (match ? match.order(c) : world.queue(c));
@@ -205,7 +207,7 @@ function advance(dt, most) {
     return;
   }
   // the guest runs as fast as it must to stay close behind the host
-  while (match.behind > 3 && steps < most) step();
+  while (match.behind > SEND_EVERY + 2 && steps < most) step();
   acc = Math.min(acc, DT);
   match.flush();
   if (match.broken) endMatch(`The two games drifted apart, so the match had to stop. ${match.why} The Match log on this screen has the details.`);
@@ -219,7 +221,12 @@ function frame(now) {
   last = now;
   time += dt;
   advance(dt, MAX_STEPS_PER_FRAME);
-  if (match && !match.host && now - heard > 3000) hud.showMessage('Waiting for your friend…');
+  stuck = match && match.waiting ? stuck + dt : 0;
+  if (stuck > 1) hud.showMessage('Waiting for your friend to catch up…');
+  if (match && !match.host) {
+    if (now - heard > 3000) hud.showMessage('Waiting for your friend…');
+    else if (match.behind > 2 * TICKS_PER_SECOND) hud.showMessage('Catching up…');
+  }
   hud.update(dt);
   ui.marked = hud.marked;
   ui.waiting = hud.waiting;
@@ -241,13 +248,15 @@ async function boot() {
   };
   if (!invited()) menu.open({ canContinue: saved, hard: solo.world.hard, notice: solo.old ? OLD_SAVE : '' });
   window.addEventListener('hashchange', invited);
-  // a hidden page gets no frames, but the host's clock has to keep going for the guest
+  startAwake();
+  // a hidden page gets no frames, but a match has to keep going for the other player
   let ticked = performance.now();
   setInterval(() => {
     const now = performance.now();
-    if (document.hidden && match && match.host) advance(Math.min(2, (now - ticked) / 1000), 25);
+    if (document.hidden && match) advance(Math.min(2, (now - ticked) / 1000), 25);
     ticked = now;
   }, 200);
+  setInterval(() => { if (match) match.report(); }, 500);
   setInterval(() => { if (speed > 0) save(); }, 5000);
   document.addEventListener('visibilitychange', () => { if (document.hidden) save(); });
   window.addEventListener('pagehide', () => {

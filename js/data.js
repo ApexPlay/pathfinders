@@ -63,6 +63,11 @@ export const BUILDINGS = {
     name: 'Mill', kind: 'convert', cost: { plank: 3, stone: 2 }, worker: 'miller',
     input: { grain: 1 }, output: 'flour', workTicks: 40,
   },
+  // A wheel in the river grinds twice as fast as sails.
+  water_mill: {
+    name: 'Water Mill', kind: 'convert', cost: { plank: 5, stone: 4 }, worker: 'miller',
+    onRiver: true, input: { grain: 1 }, output: 'flour', workTicks: 20,
+  },
   bakery: {
     name: 'Bakery', kind: 'convert', cost: { plank: 3, stone: 2 }, worker: 'baker',
     input: { flour: 1 }, output: 'bread', workTicks: 50,

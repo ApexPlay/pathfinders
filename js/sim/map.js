@@ -56,15 +56,31 @@ export class GameMap {
     this.plants = new Uint8Array(n); // 0 = none, APPLE, BERRY, PUMPKIN or MELON
     this.ripe = new Uint8Array(n);   // 1 = that plant has food to pick
     this.decor = new Uint8Array(n);  // scenery: 0 = none, WHEAT ... LILY
+    this.river = new Uint8Array(n);  // 1 = part of a river (sim/river.js)
+    this.ford = new Uint8Array(n);   // 1 = a ford: walkable, slowly, and nothing else
     this.version = 0;                // bumps whenever trees or rocks change
   }
 
   idx(x, y) { return y * this.width + x; }
   inBounds(x, y) { return x >= 0 && y >= 0 && x < this.width && y < this.height; }
-  isGrass(x, y) { return this.inBounds(x, y) && this.terrain[y * this.width + x] === GRASS; }
-  isClear(i) { return this.terrain[i] === GRASS && this.trees[i] === 0 && this.rocks[i] === 0 && this.fields[i] === 0
+  isGrass(x, y) { return this.inBounds(x, y) && this.terrain[y * this.width + x] === GRASS && !this.ford[y * this.width + x]; }
+  isClear(i) { return this.terrain[i] === GRASS && !this.ford[i] && this.trees[i] === 0 && this.rocks[i] === 0 && this.fields[i] === 0
     && this.plants[i] !== APPLE; } // bushes, vines and scenery don't get in the way
   nextToWater(x, y) { return this._touches(x, y, WATER); }
+
+  /** True with water or a ford within two cells: good ground for crops. */
+  watered(i) {
+    const x = i % this.width;
+    const y = (i / this.width) | 0;
+    for (let dy = -2; dy <= 2; dy++) {
+      for (let dx = -2; dx <= 2; dx++) {
+        if (!this.inBounds(x + dx, y + dy)) continue;
+        const j = this.idx(x + dx, y + dy);
+        if (this.terrain[j] === WATER || this.ford[j]) return true;
+      }
+    }
+    return false;
+  }
 
   nextToFish(x, y) {
     return NEIGHBORS.some(([dx, dy]) => this.inBounds(x + dx, y + dy) && this.fish[this.idx(x + dx, y + dy)] > 0);
@@ -237,6 +253,7 @@ export class GameMap {
         const shore = NEIGHBORS.filter(([dx, dy]) => this.isGrass(x + dx, y + dy));
         if (shore.length === 0) continue;
         if (patches.get(x, y) > 0.04 && rng.next() < 0.7) this.fish[i] = 1;
+        if (this.river[i] && rng.next() < 0.25) this.fish[i] = 1; // rivers are good fishing
         starts.forEach(({ owned }, k) => {
           if (!shore.some(([dx, dy]) => owned(x + dx, y + dy) && this.isClear(this.idx(x + dx, y + dy)))) return;
           if (this.fish[i]) shoals[k]++;

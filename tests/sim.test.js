@@ -1,11 +1,11 @@
 // Headless checks for the simulation. Run with:  node tests/sim.test.js
 // Exits with the number of failed checks (0 = all good).
 import { check, finish, note, section } from './report.js';
-import { missingInputs, cnt } from '../js/sim/building.js';
+import { Building, missingInputs, cnt } from '../js/sim/building.js';
 import { LEVELS, threatened, raidGap, raidTarget, RAID_GAP_WEAK, RAID_GAP_STRONG } from '../js/sim/enemy.js';
 import { World, TICKS_PER_SECOND, REGROW_TICKS } from '../js/sim/world.js';
 import { makeSave, loadSave } from '../js/sim/save.js';
-import { Match, checksum } from '../js/net/match.js';
+import { Match, checksum, MAX_LEAD } from '../js/net/match.js';
 import { packet, unpackets } from '../js/net/mqtt.js';
 import { demolish, canDemolish, doomedBy } from '../js/sim/demolish.js';
 import { toWorld, toCell } from '../js/view/iso.js';
@@ -448,8 +448,9 @@ section('Two players');
   const run = (n) => {
     for (let i = 0; i < n; i++) {
       host.step();
-      if (i % 3 === 0) host.flush();
+      host.flush();
       if (i % 5 === 0) {
+        guest.report();
         for (const m of wire.toGuest.splice(0)) guest.receive(JSON.parse(m));
         for (const m of wire.toHost.splice(0)) host.receive(JSON.parse(m));
       }
@@ -464,7 +465,7 @@ section('Two players');
   const built = (w, p) => w.buildings.some((b) => b.player === p && b.typeId === 'woodcutter' && b.constructed);
   check(built(host.world, 1) && built(host.world, 2), 'each player builds on their own land');
   check(built(guest.world, 1) && built(guest.world, 2), 'and the other sees it');
-  check(!guest.broken && guest.expected.size === 0 && host.world.tick - guest.world.tick < 6, 'the two games stay in step');
+  check(!guest.broken && guest.expected.size === 0 && host.world.tick - guest.world.tick < 10, 'the two games stay in step');
   host.pending.length = 0;
   host.receive({ k: 'order', n: host.heardOrders + 1, c: { type: 'demolish', id: host.world.hqIds[1], player: 1 } });
   check(host.pending[0].player === 2, "the guest's orders only ever count as their own");
@@ -501,8 +502,9 @@ section('Two players');
       if (theirsHere) guestF.order({ type: 'place', building: 'woodcutter', x: theirsHere[0], y: theirsHere[1] });
     }
     hostF.step();
-    if (i % 3 === 0) hostF.flush();
+    hostF.flush();
     if (i % 5 === 0) {
+      guestF.report();
       for (const m of flaky.toGuest.splice(0)) guestF.receive(JSON.parse(m));
       for (const m of flaky.toHost.splice(0)) hostF.receive(JSON.parse(m));
     }
@@ -513,6 +515,13 @@ section('Two players');
   check(!guestF.broken && hostF.world.tick - guestF.world.tick < 30, 'the two games stay in step even then');
   check(count(hostF.world, 2) === count(guestF.world, 2) && count(hostF.world, 2) >= 3, "and none of the guest's orders is lost");
   check(hostF.history.length < 100, 'the host forgets messages the guest has confirmed');
+
+  // nothing from the guest: the host waits, then carries on once it hears from them
+  const alone = new Match(new World(7, { versus: true }), 1, () => {});
+  for (let i = 0; i < MAX_LEAD * 3; i++) alone.step();
+  check(alone.waiting && alone.world.tick === MAX_LEAD, 'the host does not run far ahead of a silent guest');
+  alone.receive({ k: 'ack', n: 0, tick: MAX_LEAD });
+  check(alone.step(), 'and goes on once the guest has caught up');
 
   // send an army over and take the headquarters
   const w = new World(11, { versus: true });
@@ -651,8 +660,9 @@ section('Two players against the computer');
   guest.order({ type: 'place', building: 'woodcutter', x: theirs[0], y: theirs[1] });
   for (let i = 0; i < 6000; i++) {
     host.step();
-    if (i % 3 === 0) host.flush();
+    host.flush();
     if (i % 5 === 0) {
+      guest.report();
       for (const m of wire.toGuest.splice(0)) guest.receive(JSON.parse(m));
       for (const m of wire.toHost.splice(0)) host.receive(JSON.parse(m));
     }
@@ -660,7 +670,7 @@ section('Two players against the computer');
   }
   const built = (wd, p) => wd.buildings.some((b) => b.player === p && b.typeId === 'woodcutter' && b.constructed);
   check(built(host.world, 1) && built(host.world, 3) && built(guest.world, 3), "the guest's orders are player 3's, and both games see both towns");
-  check(!guest.broken && host.world.tick - guest.world.tick < 6 && host.world.buildings.filter((b) => b.player === 2).length > 5,
+  check(!guest.broken && host.world.tick - guest.world.tick < 10 && host.world.buildings.filter((b) => b.player === 2).length > 5,
     'the two games stay in step while the computer builds its town');
 }
 
@@ -1881,6 +1891,91 @@ section('Knights and attacking archers');
   g.hq().stockOut.soldier = 3;
   attack(g, enemyTower(g).id, { soldier: -2, archer: 'many' }, 1);
   check(g.hq().stockOut.soldier === 3 && army(g).length === 0, 'nonsense counts send nobody');
+}
+
+section('Rivers');
+{
+  const shapes = new Set();
+  let none = 0, homes = 0, cut = 0, noOre = 0, noStone = 0, cells = 0, fords = 0, fishy = 0;
+  const seeds = 60;
+  for (let seed = 1; seed <= seeds; seed++) {
+    const w = new World(seed, seed % 3 === 0 ? { versus: true } : seed % 3 === 1 ? { coop: true } : {});
+    const m = w.map;
+    const river = [...m.river.keys()].filter((i) => m.river[i]);
+    cells += river.length;
+    fords += river.filter((i) => m.ford[i]).length;
+    if (river.some((i) => m.fish[i])) fishy++;
+    if (!river.length) none++;
+    shapes.add(river.join());
+    const hqs = w.hqIds.filter((id) => id >= 0).map((id) => w.buildings[id]);
+    if (river.some((i) => hqs.some((h) => w.dist2(i, h.cell) <= 100))) homes++;
+    for (const h of hqs) {
+      if (hqs.some((o) => o !== h && w.paths.find(h.door, o.door) === null)) cut++;
+    }
+    for (const id of w.hqIds.filter((i) => i >= 0)) {
+      const hq = w.buildings[id];
+      const mine = (i) => w.territory.ownerAt(i % m.width, (i / m.width) | 0) === hq.player;
+      const reach = (i) => w.paths.find(hq.door, i) !== null;
+      // (seams are promised to people; the computer's are only a best effort)
+      if (w.humans.includes(hq.player) && ![COAL, IRON, COPPER].every((kind) => [...m.deposits.keys()].some((i) => m.deposits[i] === kind && mine(i + m.width + 1) && reach(i + m.width + 1)))) noOre++;
+      if (![...m.rocks.keys()].some((i) => m.rocks[i] && mine(i) && reach(i))) noStone++;
+    }
+  }
+  note(`    ${seeds} islands: ${(cells / seeds).toFixed(0)} river cells and ${(fords / seeds).toFixed(0)} fords each, ${none} with none, fish in ${fishy}`);
+  check(none <= seeds / 20, 'nearly every island has a river');
+  check(shapes.size >= seeds - none, 'no two islands have the same rivers');
+  check(homes === 0, 'no river comes near a headquarters');
+  check(cut === 0, 'every headquarters can still walk to the others');
+  check(noOre === 0, 'every start still reaches coal, iron and copper');
+  check(noStone === 0, 'every start still reaches stone');
+  check(fords > 0 && fishy > seeds / 2, 'rivers have fords and fish');
+  const a = new World(5), b = new World(5);
+  check(a.map.river.join() === b.map.river.join() && a.map.ford.join() === b.map.ford.join(), 'the same seed gives the same rivers');
+
+  const i = [...a.map.ford.keys()].find((k) => a.map.ford[k]);
+  check(!a.map.isGrass(i % a.map.width, (i / a.map.width) | 0) && !a.map.isClear(i) && !a.paths.isBlocked(i), 'a ford can be walked but not built on');
+  const s = new Settler(0, i);
+  s.setPath([i + 1]);
+  s.advance(a.wear, a.map.ford);
+  check(s.progress < 16, 'wading is slow');
+}
+
+section('Water Mill');
+{
+  const w = new World(5);
+  const m = w.map;
+  w.hq().stockOut.plank = 40;
+  const bank = [...m.river.keys()].filter((i) => m.river[i] && !m.ford[i]);
+  let spot = null;
+  for (const i of bank) {
+    w.territory.claim(i % m.width, (i / m.width) | 0, 4, 1);
+    for (let dy = -2; dy <= 2 && !spot; dy++) {
+      for (let dx = -2; dx <= 2 && !spot; dx++) {
+        const x = (i % m.width) + dx, y = ((i / m.width) | 0) + dy;
+        if (w.canPlace('water_mill', x, y) === '') spot = [x, y];
+      }
+    }
+    if (spot) break;
+  }
+  check(!!spot, 'a water mill fits on a river bank');
+  const hq = w.hq();
+  let dry = '';
+  for (let dy = -8; dy <= 8 && !dry; dy++) {
+    for (let dx = -8; dx <= 8 && !dry; dx++) {
+      if (w.canPlace('mill', hq.x + dx, hq.y + dy) === '') dry = w.canPlace('water_mill', hq.x + dx, hq.y + dy);
+    }
+  }
+  check(dry === 'Goes on a river bank', 'but not away from the water');
+  const grind = (type) => {
+    const b = new Building(0, type, BUILDINGS[type], 5, 5, m.width);
+    Object.assign(b, { constructed: true, workerInside: true, workerId: 0, player: 1 });
+    b.stockIn.grain = 1;
+    let t = 0;
+    while (!b.stockOut.flour && t < 200) { w._runWorkshop(b); t++; }
+    return t - 1;
+  };
+  const slow = grind('mill'), fast = grind('water_mill');
+  check(fast * 2 === slow, `and grinds twice as fast as sails (${fast} ticks against ${slow})`);
 }
 
 finish('sim');

@@ -5,11 +5,13 @@ import { GRASS } from './map.js';
 
 const SQRT2 = Math.SQRT2;
 const COST = [1, 0.9, 0.8]; // per step onto open ground, a faint path, a trail
+const FORD_COST = 2.5; // wading is slow, so a dry way round is often quicker
 const DIRS = [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [1, -1], [-1, 1], [-1, -1]];
 
 export class Pathfinder {
   constructor(map, wear) {
     this.wear = wear;
+    this.ford = map.ford;
     this.w = map.width;
     this.h = map.height;
     const n = this.w * this.h;
@@ -62,7 +64,7 @@ export class Pathfinder {
         if (this.solid[ni] || this.closed[ni] === gen) continue;
         const diag = dx !== 0 && dy !== 0;
         if (diag && (this.solid[cy * W + nx] || this.solid[ny * W + cx])) continue;
-        const ng = this.g[cur] + (diag ? SQRT2 : 1) * COST[this.wear.level(ni)];
+        const ng = this.g[cur] + (diag ? SQRT2 : 1) * (this.ford[ni] ? FORD_COST : COST[this.wear.level(ni)]);
         if (this.seen[ni] !== gen || ng < this.g[ni]) {
           this.seen[ni] = gen;
           this.g[ni] = ng;

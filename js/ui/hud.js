@@ -14,7 +14,7 @@ const ALL_OF_THEM = 999;
 // follow their supply chain. Anything not listed here lands in "Other".
 const GROUPS = [
   ['Wood & stone', ['woodcutter', 'forester', 'sawmill', 'stonecutter']],
-  ['Food', ['forager', 'fisher', 'hunter', 'farm', 'mill', 'bakery', 'pig_farm', 'cattle_farm', 'dairy', 'butcher', 'beekeeper']],
+  ['Food', ['forager', 'fisher', 'hunter', 'farm', 'mill', 'water_mill', 'bakery', 'pig_farm', 'cattle_farm', 'dairy', 'butcher', 'beekeeper']],
   ['Metal', ['coal_mine', 'iron_mine', 'copper_mine', 'gold_mine', 'smelter', 'toolsmith']],
   ['Army', ['weaponsmith', 'barracks', 'guard_tower', 'archery_range', 'watchtower']],
   ['Magic', ['mage_hut', 'healer']],

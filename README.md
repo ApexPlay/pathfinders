@@ -91,6 +91,13 @@ maps, text and interface. Never use or trace assets from the original games.
   are destroyed with no refund.
 - **Breeze:** every 30 to 60 seconds a gust crosses the island: trees sway one
   after another, wheat ripples, smoke leans, flags flap and a few leaves fly.
+- **Rivers:** one to three run from the mountains to the sea, never near anyone's
+  starting land, and every island's are different. Cross them at the fords (the
+  stepping stones), at half speed; nothing can be built there. Rivers have fish,
+  and fields within two tiles of any water ripen sooner.
+- **Water Mill:** (5 planks, 4 stone) goes on a river bank and turns grain into
+  flour twice as fast as the Mill. Rivers keep away from starting land, so claim a
+  bank with a guard tower first. The computer does not build it.
 - Territory. You can only build inside your red border. Only hunters and foragers
   go out past it: woodcutters, stonecutters, fishers, foresters and farmers work
   inside it, so build guard towers to reach more trees and rock. Every start has
