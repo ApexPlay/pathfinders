@@ -32,6 +32,7 @@ export class Building {
     this.cooldown = 0;
     this.targetCell = -1;
     this.claimed = false;
+    this.noTool = false;
   }
 
   get kind() { return this.def.kind; }

@@ -7,6 +7,8 @@
 //   plant    - worker walks out and plants a tree
 //   convert  - worker turns inputs into an output inside the building
 //   fish     - worker fishes from the shore (resource: 'fish' on a grass cell next to water)
+//   hqLimit  - a workshop idles while the headquarters already holds this many of its output
+//   mine     - (kind 'convert' with eats:true) built on a mountain edge; eats food to dig
 //   farm     - worker sows fields, waits for them to ripen, and brings back the harvest
 //   military - a soldier moves in and the land around it is claimed
 
@@ -44,6 +46,22 @@ export const BUILDINGS = {
     name: 'Bakery', kind: 'convert', cost: { plank: 3, stone: 2 }, worker: 'baker',
     input: { flour: 1 }, output: 'bread', workTicks: 50,
   },
+  coal_mine: {
+    name: 'Coal Mine', kind: 'convert', cost: { plank: 3, stone: 2 }, worker: 'miner',
+    onMountain: true, eats: true, input: {}, output: 'coal', yield: 2, workTicks: 60, hqLimit: 24,
+  },
+  iron_mine: {
+    name: 'Iron Mine', kind: 'convert', cost: { plank: 3, stone: 2 }, worker: 'miner',
+    onMountain: true, eats: true, input: {}, output: 'ore', yield: 2, workTicks: 60, hqLimit: 24,
+  },
+  smelter: {
+    name: 'Smelter', kind: 'convert', cost: { plank: 3, stone: 3 }, worker: 'smelter',
+    input: { ore: 1, coal: 1 }, output: 'iron', workTicks: 60, hqLimit: 24,
+  },
+  toolsmith: {
+    name: 'Toolsmith', kind: 'convert', cost: { plank: 3, stone: 2 }, worker: 'toolsmith',
+    input: { iron: 1, plank: 1 }, output: 'tool', workTicks: 60, hqLimit: 30,
+  },
   guard_tower: {
     name: 'Guard Tower', kind: 'military', cost: { plank: 3, stone: 3 }, worker: 'soldier', territory: 7,
   },
@@ -57,6 +75,13 @@ export const GOODS = {
   grain: { name: 'Grain', start: 0 },
   flour: { name: 'Flour', start: 0 },
   bread: { name: 'Bread', start: 0 },
+  coal: { name: 'Coal', start: 0 },
+  ore: { name: 'Iron ore', start: 0 },
+  iron: { name: 'Iron', start: 0 },
+  tool: { name: 'Tools', start: 12 },
 };
+
+// Every worker except soldiers takes one tool from the headquarters when they start the job.
+export const needsTool = (def) => !!def.worker && def.kind !== 'military';
 
 export const goodName = (good) => (GOODS[good] ? GOODS[good].name : good);

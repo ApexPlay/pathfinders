@@ -13,11 +13,17 @@ export function runDispatcher(world) {
   for (const b of world.buildings) {
     if (b.isStorage) continue;
     const wants = wantsOf(b);
-    for (const good in wants) {
-      let n = wants[good];
+    for (const want in wants) {
+      let n = wants[want];
       while (n > 0 && idle.length > 0) {
-        const src = nearestSource(world, good, b);
-        if (!src || !assign(world, idle, src, b, good)) break;
+        // 'food' means bread if there is any, otherwise fish
+        const goods = want === 'food' ? ['bread', 'fish'] : [want];
+        let sent = false;
+        for (const good of goods) {
+          const src = nearestSource(world, good, b);
+          if (src && assign(world, idle, src, b, good)) { sent = true; break; }
+        }
+        if (!sent) break;
         n--;
       }
     }
@@ -46,6 +52,10 @@ function wantsOf(b) {
     for (const good in b.def.input) {
       const w = INPUT_CAP - cnt(b.stockIn, good) - cnt(b.incoming, good);
       if (w > 0) wants[good] = w;
+    }
+    if (b.def.eats) {
+      const have = cnt(b.stockIn, 'bread') + cnt(b.stockIn, 'fish') + cnt(b.incoming, 'bread') + cnt(b.incoming, 'fish');
+      if (have < 2) wants.food = 2 - have;
     }
   }
   return wants;

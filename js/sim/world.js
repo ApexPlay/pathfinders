@@ -9,9 +9,9 @@
 //   4. the dispatcher hands out deliveries (every 3rd tick)
 //   5. settlers take a step and act when they arrive
 //   6. the headquarters occasionally adds a new carrier
-import { BUILDINGS, GOODS } from '../data.js';
+import { BUILDINGS, GOODS, needsTool } from '../data.js';
 import { Rng } from './rng.js';
-import { GameMap } from './map.js';
+import { GameMap, MOUNTAIN } from './map.js';
 import { Pathfinder } from './pathfinding.js';
 import { Territory } from './territory.js';
 import { Building, BUILD_TICKS, OUTPUT_CAP, cnt, add } from './building.js';
@@ -95,7 +95,9 @@ export class World {
     const def = BUILDINGS[typeId];
     if (!def || def.placeable === false) return "Can't build that";
     const m = this.map;
+    if (def.onMountain && !(m.inBounds(x, y) && m.terrain[m.idx(x, y)] === MOUNTAIN)) return 'Mines go on the mountainside';
     for (const [cx, cy] of [[x, y], [x + 1, y + 1]]) {
+      if (def.onMountain && cx === x) continue;
       if (!m.isGrass(cx, cy)) return 'Needs flat, dry land';
       const i = m.idx(cx, cy);
       if (this.occupancy.has(i) || this.reserved.has(i)) return 'Something is in the way';
@@ -224,24 +226,34 @@ export class World {
     if (!b.workerInside) return;
     if (b.workTimer > 0) {
       b.workTimer--;
-      if (b.workTimer === 0) this._produce(b, b.def.output);
+      if (b.workTimer === 0) this._produce(b, b.def.output, b.def.yield || 1);
       return;
     }
     if (b.totalOut() >= OUTPUT_CAP) return;
+    if (b.def.hqLimit && cnt(this.hq().stockOut, b.def.output) >= b.def.hqLimit) return;
     const inputs = b.def.input || {};
     for (const good in inputs) if (cnt(b.stockIn, good) < inputs[good]) return;
+    let meal = '';
+    if (b.def.eats) {
+      meal = ['bread', 'fish'].find((g) => cnt(b.stockIn, g) > 0);
+      if (!meal) return; // miners won't dig on an empty stomach
+    }
     for (const good in inputs) add(b.stockIn, good, -inputs[good]);
+    if (meal) { add(b.stockIn, meal, -1); add(this.stats, 'meals', 1); }
     b.workTimer = b.def.workTicks || 40;
   }
 
-  _produce(b, good) {
-    add(b.stockOut, good, 1);
-    add(this.stats, good, 1);
+  _produce(b, good, n = 1) {
+    add(b.stockOut, good, n);
+    add(this.stats, good, n);
   }
 
   _assignWorkers() {
     for (const b of this.buildings) {
       if (!b.needsWorker()) continue;
+      const hq = this.hq();
+      b.noTool = needsTool(b.def) && hq.availableOut('tool') <= 0;
+      if (b.noTool) continue;
       let best = null;
       let bestD = Infinity;
       for (const s of this.settlers) {
@@ -255,6 +267,7 @@ export class World {
       if (!best) return;
       const p = this.paths.find(best.cell, b.door);
       if (p === null) continue;
+      if (needsTool(b.def)) add(hq.stockOut, 'tool', -1);
       best.role = b.def.worker;
       best.home = b.id;
       best.state = S.TO_WORKPLACE;

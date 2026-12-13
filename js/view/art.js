@@ -284,6 +284,34 @@ function goodBody(c, good) {
       for (const x of [-2.8, 0, 2.8]) line(c, x - 0.8, -3, x + 0.8, 0.4, 'rgba(110,60,20,0.6)', 1);
       break;
     }
+    case 'coal':
+    case 'ore': {
+      softShadow(c, 0, 2, 7, 2.6, 0.28);
+      const coal = good === 'coal';
+      for (const [x, y, r] of [[-3.4, 1, 3.4], [3, 1.2, 3.2], [0, -2, 3.6]]) {
+        const pts = [[x - r, y + 0.8], [x - r * 0.7, y - r * 0.8], [x + r * 0.3, y - r], [x + r, y - r * 0.2], [x + r * 0.8, y + r * 0.7], [x - r * 0.4, y + r * 0.8]];
+        polyGrad(c, pts, coal ? 'rgb(86,86,96)' : 'rgb(176,112,74)', coal ? 'rgb(14,14,18)' : 'rgb(92,52,34)');
+        poly(c, [pts[1], pts[2], [x + r * 0.1, y - r * 0.3]], coal ? 'rgba(200,200,220,0.35)' : 'rgba(255,200,150,0.4)');
+        if (!coal) circle(c, x + 0.6, y - 0.4, 0.7, 'rgb(236,150,60)');
+      }
+      break;
+    }
+    case 'iron': {
+      softShadow(c, 0, 3, 8, 2.8, 0.28);
+      for (const [x, y] of [[-3.4, 1.4], [3.4, 1.4], [0, -2.2]]) {
+        polyGrad(c, [[x - 5, y + 2], [x - 3.6, y - 1.6], [x + 3.6, y - 1.6], [x + 5, y + 2]], 'rgb(226,230,238)', 'rgb(120,128,144)');
+        poly(c, [[x - 3.6, y - 1.6], [x + 3.6, y - 1.6], [x + 3.2, y - 0.6], [x - 3.2, y - 0.6]], 'rgba(255,255,255,0.6)');
+      }
+      break;
+    }
+    case 'tool': {
+      softShadow(c, 0, 3, 8, 2.6, 0.26);
+      line(c, -5, 3, 4, -5, 'rgb(130,86,46)', 2);
+      poly(c, [[1.5, -7.6], [7, -4], [5.4, -1.6], [0, -5.4]], 'rgb(150,156,168)');
+      line(c, -4, -5, 5, 3, 'rgb(150,156,168)', 1.4);
+      line(c, 2.4, 2, 5.6, 5.4, 'rgb(130,86,46)', 1.6);
+      break;
+    }
     default:
       circle(c, 0, 0, 3, '#fff');
   }
@@ -305,6 +333,9 @@ const ROLE_COLORS = {
   farmer: [0.78, 0.66, 0.3],
   miller: [0.86, 0.84, 0.8],
   baker: [0.95, 0.93, 0.9],
+  miner: [0.38, 0.36, 0.42],
+  smelter: [0.62, 0.3, 0.2],
+  toolsmith: [0.3, 0.32, 0.5],
 };
 const roleColor = (role) => ROLE_COLORS[role] || ROLE_COLORS.carrier;
 const SKIN = css([0.94, 0.77, 0.6]);
@@ -361,6 +392,15 @@ function drawHat(ctx, x, y, role) {
       ellipse(ctx, x, y - 2.4, 7, 2.2, css([0.9, 0.8, 0.45]));
       ellipse(ctx, x, y - 4, 3.2, 2, css([0.94, 0.86, 0.5]));
       break;
+    case 'miner':
+      circle(ctx, x, y - 2, 4.3, css([0.9, 0.78, 0.2]));
+      rect(ctx, x - 5, y - 1, 10, 1.5, css([0.7, 0.6, 0.15]));
+      circle(ctx, x + 1.5, y - 4, 1.2, '#fff6b0');
+      break;
+    case 'smelter':
+    case 'toolsmith':
+      rect(ctx, x - 4, y - 5, 8, 3, css([0.22, 0.2, 0.22]));
+      break;
     case 'miller':
     case 'baker':
       rect(ctx, x - 3.6, y - 7, 7.2, 4.4, css([0.97, 0.97, 0.95]));
@@ -399,6 +439,10 @@ const STYLES = {
   farm: { hw: 28, h: 15, roof: 16, wall: [0.72, 0.3, 0.24], roofCol: [0.82, 0.7, 0.34], tex: 'plank' },
   mill: { hw: 20, h: 26, roof: 12, wall: [0.86, 0.82, 0.74], roofCol: [0.52, 0.34, 0.24], tex: 'stone' },
   bakery: { hw: 22, h: 16, roof: 15, wall: [0.76, 0.5, 0.4], roofCol: [0.46, 0.28, 0.2], tex: 'stone' },
+  coal_mine: { hw: 19, h: 12, roof: 9, wall: [0.38, 0.35, 0.33], roofCol: [0.27, 0.22, 0.2], tex: 'stone' },
+  iron_mine: { hw: 19, h: 12, roof: 9, wall: [0.46, 0.4, 0.36], roofCol: [0.52, 0.28, 0.2], tex: 'stone' },
+  smelter: { hw: 22, h: 20, roof: 10, wall: [0.52, 0.47, 0.44], roofCol: [0.28, 0.28, 0.33], tex: 'stone' },
+  toolsmith: { hw: 20, h: 15, roof: 14, wall: [0.72, 0.6, 0.44], roofCol: [0.36, 0.38, 0.46], tex: 'plank' },
   guard_tower: { hw: 15, h: 42, roof: 0, wall: [0.74, 0.72, 0.68], roofCol: [0.5, 0.5, 0.5], tex: 'stone' },
 };
 const DEFAULT_STYLE = { hw: 22, h: 16, roof: 14, wall: [0.7, 0.6, 0.5], roofCol: [0.5, 0.3, 0.3], tex: 'plank' };
@@ -641,7 +685,7 @@ function buildingBody(c, typeId) {
 
   if (st.roof > 0) {
     hipRoof(c, hw, hh, base - st.h, st.roof, st.roofCol, typeId === 'woodcutter' ? 6 : 5);
-    if (typeId === 'headquarters' || typeId === 'sawmill' || typeId === 'stonecutter' || typeId === 'bakery') {
+    if (typeId === 'headquarters' || typeId === 'sawmill' || typeId === 'stonecutter' || typeId === 'bakery' || typeId === 'smelter' || typeId === 'toolsmith') {
       const a = anchorsOf(typeId).chimney;
       chimneyAt(c, a[0], a[1] + 9 + 3);
     }
@@ -672,6 +716,30 @@ function buildingBody(c, typeId) {
       poly(c, [[x - 5, y], [x + 5, y], [x + 5, y - 5], [x - 5, y - 5]], 'rgb(222,184,84)');
       ellipse(c, x, y - 5, 5, 3, 'rgb(236,204,100)');
     }
+  }
+  if (typeId === 'coal_mine' || typeId === 'iron_mine') {
+    const g = typeId === 'coal_mine' ? 'coal' : 'ore';
+    drawGood(c, -hw - 4, 6, g);
+    drawGood(c, -hw + 4, 9, g);
+    // timber frame around a dark tunnel mouth, and a cart
+    poly(c, [[hw * 0.1, hh * 0.9], [hw * 0.45, hh * 0.9 - hh * 0.35], [hw * 0.45, hh * 0.9 - hh * 0.35 - 11], [hw * 0.1, hh * 0.9 - 11]], 'rgb(18,14,14)');
+    ellipse(c, hw + 6, 6, 5.6, 3.2, 'rgb(70,58,50)');
+    poly(c, [[hw + 1, 6], [hw + 11, 6], [hw + 10, 1.4], [hw + 2, 1.4]], 'rgb(112,92,80)');
+    circle(c, hw + 3, 7.4, 1.5, 'rgb(40,36,36)');
+    circle(c, hw + 9, 7.4, 1.5, 'rgb(40,36,36)');
+  }
+  if (typeId === 'smelter') {
+    windowOn(c, B, R, 0.56, 0.8, 4, 11);
+    poly(c, [[-3, -LIFT - 5], [3, -LIFT - 5], [3, -LIFT - 10], [-3, -LIFT - 10]], 'rgba(255,140,40,0.0)');
+    drawGood(c, -hw - 4, 6, 'ore');
+    drawGood(c, hw + 5, 5, 'iron');
+  }
+  if (typeId === 'toolsmith') {
+    // anvil on a stump
+    poly(c, [[hw + 1, 8], [hw + 9, 8], [hw + 8, 3], [hw + 2, 3]], 'rgb(110,78,48)');
+    poly(c, [[hw - 1, 3], [hw + 11, 3], [hw + 8, -0.6], [hw + 2, -0.6]], 'rgb(66,70,80)');
+    poly(c, [[hw + 11, 3], [hw + 14, 1], [hw + 11, 0]], 'rgb(66,70,80)');
+    drawGood(c, -hw - 4, 6, 'tool');
   }
   if (typeId === 'bakery') {
     drawGood(c, hw + 5, 5, 'bread');
@@ -714,6 +782,10 @@ export function drawBuilding(ctx, x, y, b, t, selected) {
       break;
     case 'mill':
       drawSails(ctx, x + a.sails[0], y + a.sails[1], b.workTimer > 0, t);
+      break;
+    case 'smelter':
+    case 'toolsmith':
+      if (b.workTimer > 0) drawSmoke(ctx, x + a.chimney[0], y + a.chimney[1], t, b.id);
       break;
     case 'bakery':
       if (b.workTimer > 0) drawSmoke(ctx, x + a.chimney[0], y + a.chimney[1], t, b.id);

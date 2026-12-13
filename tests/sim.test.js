@@ -127,6 +127,41 @@ console.log('Food chain (10 minutes)');
   check(bad !== '', 'cannot build on top of the headquarters');
 }
 
+console.log('Mines, smelter, toolsmith (14 minutes)');
+{
+  const need = ['coal_mine', 'iron_mine', 'fisher'];
+  let w = null;
+  for (const seed of [20261212, 1, 42, 777, 123456, 99999, 5, 8, 11, 12, 13, 14, 15, 16]) {
+    const t = new World(seed);
+    if (need.every((n) => findSpot(t, n))) { w = t; break; }
+  }
+  check(w !== null, 'found a seed with a mountainside and shore inside the starting land');
+  if (w) {
+    const order = ['fisher', 'farm', 'mill', 'bakery', 'coal_mine', 'iron_mine', 'smelter', 'toolsmith'];
+    for (const type of order) {
+      const spot = findSpot(w, type);
+      check(!!spot && w.place(type, spot[0], spot[1]) === '', `placed ${type}`);
+    }
+    for (let i = 0; i < ticks(14 * 60); i++) w.step();
+    console.log(`    produced: ${JSON.stringify(w.stats)}  tools in store: ${w.hq().stockOut.tool}`);
+    check((w.stats.coal || 0) >= 4 && (w.stats.ore || 0) >= 4, 'mines dug coal and ore');
+    check((w.stats.meals || 0) >= 2, 'miners ate before digging');
+    check((w.stats.iron || 0) >= 2, 'smelter made iron');
+    check((w.stats.tool || 0) >= 1, 'toolsmith made tools');
+    check(w.buildings.every((b) => !b.def.worker || b.workerId !== -1 || b.kind === 'military'), 'every building got a worker');
+  }
+  const bare = new World(20261212);
+  bare.hq().stockOut.tool = 0;
+  const spot = findSpot(bare, 'woodcutter');
+  bare.place('woodcutter', spot[0], spot[1]);
+  for (let i = 0; i < ticks(90); i++) bare.step();
+  const wc = bare.buildings.find((b) => b.typeId === 'woodcutter');
+  check(wc.constructed && wc.workerId === -1 && wc.noTool, 'without tools a finished building waits for one');
+  bare.hq().stockOut.tool = 1;
+  for (let i = 0; i < ticks(20); i++) bare.step();
+  check(wc.workerId !== -1 && bare.hq().stockOut.tool === 0, 'a tool is used up when a worker starts');
+}
+
 console.log('Other seeds');
 for (const seed of [1, 42, 777, 123456, 99999]) {
   const w = buildTown(seed);

@@ -85,7 +85,8 @@ export class Hud {
     if (this.refreshLeft > 0) return;
     this.refreshLeft = 0.25;
     const hq = w.hq();
-    const goods = Object.keys(GOODS).map((g) => `<b>${goodName(g)}</b> ${cnt(hq.stockOut, g)}`).join('&ensp;');
+    const shown = Object.keys(GOODS).filter((g) => cnt(hq.stockOut, g) > 0 || (w.stats[g] || 0) > 0 || ['log', 'plank', 'stone', 'tool'].includes(g));
+    const goods = shown.map((g) => `<b>${goodName(g)}</b> ${cnt(hq.stockOut, g)}`).join('&nbsp; ');
     const secs = Math.floor(w.tick / TICKS_PER_SECOND);
     const clock = `${Math.floor(secs / 60)}:${String(secs % 60).padStart(2, '0')}`;
     this.stock.innerHTML = `${goods}<span class="sep"></span><b>Settlers</b> ${w.settlers.length} (${w.idleCarriers().length} free)<span class="sep"></span>${clock}`;
@@ -115,13 +116,14 @@ export class Hud {
   }
 
   workerStatus(b) {
+    if (b.workerId === -1 && b.noTool) return `Needs a tool for the ${b.def.worker}. Tools are made by a Toolsmith from iron and planks.`;
     if (b.workerId === -1) return `Waiting for a free carrier to become the ${b.def.worker}`;
     const s = this.world.settlers[b.workerId];
     if (s.state === S.TO_WORKPLACE) return 'Worker is on the way';
     if (s.state === S.WORKING) return 'Working outside';
     if (s.state === S.INSIDE) {
       if (b.kind === 'military') return 'Manned. The land around it is yours.';
-      if (b.kind === 'convert') return b.workTimer > 0 ? 'Working' : 'Waiting for materials';
+      if (b.kind === 'convert') return b.workTimer > 0 ? 'Working' : (b.def.eats ? 'Waiting for food (bread or fish)' : 'Waiting for materials');
       if (b.totalOut() >= OUTPUT_CAP) return 'Stock is full, waiting for carriers';
       return 'Resting';
     }

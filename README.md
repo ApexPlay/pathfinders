@@ -21,6 +21,9 @@ names from the Ubisoft/Blue Byte games are used.
   - **Fisher:** fishes from the shore (needs water nearby).
   - **Farm:** sows fields, waits for them to ripen, harvests grain.
   - **Mill:** grinds grain into flour. **Bakery:** bakes flour into bread.
+  - **Coal Mine / Iron Mine:** built on a mountainside; the miner eats bread or fish to dig.
+  - **Smelter:** iron ore + coal become iron. **Toolsmith:** iron + planks become tools.
+  - **Tools:** every new worker (not soldiers) takes one tool from the headquarters. You start with 12.
   - **Food:** beyond the first 14 settlers, every new settler eats one bread or fish from the headquarters, so food grows your population.
   - **Guard Tower:** expands your territory once a soldier moves in.
 - Construction sites. Carriers bring the materials, then the building rises.
