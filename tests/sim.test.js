@@ -1,7 +1,7 @@
 // Headless checks for the simulation. Run with:  node tests/sim.test.js
 // Exits with the number of failed checks (0 = all good).
 import { check, finish, note, section } from './report.js';
-import { missingInputs } from '../js/sim/building.js';
+import { missingInputs, cnt } from '../js/sim/building.js';
 import { threatened, raidGap, raidTarget, RAID_GAP_WEAK, RAID_GAP_STRONG } from '../js/sim/enemy.js';
 import { World, TICKS_PER_SECOND, REGROW_TICKS } from '../js/sim/world.js';
 import { makeSave, loadSave } from '../js/sim/save.js';
@@ -1029,6 +1029,29 @@ section('Military');
   const loaded = loadSave(save);
   check(loaded.tick === a.tick && loaded.population() === a.population() && loaded.buildings.map((q) => q.player).join() === a.buildings.map((q) => q.player).join(),
     'a save with attack commands loads the same game');
+}
+
+section('Soldiers defending their headquarters');
+{
+  // spare soldiers at home defend it, but their wounds last: a big enough army gets through
+  const raid = (soldiers, attackers) => {
+    const w = new World(20261212);
+    w.enemy.nextRaid = Infinity;
+    const hq = w.hq();
+    hq.garrison = [];
+    hq.stockOut.soldier = soldiers;
+    for (let n = 0; n < attackers; n++) {
+      const s = w._spawn(hq.door, 2);
+      Object.assign(s, { role: 'soldier', hp: 3, state: S.FIGHTING, target: hq.id });
+    }
+    for (let i = 0; i < ticks(120) && !w.result; i++) w.step();
+    return w;
+  };
+  const big = raid(4, 13);
+  check(big.result === 'lost', 'four soldiers at home fall to thirteen attackers, and the headquarters with them');
+  const small = raid(6, 2);
+  check(!small.result && cnt(small.hq().stockOut, 'soldier') > 0 && small.hq().poolHp.length === 0,
+    'six beat off two, and the survivors are well again once the fight is over');
 }
 
 section('Archers and watchtowers');

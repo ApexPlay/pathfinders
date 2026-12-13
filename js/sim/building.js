@@ -36,6 +36,7 @@ export class Building {
     this.reservedOut = {}; // goods a carrier is already on the way to collect
     this.workerId = -1;
     this.workerInside = false;
+    this.poolHp = [];      // a headquarters under attack: hit points of its spare soldiers, while the fight lasts
     this.workTimer = 0;
     this.recipe = 0;       // which of the workshop's recipes is under way
     this.cooldown = 0;

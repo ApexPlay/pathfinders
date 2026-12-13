@@ -418,16 +418,20 @@ function defendersOf(world, b) {
   const defs = b.garrison.map((hp) => ({ hp, pool: false }));
   // Your spare soldiers rush to defend your headquarters. The computer's are its raiding
   // army and do not: otherwise its stronghold would grow too strong to ever take.
+  // Their wounds last until the fight is over (b.poolHp), so they can fall like anyone else.
   if (holdsPool(world, b)) {
     const pool = cnt(b.stockOut, 'soldier');
-    for (let k = 0; k < pool; k++) defs.push({ hp: DEFENDER_HP, pool: true });
+    for (let k = 0; k < pool; k++) defs.push({ hp: k < b.poolHp.length ? b.poolHp[k] : DEFENDER_HP, pool: true });
   }
   return defs;
 }
 
 function writeBack(world, b, defs) {
   b.garrison = defs.filter((d) => !d.pool && d.hp > 0).map((d) => d.hp);
-  if (holdsPool(world, b)) b.stockOut.soldier = defs.filter((d) => d.pool && d.hp > 0).length;
+  if (!holdsPool(world, b)) return;
+  const pool = defs.filter((d) => d.pool && d.hp > 0);
+  b.stockOut.soldier = pool.length;
+  b.poolHp = pool.map((d) => d.hp);
 }
 
 function runFights(world) {
@@ -436,6 +440,11 @@ function runFights(world) {
     if (s.state !== S.FIGHTING || s.retired) continue;
     if (!groups.has(s.target)) groups.set(s.target, []);
     groups.get(s.target).push(s);
+  }
+  // with nobody fighting at its door, a headquarters' soldiers rest and are well again
+  for (const p of world.humans) {
+    const hq = world.hq(p);
+    if (hq.poolHp.length && !groups.has(hq.id)) hq.poolHp = [];
   }
   for (const [targetId, att] of groups) {
     const b = world.buildings[targetId];
