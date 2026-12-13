@@ -15,6 +15,8 @@ const SHALLOW_WATER = [0.33, 0.66, 0.74];
 const GRASS_LUSH = [0.34, 0.58, 0.28];
 const GRASS_DRY = [0.52, 0.65, 0.3];
 const SAND = [0.88, 0.82, 0.62];
+const GRASS_DEEP = [0.22, 0.44, 0.24];
+const GRASS_STRAW = [0.66, 0.66, 0.32];
 const ROCK_C = [0.46, 0.44, 0.41];
 
 const smooth = (t) => t * t * (3 - 2 * t);
@@ -59,6 +61,7 @@ export class Ground {
         if (this.depth[j] > this.depth[i] + 1) { this.depth[j] = this.depth[i] + 1; queue.push(j); }
       }
     }
+    this.yards = world.buildings.filter((b) => b.typeId === 'headquarters' || b.typeId === 'stronghold').map((b) => ({ x: b.x, y: b.y }));
     this._paintFields(map);
     // Where water meets land, for the little waves that run up the shore.
     this.shore = [];
@@ -136,8 +139,13 @@ export class Ground {
       return art.shift(col, (vnoise(x / 3.5, y / 3.5, 31) - 0.5) * 0.045);
     });
     this.grassField = field((x, y) => {
-      const col = art.mix(GRASS_LUSH, GRASS_DRY, vnoise(x / 5, y / 5, 1) * 0.8);
-      return art.shift(col, (vnoise(x / 1.6, y / 1.6, 2) - 0.5) * 0.07 + (art.hash01(x, y, 9) - 0.5) * 0.025);
+      let col = art.mix(GRASS_LUSH, GRASS_DRY, smooth(vnoise(x / 6, y / 6, 1)));
+      // meadows of deeper green and sun-bleached patches, a few tiles across
+      const deep = vnoise(x / 3.2, y / 3.2, 3);
+      const pale = vnoise(x / 2.6, y / 2.6, 4);
+      col = art.mix(col, GRASS_DEEP, Math.max(0, deep - 0.5) * 1.9);
+      col = art.mix(col, GRASS_STRAW, Math.max(0, pale - 0.58) * 2);
+      return art.shift(col, (vnoise(x / 1.4, y / 1.4, 2) - 0.5) * 0.11 + (art.hash01(x, y, 9) - 0.5) * 0.05);
     });
   }
 
@@ -279,7 +287,7 @@ export class Ground {
       for (let x = Math.max(0, d - H + 1); x < Math.min(W, d + 1); x++) {
         const y = d - x;
         const p = toWorld(x, y);
-        if (p.x > ox - 50 && p.x < ox + CHUNK + 50 && p.y > oy - 24 && p.y < oy + CHUNK + 70) {
+        if (p.x > ox - 90 && p.x < ox + CHUNK + 60 && p.y > oy - 24 && p.y < oy + CHUNK + 70) {
           tiles.push([x, y, p.x, p.y]);
         }
       }
@@ -314,7 +322,7 @@ export class Ground {
       this._water(c, map, x, y, px, py);
     }
     else {
-      this._mountain(c, x, y, px, py);
+      this._mountain(c, x, y, px, py, map);
       if (map.deposits[i]) this._seam(c, x, y, px, py, map.deposits[i], map.rich[i]);
     }
   }
@@ -386,11 +394,33 @@ export class Ground {
 
   _grass(c, map, x, y, px, py) {
     const hash = (s) => art.hash01(x, y, s);
+    // tufted patches, darker or drier than the grass around them
+    for (let k = 0; k < 2; k++) {
+      if (hash(190 + k) > 0.45) continue;
+      const [qx, qy] = this._pt(px, py, hash(192 + k), hash(194 + k));
+      const tone = ['rgba(30,82,30,0.22)', 'rgba(188,192,80,0.22)', 'rgba(120,96,52,0.16)'][Math.floor(hash(196 + k) * 3)];
+      for (let j = 0; j < 4; j++) {
+        art.ellipse(c, qx + hash(300 + j + k * 4) * 18 - 9, qy + hash(310 + j + k * 4) * 8 - 4, 3 + hash(320 + j) * 6, 2 + hash(330 + j) * 2.4, tone);
+      }
+    }
     // grain
-    for (let k = 0; k < 12; k++) {
-      const [gx, gy] = this._pt(px, py, hash(200 + k), hash(220 + k));
-      c.fillStyle = k % 2 ? 'rgba(30,70,28,0.22)' : 'rgba(214,232,130,0.24)';
-      c.fillRect(gx, gy, 1.6, 1);
+    for (let k = 0; k < 18; k++) {
+      const [gx, gy] = this._pt(px, py, hash(200 + k), hash(400 + k));
+      c.fillStyle = k % 2 ? 'rgba(24,60,22,0.36)' : 'rgba(220,236,132,0.36)';
+      c.fillRect(gx, gy, 1.8, 1.3);
+    }
+    // earth trodden bare around a headquarters
+    for (const hq of this.yards) {
+      const near = 1 - Math.hypot(x - hq.x - 0.5, y - hq.y - 0.5) / 3.4;
+      if (near <= 0) continue;
+      for (let k = 0; k < 5; k++) {
+        const [ex, ey] = this._pt(px, py, hash(340 + k), hash(350 + k));
+        art.ellipse(c, ex, ey, 9 + hash(360 + k) * 9, 5 + hash(370 + k) * 4, `rgba(164,130,82,${Math.min(0.5, near * 0.75).toFixed(2)})`);
+      }
+      for (let k = 0; k < 4; k++) {
+        const [ex, ey] = this._pt(px, py, hash(380 + k), hash(385 + k));
+        art.ellipse(c, ex, ey, 1.6, 0.9, `rgba(92,70,44,${Math.min(0.8, near * 1.4).toFixed(2)})`);
+      }
     }
     // grass blades, in a darker and a lighter green
     const blades = 3 + Math.floor(hash(84) * 4);
@@ -481,18 +511,42 @@ export class Ground {
     }
   }
 
-  _mountain(c, x, y, px, py) {
+  /** How big and where the peak on a mountain tile is. */
+  _peak(x, y, map) {
+    const w = 0.72 + art.hash01(x, y, 30) * 0.66;
+    let peakH = 16 + art.hash01(x, y, 7) ** 1.4 * 46;
+    // stay low in front of ore, so it isn't hidden
+    if (map && [[-1, 0], [0, -1], [-1, -1]].some(([dx, dy]) => map.inBounds(x + dx, y + dy) && map.deposits[map.idx(x + dx, y + dy)])) peakH = Math.min(peakH, 24);
+    const p = toWorld(x, y);
+    const ox = p.x + art.hash01(x, y, 31) * 16 - 8;
+    const oy = p.y + art.hash01(x, y, 32) * 7 - 3;
+    return { x: ox, y: oy, w, peakH, apex: [ox + art.hash01(x, y, 8) * 18 - 9, oy - peakH] };
+  }
+
+  _mountain(c, x, y, tx, ty, map) {
+    const me = this._peak(x, y, map);
+    const { x: px, y: py, w, peakH, apex } = me;
     const h = art.hash01(x, y, 7);
-    const peakH = 26 + h * 22;
-    const jx = art.hash01(x, y, 8) * 10 - 5;
-    const apex = [px + jx, py - peakH];
-    const left = [px - 31, py + 4];
-    const right = [px + 31, py + 4];
-    const front = [px, py + 14];
-    const sl = [px - 15 + jx * 0.4, py - peakH * 0.5 - h * 6];
-    const sr = [px + 16 + jx * 0.4, py - peakH * 0.52 + h * 4];
-    art.softShadow(c, px + 6, py + 6, 38, 13, 0.3);
-    // about half have a second, lower summit behind the first
+    const jx = apex[0] - px;
+    // a saddle joins it to the mountains behind, so they read as one range
+    if (map) {
+      for (const [dx, dy] of [[-1, 0], [0, -1]]) {
+        if (!map.inBounds(x + dx, y + dy) || map.terrain[map.idx(x + dx, y + dy)] !== MOUNTAIN) continue;
+        const o = this._peak(x + dx, y + dy, map);
+        const low = (a, b) => [a.apex[0] + (b.apex[0] - a.apex[0]) * 0.18, a.y - a.peakH * 0.66];
+        art.poly(c, [[o.x, o.y + 8], low(o, me), [(o.apex[0] + apex[0]) / 2, (o.y + py) / 2 - Math.min(o.peakH, peakH) * 0.4], low(me, o), [px, py + 8]],
+          dx ? 'rgb(128,120,110)' : 'rgb(96,90,88)');
+      }
+    }
+    const left = [px - 31 * w, py + 4];
+    const right = [px + 31 * w, py + 4];
+    const front = [px + art.hash01(x, y, 33) * 10 - 5, py + 14];
+    const sl = [px - 15 * w + jx * 0.4, py - peakH * 0.5 - h * 6];
+    const sr = [px + 16 * w + jx * 0.4, py - peakH * 0.52 + h * 4];
+    // the shadow it throws to the lower right
+    art.poly(c, [[px, py + 14], [right[0], right[1]], [right[0] + peakH * 0.55, py + 6 + peakH * 0.26], [px + peakH * 0.5, py + 14 + peakH * 0.3]], 'rgba(10,22,12,0.3)');
+    art.softShadow(c, px + 6, py + 6, 38 * w, 13, 0.3);
+    // some have a second, lower summit behind the first
     const side = art.hash01(x, y, 27);
     if (side < 0.5) {
       const sx = px + (side < 0.25 ? -15 : 15);
@@ -500,14 +554,16 @@ export class Ground {
       art.poly(c, [[sx - 19, py], top, [sx, py + 6]], 'rgb(92,86,84)');
       art.poly(c, [[sx, py + 6], top, [sx + 19, py]], 'rgb(146,138,128)');
     }
-    // shaded left face, lit right face
+    // shaded left face, lit right face, each mountain its own tone
+    const tone = Math.round(art.hash01(x, y, 34) * 24 - 12);
+    const rgb = (r, gg, b) => `rgb(${r + tone},${gg + tone},${b + Math.round(tone * 0.7)})`;
     const gl = c.createLinearGradient(0, apex[1], 0, py + 14);
-    gl.addColorStop(0, 'rgb(122,116,112)');
-    gl.addColorStop(1, 'rgb(70,66,66)');
+    gl.addColorStop(0, rgb(122, 116, 112));
+    gl.addColorStop(1, rgb(70, 66, 66));
     art.poly(c, [left, sl, apex, front], gl);
     const gr = c.createLinearGradient(0, apex[1], 0, py + 14);
-    gr.addColorStop(0, 'rgb(190,182,172)');
-    gr.addColorStop(1, 'rgb(112,104,98)');
+    gr.addColorStop(0, rgb(190, 182, 172));
+    gr.addColorStop(1, rgb(112, 104, 98));
     art.poly(c, [front, apex, sr, right], gr);
     // rocky creases
     c.strokeStyle = 'rgba(30,28,30,0.28)';
@@ -537,7 +593,7 @@ export class Ground {
       art.line(c, f[0], f[1], r[0] - 2, r[1], 'rgba(255,244,226,0.32)', 1.6);
     }
     // snow cap with a ragged lower edge
-    if (peakH > 38) {
+    if (peakH > 42) {
       const at = (p, k) => [apex[0] + (p[0] - apex[0]) * k, apex[1] + (p[1] - apex[1]) * k];
       const l = at(sl, 0.52);
       const r = at(sr, 0.52);
@@ -547,6 +603,18 @@ export class Ground {
       art.poly(c, snow, 'rgb(244,246,252)');
       art.poly(c, [apex, f, [(r[0] + f[0]) / 2 + 2, (r[1] + f[1]) / 2 + 3], r], 'rgba(150,170,205,0.35)');
     }
-    art.outline(c, [left, sl, apex, sr, right, front], 'rgba(30,26,28,0.35)', 1);
+    art.outline(c, [left, sl, apex, sr], 'rgba(30,26,28,0.3)', 1);
+    // boulders and gravel spilling round the foot
+    for (let k = 0; k < 11; k++) {
+      const u = art.hash01(x, y, 40 + k);
+      const [from, to] = u < 0.5 ? [left, front] : [front, right];
+      const v = u < 0.5 ? u * 2 : u * 2 - 1;
+      const gx = from[0] + (to[0] - from[0]) * v + art.hash01(x, y, 60 + k) * 8 - 4;
+      const gy = from[1] + (to[1] - from[1]) * v + art.hash01(x, y, 70 + k) * 7 - 3;
+      const r = 1.4 + art.hash01(x, y, 80 + k) ** 2 * 3.6;
+      art.ellipse(c, gx + 1, gy + 1, r * 1.1, r * 0.6, 'rgba(10,22,12,0.3)');
+      art.ellipse(c, gx, gy, r, r * 0.7, rgb(120, 112, 100));
+      art.ellipse(c, gx - r * 0.25, gy - r * 0.25, r * 0.6, r * 0.35, rgb(172, 164, 150));
+    }
   }
 }

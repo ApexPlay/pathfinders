@@ -99,6 +99,29 @@ export function softShadow(ctx, x, y, rx, ry, a = 0.3) {
   ctx.restore();
 }
 
+const SHADE = '10,22,12';
+const INK = 'rgba(28,18,12,0.85)';
+
+/** The long shadow something round and `size` tall throws to the lower right. */
+function castOval(c, size, a = 0.3) {
+  c.save();
+  c.translate(size * 0.6, size * 0.22);
+  c.rotate(0.32);
+  ellipse(c, 0, 0, size * 0.85, size * 0.3, `rgba(${SHADE},${a})`);
+  c.restore();
+}
+
+/** A building's shadow: its footprint swept toward the lower right, with a soft rim. */
+function castBlock(c, hw, hh, len) {
+  for (const [grow, a] of [[1.1, 0.2], [1, 0.3]]) {
+    const dx = len * grow;
+    const dy = len * 0.36 * grow;
+    const w = hw * grow;
+    const h = hh * grow;
+    poly(c, [[-w, 0], [0, -h], [dx, -h + dy], [w + dx, dy], [dx, h + dy], [0, h]], `rgba(${SHADE},${a})`);
+  }
+}
+
 /** A ball lit from the upper left. */
 function blob(ctx, x, y, r, light, dark) {
   const g = ctx.createRadialGradient(x - r * 0.35, y - r * 0.4, r * 0.1, x, y, r);
@@ -125,8 +148,8 @@ function treeBody(c, kind, tint, size, logs) {
   // deep pine, warm olive or bright spring
   const [tr, tg0, tb] = [[-0.02, 0, 0.03], [0.11, 0.04, -0.04], [0.06, 0.12, -0.02]][tint];
   const hue = ([r, g, b]) => [r + tr, g + tg0, b + tb];
-  softShadow(c, 4 * s, 1, 12 * s, 4.6 * s, 0.34);
-  ellipse(c, 0, 0.6, 4.4 * s, 1.9 * s, 'rgba(10,25,8,0.38)');
+  castOval(c, 24 * s, 0.32);
+  ellipse(c, 0.6, 0.8, 5.4 * s, 2.4 * s, `rgba(${SHADE},0.45)`);
   // trunk, dark on the shaded side
   const tg = c.createLinearGradient(-2.4 * s, 0, 2.4 * s, 0);
   tg.addColorStop(0, css([0.26, 0.17, 0.09]));
@@ -184,7 +207,7 @@ function treeBody(c, kind, tint, size, logs) {
 export function drawTree(ctx, px, py, logs, cx, cy) {
   const { kind, tint, size } = treeLook(cx, cy);
   const l = Math.min(logs, 3);
-  const spr = sprite(`tree${kind}${tint}${size}${l}`, 21, 43, 8, (c) => treeBody(c, kind, tint, size, l));
+  const spr = sprite(`tree${kind}${tint}${size}${l}`, 46, 58, 22, (c) => treeBody(c, kind, tint, size, l));
   const bx = px + hash01(cx, cy, 1) * 12 - 6;
   const by = py + hash01(cx, cy, 2) * 6 - 3;
   stamp(ctx, spr, bx, by);
@@ -342,6 +365,7 @@ function stone(c, x, y, r, seed) {
 }
 
 function rockBody(c, amount, seed) {
+  castOval(c, 19, 0.3);
   softShadow(c, 1, 3, 17, 6.5, 0.3);
   ellipse(c, 0, 3, 15, 6, 'rgba(150,128,92,0.45)'); // trampled earth and chippings
   for (let k = 0; k < 9; k++) {
@@ -359,7 +383,7 @@ function rockBody(c, amount, seed) {
 export function drawRock(ctx, px, py, amount, cx, cy) {
   const a = Math.min(amount, 4);
   const v = Math.floor(hash01(cx, cy, 5) * 3);
-  const spr = sprite(`rock${a}${v}`, 21, 19, 10, (c) => rockBody(c, a, v + 1));
+  const spr = sprite(`rock${a}${v}`, 30, 19, 14, (c) => rockBody(c, a, v + 1));
   stamp(ctx, spr, px, py);
 }
 
@@ -791,13 +815,19 @@ export function drawSettler(ctx, x, y, s, t, mapWidth) {
     y -= SADDLE[s.mount] - 7 + (s.mount === 'camel' ? 2 : 0); // sit up on its back
     line(ctx, x, y - 8 - bob, x + 2 * way, y - 1, pants, 2.8);
   } else {
-    ellipse(ctx, x + 1, y + 0.5, 6, 2.5, 'rgba(0,0,0,0.28)');
+    ellipse(ctx, x + 6, y + 2.2, 10, 3, `rgba(${SHADE},0.3)`);
+    ellipse(ctx, x + 0.6, y + 0.5, 6, 2.6, `rgba(${SHADE},0.4)`);
+    line(ctx, x - 2, y - 7 - bob, x - 2 + swing, y + 0.6, INK, 4.6);
+    line(ctx, x + 2, y - 7 - bob, x + 2 - swing, y + 0.6, INK, 4.6);
     line(ctx, x - 2, y - 7 - bob, x - 2 + swing, y, pants, 2.8);
     line(ctx, x + 2, y - 7 - bob, x + 2 - swing, y, pants, 2.8);
   }
   const bodyY = y - 12.5 - bob;
   const look = looksOf(s.id);
   const standing = !driving && !ride;
+  // a dark rim so people stand out from the ground
+  ellipse(ctx, x, bodyY, 6, 7.6, INK);
+  circle(ctx, x, y - 21.5 - bob, 5, INK);
   // arms swing opposite to the legs
   line(ctx, x - 4, bodyY - 2, x - 5 - swing * 0.5, bodyY + 3, css(darken(col, 0.2)), 2.2);
   ellipse(ctx, x, bodyY, 4.8, 6.4, css(darken(col, 0.18)));
@@ -829,12 +859,19 @@ export function drawSettler(ctx, x, y, s, t, mapWidth) {
     if (look.beard) ellipse(ctx, x, headY + 2.8, 2.9, 1.9, hair);
   }
   drawHat(ctx, x, headY, s.role);
-  if (s.state === S.WORKING) drawTool(ctx, x, bodyY, s.role, t);
+  if (s.state === S.WORKING) drawTool(ctx, x, bodyY, s.role, t, s.id);
   if (s.role === 'archer') drawBow(ctx, x, bodyY);
   if (s.role === 'soldier') drawSword(ctx, x, bodyY, s.state === S.FIGHTING || s.state === S.SKIRMISH, t + s.id);
   // a load is stacked side by side, then on top
   if (!driving) s.held().forEach((good, k, all) => {
-    drawGood(ctx, x + (all.length > 1 && k < 2 ? k * 9 - 4.5 : 0), headY - 8 - (k === 2 ? 7 : 0), good);
+    const gx = x + (all.length > 1 && k < 2 ? k * 11 - 5.5 : 0);
+    const gy = headY - 9 - (k === 2 ? 9 : 0);
+    ctx.save();
+    ctx.translate(gx, gy);
+    ctx.scale(1.35, 1.35);
+    ellipse(ctx, 0, 0, 7.4, 5.4, 'rgba(24,16,8,0.45)');
+    drawGood(ctx, 0, 0, good);
+    ctx.restore();
   });
 }
 
@@ -967,14 +1004,48 @@ function drawHat(ctx, x, y, role) {
   }
 }
 
-function drawTool(ctx, x, bodyY, role, t) {
-  const angle = -Math.PI / 2 + Math.sin(t * 9) * 0.9;
+/** Where a worker is in a swing: 0 to 1, with the blow landing as it wraps round. */
+export const swingPhase = (id, t) => (t * 1.5 + id * 0.37) % 1;
+
+/** What flies off when a blow lands. */
+const CHIPS = { woodcutter: 'rgb(232,190,128)', stonecutter: 'rgb(238,232,212)', forester: 'rgb(150,108,68)',
+  farmer: 'rgb(244,214,96)', fisher: 'rgb(226,244,255)' };
+
+/** Chips, earth or spray thrown up just after a worker's blow lands. */
+export function drawChips(ctx, x, y, s, t) {
+  const color = CHIPS[s.role];
+  const p = swingPhase(s.id, t) / 0.45;
+  if (!color || p >= 1) return;
+  for (let k = 0; k < 6; k++) {
+    const way = hash01(s.id, k, 301) * 2 - 0.7;
+    const cx = x + way * 17 * p;
+    const cy = y - 6 - hash01(s.id, k, 302) * 14 * Math.sin(p * Math.PI) + p * p * 8;
+    rect(ctx, cx - 1.7, cy - 1.7, 3.4, 3.4, 'rgba(30,20,10,0.55)');
+    rect(ctx, cx - 1.1, cy - 1.1, 2.2, 2.2, color);
+  }
+}
+
+function drawTool(ctx, x, bodyY, role, t, id) {
+  // a slow lift, then a quick strike
+  const p = swingPhase(id, t);
+  const angle = p < 0.72 ? 0.35 - (p / 0.72) * 2.6 : -2.25 + ((p - 0.72) / 0.28) * 2.6;
   const hx = x + 4;
-  const hy = bodyY - 2;
-  const tx = hx + Math.cos(angle) * 11;
-  const ty = hy + Math.sin(angle) * 11;
-  line(ctx, hx, hy, tx, ty, css([0.4, 0.26, 0.12]), 2);
-  if (role === 'woodcutter' || role === 'stonecutter') circle(ctx, tx, ty, 2.8, css([0.74, 0.76, 0.8]));
+  const hy = bodyY - 1;
+  const tx = hx + Math.cos(angle) * 14;
+  const ty = hy + Math.sin(angle) * 14;
+  line(ctx, hx, hy, tx, ty, INK, 4);
+  line(ctx, hx, hy, tx, ty, css([0.56, 0.38, 0.18]), 2.2);
+  if (role === 'woodcutter' || role === 'stonecutter') {
+    // the head sits across the end of the haft: a blade for wood, a pick for stone
+    const nx = -Math.sin(angle);
+    const ny = Math.cos(angle);
+    const at = (along, across) => [tx + Math.cos(angle) * along + nx * across, ty + Math.sin(angle) * along + ny * across];
+    const head = role === 'woodcutter'
+      ? [at(-3, 0), at(-5, 6), at(2, 6), at(1, 0)]
+      : [at(-1.5, -7), at(1.5, 0), at(-1.5, 7), at(-2.5, 0)];
+    poly(ctx, head, css([0.86, 0.88, 0.92]));
+    outline(ctx, head, INK, 1.2);
+  }
   if (role === 'forester') rect(ctx, tx - 2, ty - 1, 4, 4, css([0.55, 0.55, 0.6]));
   if (role === 'farmer') {
     line(ctx, tx - 3, ty + 1, tx + 3, ty - 1, css([0.72, 0.72, 0.76]), 1.6);
@@ -1247,13 +1318,14 @@ function battlements(c, hw, hh, top, wall) {
   }
 }
 
-function buildingBody(c, typeId) {
+function buildingBody(c, typeId, cast) {
   const st = styleOf(typeId);
   const hw = st.hw;
   const hh = hw / 2;
   const wall = st.wall;
   const base = -LIFT;
-  softShadow(c, hw * 0.25 + 4, hh * 0.35 + 3, hw * 1.5, hh * 1.5, 0.36);
+  if (cast) castBlock(c, hw * 1.07, hh * 1.07, (st.h + st.roof * 0.5) * 1.3);
+  softShadow(c, 2, 2, hw * 1.35, hh * 1.35, 0.3);
   poly(c, [[-hw * 1.2, 0], [0, -hh * 1.2], [hw * 1.2, 0], [0, hh * 1.2]], 'rgba(10,25,8,0.22)'); // where it meets the ground
 
   // props that sit behind or beside the building
@@ -1473,14 +1545,16 @@ function buildingBody(c, typeId) {
   }
 }
 
-export function buildingSprite(typeId) {
+export function buildingSprite(typeId, cast = true) {
   const st = styleOf(typeId);
-  return sprite(`b:${typeId}`, st.hw + 30, st.h + st.roof + 40, st.hw * 0.5 + 22, (c) => buildingBody(c, typeId));
+  const reach = st.h + st.roof; // how far the shadow can stretch past the walls
+  return sprite(`b:${typeId}:${cast}`, st.hw + 30 + (cast ? reach : 0), st.h + st.roof + 40, st.hw * 0.5 + 22 + (cast ? reach * 0.4 : 0),
+    (c) => buildingBody(c, typeId, cast));
 }
 
 /** A finished building with its sails or saw at rest, for pictures outside the map. */
 export function drawBuildingStill(ctx, typeId) {
-  stamp(ctx, buildingSprite(typeId), 0, 0);
+  stamp(ctx, buildingSprite(typeId, false), 0, 0);
   const a = anchorsOf(typeId);
   if (typeId === 'mill') drawSails(ctx, a.sails[0], a.sails[1], false, Math.PI / 4 / 0.35);
   if (typeId === 'sawmill') drawSaw(ctx, a.saw[0], a.saw[1], false, 0);
