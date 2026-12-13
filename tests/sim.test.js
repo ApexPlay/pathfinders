@@ -1742,4 +1742,21 @@ section('Only hunters and foragers leave the border');
   }
 }
 
+section('Alerts know their place');
+{
+  const w = new World(20261212);
+  const hud = { world: w, me: 1, seen: new Map(), _state: Hud.prototype._state };
+  const at = (text) => Hud.prototype.alertTarget.call(hud, text);
+  check(at('The headquarters has forged a spare tool') === w.hq(), 'a forged tool points at the headquarters');
+  check(at('The enemy has pushed its border out').player === 2, 'a border push points at an enemy tower');
+  const spot = findSpot(w, 'woodcutter');
+  w.queue({ type: 'place', building: 'woodcutter', x: spot[0], y: spot[1] });
+  w.step();
+  const hut = w.buildings[w.buildings.length - 1];
+  hud.seen.set(hut.id, Hud.prototype._state.call(hud, hut));
+  check(at('Woodcutter finished') === null, 'nothing to point at before anything changes');
+  hut.constructed = true;
+  check(at('Woodcutter finished') === hut, 'a finished building is found');
+}
+
 finish('sim');

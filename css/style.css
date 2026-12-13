@@ -171,17 +171,22 @@ button.on { background: #3f7a3a; border-color: #7bd06f; }
   #stock { font-size: 13px; }
   #stock .sep { width: 10px; }
   button { font-size: 14px; padding: 0 10px; min-height: 42px; }
-  #build .tabs, #build .group { gap: 3px; }
-  #build .tab { min-height: 38px; padding: 0 8px; font-size: 13px; }
-  #build .group button[data-mode] { width: 56px; height: 56px; min-height: 56px; }
-  #build .group canvas { width: 49px; height: 49px; }
+  #build { gap: 3px; }
+  #build .group { gap: 3px; }
+  /* seven tabs and the hammer: two even rows of four */
+  #build .tabs { display: grid; grid-template-columns: repeat(4, 1fr); gap: 3px; }
+  #build .tab { min-height: 34px; padding: 0 4px; font-size: 12px; }
+  #build .tabs button[data-mode] { width: auto; height: 34px; min-height: 34px; }
+  #build .tabs canvas { width: 30px; height: 30px; }
+  #build .group button[data-mode] { width: 50px; height: 50px; min-height: 50px; }
+  #build .group canvas { width: 44px; height: 44px; }
   #message { font-size: 14px; }
   #info { font-size: 14px; }
 }
 
 @media (max-width: 360px) {
-  #build .group button[data-mode] { width: 50px; height: 50px; min-height: 50px; }
-  #build .group canvas { width: 44px; height: 44px; }
+  #build .group button[data-mode] { width: 46px; height: 46px; min-height: 46px; }
+  #build .group canvas { width: 40px; height: 40px; }
 }
 
 .noscript {
@@ -282,7 +287,7 @@ button.on { background: #3f7a3a; border-color: #7bd06f; }
 }
 #overview[hidden] { display: none; }
 #overview header { display: flex; justify-content: space-between; align-items: center; padding: 8px 8px 4px 14px; }
-#overviewbody { overflow: auto; padding: 0 12px 12px; font-size: 14px; touch-action: pan-y; }
+#overviewbody { overflow: auto; scrollbar-color: #5b6578 transparent; padding: 0 12px 12px; font-size: 14px; touch-action: pan-y; }
 #overview p { margin: 4px 0 8px; }
 #overview table { width: 100%; border-collapse: collapse; }
 #overview th { text-align: left; font-weight: 500; }
@@ -292,3 +297,15 @@ button.on { background: #3f7a3a; border-color: #7bd06f; }
 #overview tr.short th, #overview tr.short td, #overview em { color: #ff8a7a; font-style: normal; }
 #overview .kinds { display: flex; flex-direction: column; gap: 4px; margin-top: 10px; }
 #overview .kinds button { display: flex; justify-content: space-between; gap: 10px; align-items: center; min-height: 40px; font-size: 14px; }
+
+/* narrow screens: the goods get the full width, with the buttons in a row of their own */
+@media (max-width: 900px) {
+  #top { flex-wrap: wrap; gap: 4px; padding-left: calc(env(safe-area-inset-left) + 6px); padding-right: calc(env(safe-area-inset-right) + 6px); }
+  #stock { flex: 0 0 100%; min-width: 0; font-size: 12px; }
+  #top > button { flex: 1 1 0; min-width: 0; min-height: 36px; padding: 0 4px; }
+  #top > #waiting { flex: 0 0 100%; max-width: none; min-height: 30px; font-size: 12px; }
+  #stock .grp { flex-wrap: wrap; white-space: normal; gap: 5px; margin-right: 4px; padding: 0 5px; }
+  #stock .grp i { display: none; }
+  #stock .grp img, #stock > .it img { width: 20px; height: 20px; }
+  #stock .sep { width: 6px; }
+}
