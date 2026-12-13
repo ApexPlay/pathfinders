@@ -8,6 +8,7 @@ import { demolish, canDemolish, doomedBy } from '../js/sim/demolish.js';
 import { toWorld, toCell } from '../js/view/iso.js';
 import { GRASS, WATER, MOUNTAIN, COAL, IRON, COPPER, GOLD, GOLD_SEAMS, START_SEAMS } from '../js/sim/map.js';
 import { S, Settler, STEP_TICKS } from '../js/sim/settler.js';
+import { BUILDINGS, CAPACITY } from '../js/data.js';
 import { Wear, TREAD, MAX_WEAR, FADE_TICKS, FAINT, TRAIL, TRAIL_WEAR, FAINT_WEAR, SHADES } from '../js/sim/wear.js';
 
 let failures = 0;
@@ -839,7 +840,7 @@ console.log('Demolishing');
   check(worker.role === 'carrier' && mill.demolished && !w.buildingAt(mill.cell), 'the worker is a carrier and the building is gone');
   check(w.canPlace('sawmill', spot[0], spot[1]) !== 'Something is in the way', 'the ground is free again');
 
-  const planks = () => hq.stockOut.plank + w.settlers.filter((s) => s.carrying === 'plank').length;
+  const planks = () => hq.stockOut.plank + w.settlers.reduce((n, s) => n + s.held().filter((g) => g === 'plank').length, 0);
   const had = planks();
   const site = put('barracks');
   run(3);
@@ -913,6 +914,85 @@ console.log('Demolishing');
     && JSON.stringify(loaded.hq().stockOut) === JSON.stringify(a.hq().stockOut), 'a save with a demolition loads the same game');
 }
 
+console.log('Horses and camels');
+{
+  const walk = (mount) => {
+    const s = new Settler(0, 0);
+    s.mount = mount;
+    s.setPath(Array.from({ length: 70 }, (_, i) => i + 1));
+    let n = 0;
+    while (s.isMoving()) { s.advance(); n++; }
+    return n;
+  };
+  check(walk('horse') === 120 && walk('camel') === 168 && walk('') === 210, `70 cells: horse ${walk('horse')}, camel ${walk('camel')}, foot ${walk('')} ticks`);
+
+  // animals waiting at the headquarters are collected, then ridden
+  const w = new World(20261212);
+  const hq = w.hq();
+  hq.stockOut.horse = 1;
+  hq.stockOut.camel = 1;
+  for (let i = 0; i < ticks(30); i++) w.step();
+  const riders = w.settlers.filter((s) => s.player === 1 && s.mount);
+  check(riders.map((s) => s.mount).sort().join() === 'camel,horse' && hq.stockOut.horse === 0 && hq.stockOut.camel === 0, 'carriers collect a waiting horse and camel');
+
+  // a site gets planks and stone in one trip, and demolishing it loses nothing
+  const spot = findSpot(w, 'sawmill');
+  w.queue({ type: 'place', building: 'sawmill', x: spot[0], y: spot[1] });
+  const total = (g) => hq.stockOut[g] + w.settlers.reduce((n, s) => n + (s.player === 1 ? s.held().filter((h) => h === g).length : 0), 0);
+  const before = [total('plank'), total('stone')];
+  let mixed = null;
+  let biggest = 0;
+  for (let i = 0; i < ticks(20) && !mixed; i++) {
+    w.step();
+    for (const s of w.settlers) {
+      if (s.player !== 1 || s.state !== S.TO_DROP) continue;
+      biggest = Math.max(biggest, s.jobGoods.length - CAPACITY[s.mount]);
+      if (new Set(s.jobGoods).size > 1) mixed = s;
+    }
+  }
+  check(!!mixed && biggest <= 0, 'a rider takes planks and stone together, within its room');
+  const site = w.buildings[w.buildings.length - 1];
+  demolish(w, site.id);
+  check(total('plank') === before[0] && total('stone') === before[1], 'demolishing mid-delivery returns the whole load');
+  check(Object.values(hq.reservedOut).every((n) => n === 0), 'and nothing is left reserved');
+
+  // a rider who takes a job hands the animal back
+  for (const s of w.settlers) if (s.player === 1 && !s.mount && s.role === 'carrier') s.retired = true;
+  const hut = findSpot(w, 'woodcutter');
+  w.queue({ type: 'place', building: 'woodcutter', x: hut[0], y: hut[1] });
+  const animals = () => (hq.stockOut.horse || 0) + (hq.stockOut.camel || 0) + w.settlers.filter((s) => !s.retired && s.player === 1 && s.mount).length;
+  let kept = true;
+  for (let i = 0; i < ticks(90); i++) { w.step(); if (animals() !== 2) kept = false; }
+  check(w.buildings[w.buildings.length - 1].workerId >= 0 && kept, 'a rider can become a worker, and no animal is lost');
+}
+
+console.log('Stables (10 minutes)');
+{
+  const w = new World(20261212);
+  const hq = w.hq();
+  hq.stockOut.grain = 40;
+  for (const t of ['horse_stable', 'camel_stable']) {
+    const spot = findSpot(w, t);
+    w.queue({ type: 'place', building: t, x: spot[0], y: spot[1] });
+    w.step();
+  }
+  for (let i = 0; i < ticks(10 * 60); i++) w.step();
+  const riding = (kind) => w.settlers.filter((s) => s.player === 1 && s.mount === kind).length;
+  check(riding('horse') > 0 && riding('camel') > 0, `stables put carriers on ${riding('horse')} horses and ${riding('camel')} camels`);
+  check(BUILDINGS.horse_stable.input.grain === 2 && (w.stats.horse + w.stats.camel) * 2 <= 40, 'each animal costs 2 grain');
+
+  // the enemy gets there too
+  const e = new World(20261212);
+  for (let i = 0; i < ticks(30 * 60) && !e.result; i++) e.step();
+  const theirs = e.buildings.filter((x) => x.player === 2 && x.typeId.endsWith('_stable'));
+  console.log(`    enemy after 30 minutes: ${theirs.map((x) => x.typeId).join(', ') || 'no stable'}; ${e.enemyStats.horse || 0} horses, ${e.enemyStats.camel || 0} camels bred`);
+  check(theirs.length === 2, 'the enemy builds both stables');
+  check(e.enemyStats.horse > 0 && e.enemyStats.camel > 0, 'and both get grain, beside its mill');
+  const loaded = loadSave(JSON.parse(JSON.stringify(makeSave(e))));
+  const mounts = (x) => x.settlers.map((s) => `${s.cell}:${s.mount}`).join();
+  check(mounts(loaded) === mounts(e) && mounts(e).includes('camel'), 'riders survive saving and loading');
+}
+
 console.log('Determinism and saving');
 {
   const a = buildTown(777);
@@ -932,7 +1012,7 @@ console.log('Saving with paths, mid-walk');
 {
   const state = (w) => JSON.stringify([w.tick, w.stats, w.hq().stockOut, Array.from(w.wear.value),
     Array.from(w.map.trees), Array.from(w.map.fields),
-    w.settlers.map((s) => [s.cell, s.toCell, s.progress, s.pace, s.state, s.carrying, s.path])]);
+    w.settlers.map((s) => [s.cell, s.toCell, s.progress, s.pace, s.state, s.carrying, s.mount, s.jobGoods, s.path])]);
   const a = buildTown(20261212);
   for (const t of ['farm', 'mill']) {
     const spot = findSpot(a, t);
@@ -940,7 +1020,7 @@ console.log('Saving with paths, mid-walk');
     a.step();
   }
   for (let i = 0; i < ticks(4 * 60); i++) a.step();
-  const midWalk = (w) => w.settlers.some((s) => s.isMoving() && s.progress > 0 && s.role === 'carrier' && s.pace > 4);
+  const midWalk = (w) => w.settlers.some((s) => s.isMoving() && s.progress > 0 && s.role === 'carrier' && s.pace > 16);
   for (let i = 0; i < ticks(120) && !midWalk(a); i++) a.step();
   check(midWalk(a), 'a carrier is partway along a step on a path');
   const b = loadSave(JSON.parse(JSON.stringify(makeSave(a))));

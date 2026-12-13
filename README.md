@@ -53,6 +53,12 @@ maps, text and interface. Never use or trace assets from the original games.
 - Carriers move goods between buildings. Anything left over goes to the nearest
   Storage with room, or else to the headquarters. Goods come out of a
   Storage only when nowhere else has them.
+- **Horses and camels:** a **Horse Stable** or **Camel Stable** turns 2 grain
+  into an animal (they pause while 6 of that kind are waiting). A free carrier
+  walks to the headquarters to collect it and stays mounted. A horse rider is 75%
+  faster and takes 2 items a trip; a camel rider is 25% faster and takes 3. One
+  trip goes from one building to one building, and can mix goods. A rider who
+  has to take up a job gives the animal back. The enemy breeds them too.
 - **Worn paths:** you don't build roads. Dirt trails wear in where settlers walk
   often and grow over again when they fall out of use. Carriers are quicker on
   them (25% on a faint path, 50% on a trail), and everyone leans towards using

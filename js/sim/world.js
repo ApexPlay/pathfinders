@@ -5,12 +5,13 @@
 // Each tick:
 //   1. apply queued commands (player actions)
 //   2. buildings build, produce, or send their worker out
-//   3. idle carriers become workers for buildings that need one
+//   3. idle carriers become workers for buildings that need one, and others
+//      go to collect any horse or camel waiting at the headquarters
 //   4. the dispatcher hands out deliveries (every 3rd tick)
 //   5. settlers take a step and act when they arrive, wearing in the ground
 //   6. the headquarters occasionally adds a new carrier
 //   7. unused paths slowly grow over
-import { BUILDINGS, GOODS, FOODS, BREAD_DIG_TIME, TOOLS, COPPER_TOOL_TIME, needsTool, recipesOf, troopOf, isTroop } from '../data.js';
+import { BUILDINGS, GOODS, FOODS, BREAD_DIG_TIME, TOOLS, COPPER_TOOL_TIME, needsTool, recipesOf, troopOf, staysAtHq, MOUNTS } from '../data.js';
 import { Rng } from './rng.js';
 import { GameMap, MOUNTAIN } from './map.js';
 import { Pathfinder } from './pathfinding.js';
@@ -95,7 +96,7 @@ export class World {
   /** Where a building's surplus goes: the nearest Storage with room, or else the headquarters. */
   storeFor(b, good) {
     let best = this.hq(b.player);
-    if (isTroop(good)) return best;
+    if (staysAtHq(good)) return best;
     let bestD = Infinity;
     for (const store of this.stores(b.player)) {
       if (store.room() <= 0) continue;
@@ -115,7 +116,7 @@ export class World {
 
   /** The store to use a good from: the headquarters first, a Storage only if it has none. */
   sourceOf(good, player = 1) {
-    const stores = isTroop(good) ? [] : this.stores(player);
+    const stores = staysAtHq(good) ? [] : this.stores(player);
     return [this.hq(player), ...stores].find((b) => b.availableOut(good) > 0) || null;
   }
 
@@ -148,6 +149,7 @@ export class World {
     for (const player of [1, 2]) this._forgeSpareTool(player);
     if (this.enemy && !this.result) updateEnemyTown(this);
     this._assignWorkers();
+    for (const player of [1, 2]) this._assignMounts(player);
     if (this.tick % 3 === 0) runDispatcher(this);
     this._updateSettlers();
     this._spawnCarriers();
@@ -434,7 +436,8 @@ export class World {
       let bestD = Infinity;
       for (const s of this.settlers) {
         if (s.role !== 'carrier' || s.player !== b.player || s.retired || s.state !== S.IDLE || s.isMoving()) continue;
-        const d = this.dist2(s.cell, b.door);
+        // riders stay carriers unless there is nobody on foot
+        const d = this.dist2(s.cell, b.door) + (s.mount ? 1e9 : 0);
         if (d < bestD) {
           bestD = d;
           best = s;
@@ -444,6 +447,7 @@ export class World {
       const p = this.paths.find(best.cell, b.door);
       if (p === null) continue;
       if (src) add(src.stockOut, good, -1);
+      this._dismount(best);
       best.tool = b.needs === 'tool' ? good : '';
       best.role = b.def.worker;
       best.home = b.id;
@@ -451,6 +455,42 @@ export class World {
       best.setPath(p);
       b.workerId = best.id;
     }
+  }
+
+  /** Sends the nearest carrier on foot to the headquarters for each animal waiting there. */
+  _assignMounts(player) {
+    const hq = this.hq(player);
+    if (!hq) return;
+    for (;;) {
+      // whichever kind there are most of goes first
+      const kind = MOUNTS.reduce((a, b) => (hq.availableOut(b) > hq.availableOut(a) ? b : a));
+      if (hq.availableOut(kind) <= 0) return;
+      const walkers = this.idleCarriers(player).filter((s) => !s.mount)
+        .sort((p, q) => this.dist2(p.cell, hq.door) - this.dist2(q.cell, hq.door));
+      const s = walkers[0];
+      const p = s ? this.paths.find(s.cell, hq.door) : null;
+      if (p === null) return;
+      add(hq.reservedOut, kind, 1);
+      s.jobGoods = [kind];
+      s.state = S.TO_MOUNT;
+      s.setPath(p);
+    }
+  }
+
+  _mount(s) {
+    const hq = this.hq(s.player);
+    const [kind] = s.jobGoods;
+    add(hq.reservedOut, kind, -1);
+    add(hq.stockOut, kind, -1);
+    s.mount = kind;
+    this._clearJob(s);
+  }
+
+  /** A rider taking up other work hands the animal back to the headquarters. */
+  _dismount(s) {
+    if (!s.mount) return;
+    add(this.hq(s.player).stockOut, s.mount, 1);
+    s.mount = '';
   }
 
   _sendWorkerOut(b) {
@@ -562,6 +602,9 @@ export class World {
         case S.TO_DROP:
           this._drop(s);
           break;
+        case S.TO_MOUNT:
+          this._mount(s);
+          break;
         case S.ATTACKING:
           arrive(this, s);
           break;
@@ -603,36 +646,39 @@ export class World {
   _pickUp(s) {
     const src = this.buildings[s.jobFrom];
     const dst = this.buildings[s.jobTo];
-    const good = s.jobGood;
     const p = this.paths.find(s.cell, dst.door);
-    if (p === null || cnt(src.stockOut, good) <= 0) {
+    const load = [];
+    for (const good of s.jobGoods) {
       add(src.reservedOut, good, -1);
-      add(dst.incoming, good, -1);
+      if (p !== null && cnt(src.stockOut, good) > 0) {
+        add(src.stockOut, good, -1);
+        load.push(good);
+      } else add(dst.incoming, good, -1);
+    }
+    if (load.length === 0) {
       this._clearJob(s);
       return;
     }
-    add(src.stockOut, good, -1);
-    add(src.reservedOut, good, -1);
-    s.carrying = good;
+    s.jobGoods = load;
     s.state = S.TO_DROP;
     s.setPath(p);
   }
 
   _drop(s) {
     const dst = this.buildings[s.jobTo];
-    const good = s.jobGood;
-    add(dst.incoming, good, -1);
-    if (!dst.constructed) add(dst.delivered, good, 1);
-    else if (dst.isStorage) add(dst.stockOut, good, 1);
-    else add(dst.stockIn, good, 1);
-    s.carrying = '';
+    for (const good of s.jobGoods) {
+      add(dst.incoming, good, -1);
+      if (!dst.constructed) add(dst.delivered, good, 1);
+      else if (dst.isStorage) add(dst.stockOut, good, 1);
+      else add(dst.stockIn, good, 1);
+    }
     this._clearJob(s);
   }
 
   _clearJob(s) {
     s.jobFrom = -1;
     s.jobTo = -1;
-    s.jobGood = '';
+    s.jobGoods = [];
     s.state = S.IDLE;
   }
 

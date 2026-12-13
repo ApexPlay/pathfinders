@@ -123,6 +123,14 @@ export const BUILDINGS = {
   watchtower: {
     name: 'Watchtower', kind: 'watch', cost: { plank: 4, stone: 4 }, worker: 'archer', capacity: 2, range: 6,
   },
+  horse_stable: {
+    name: 'Horse Stable', kind: 'convert', cost: { plank: 3, stone: 2 }, worker: 'stablehand',
+    input: { grain: 2 }, output: 'horse', workTicks: 150, hqLimit: 6,
+  },
+  camel_stable: {
+    name: 'Camel Stable', kind: 'convert', cost: { plank: 3, stone: 2 }, worker: 'stablehand',
+    input: { grain: 2 }, output: 'camel', workTicks: 150, hqLimit: 6,
+  },
   // The enemy's base. Not buildable; the game places it on the far side of the island.
   stronghold: { name: 'Enemy Stronghold', kind: 'storage', placeable: false, cost: {}, territory: 9 },
 };
@@ -148,7 +156,14 @@ export const GOODS = {
   sword: { name: 'Swords', start: 0 },
   soldier: { name: 'Soldiers', start: 4 },
   archer: { name: 'Archers', start: 0 },
+  horse: { name: 'Horses', start: 0 },
+  camel: { name: 'Camels', start: 0 },
 };
+
+// Animals a carrier can ride, and how many goods a carrier takes per trip.
+// (How fast each one goes is in sim/settler.js.)
+export const MOUNTS = ['horse', 'camel'];
+export const CAPACITY = { '': 1, horse: 2, camel: 3 }; // '' = on foot
 
 // What miners and new settlers can eat, in the order it is reached for.
 export const FOODS = ['bread', 'meat', 'fish'];
@@ -169,6 +184,10 @@ export const recipesOf = (def) => def.recipes
 // Troops are trained people: they are kept at the headquarters, never in a Storage.
 export const TROOPS = ['soldier', 'archer'];
 export const isTroop = (good) => TROOPS.includes(good);
+
+// Troops and riding animals are kept at the headquarters only, and never lose
+// any of their number when a building is demolished.
+export const staysAtHq = (good) => isTroop(good) || MOUNTS.includes(good);
 
 /** The troop that mans a building of this kind, or '' for an ordinary building. */
 export const troopOf = (def) => (def.kind === 'military' ? 'soldier' : def.kind === 'watch' ? 'archer' : '');
