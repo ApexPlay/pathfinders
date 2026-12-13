@@ -2,7 +2,7 @@
 // shown as it looks on the map, with a badge for what it makes so that similar
 // houses (the two mines, say) can be told apart at a glance.
 import { BUILDINGS } from '../data.js';
-import { circle, drawBuildingStill, drawGood, drawTree, line, poly } from '../view/art.js';
+import { circle, ellipse, drawBuildingStill, drawGood, drawTree, line, poly, rect } from '../view/art.js';
 
 export const ICON_SIZE = 144; // backing pixels; the CSS decides the size on screen
 
@@ -36,6 +36,36 @@ const goodPictures = new Map();
 export function goodIcon(good) {
   if (!goodPictures.has(good)) goodPictures.set(good, cutOut((c) => drawGood(c, 0, 0, good)).toDataURL());
   return goodPictures.get(good);
+}
+
+const PICTURES = {
+  // a settler: head, tunic, arms
+  settler(c) {
+    line(c, -5, -9, -8, -1, '#d9a87c', 2.4);
+    line(c, 5, -9, 8, -1, '#d9a87c', 2.4);
+    poly(c, [[-5.5, -10], [5.5, -10], [7, 3], [-7, 3]], '#3f7fb0');
+    poly(c, [[-5.5, -10], [-1, -10], [-2.4, 3], [-7, 3]], '#5a9ccb');
+    ellipse(c, 0, 3, 7, 1.2, '#8a5a2e');
+    circle(c, 0, -15, 4.6, '#f0c4a0');
+    ellipse(c, 0, -18, 4.8, 2.2, '#5a3a1e');
+  },
+  // an anvil with a glowing spark, for a tool being forged
+  forge(c) {
+    poly(c, [[-9, -4], [9, -4], [6, 0], [3, 0], [4.5, 6], [-4.5, 6], [-3, 0], [-6, 0]], '#7c8494');
+    poly(c, [[-9, -4], [-15, -3], [-9, -1]], '#7c8494');
+    poly(c, [[-9, -4], [9, -4], [9, -2.6], [-9, -2.6]], '#aeb6c4');
+    rect(c, -7, 6, 14, 2.6, '#4c5260');
+    circle(c, 0, -8, 2.4, '#ffb020');
+    line(c, 0, -13, 0, -10.5, '#ffd060', 1.2);
+    line(c, -5, -11, -3.2, -9.6, '#ffd060', 1.2);
+    line(c, 5, -11, 3.2, -9.6, '#ffd060', 1.2);
+  },
+};
+
+/** A small picture used by the stock bar for things that aren't goods ('settler', 'forge'), as an image address. */
+export function pictureIcon(name) {
+  if (!goodPictures.has(name)) goodPictures.set(name, cutOut(PICTURES[name]).toDataURL());
+  return goodPictures.get(name);
 }
 
 /** Draws `img` as large as fits in the box, centred. */

@@ -6,7 +6,7 @@ import { S } from '../sim/settler.js';
 import { canDemolish, doomedBy } from '../sim/demolish.js';
 import { awayFrom } from '../sim/military.js';
 import { TICKS_PER_SECOND, SPARE_TOOL_TICKS } from '../sim/world.js';
-import { buildIcon, goodIcon } from './icons.js';
+import { buildIcon, goodIcon, pictureIcon } from './icons.js';
 
 const SPEEDS = [1, 2, 4];
 // The build bar, in the order a town usually grows. Within a group, buildings
@@ -403,8 +403,8 @@ export class Hud {
     const secs = Math.floor(w.tick / TICKS_PER_SECOND);
     const clock = `${Math.floor(secs / 60)}:${String(secs % 60).padStart(2, '0')}`;
     const percent = this.forging();
-    const forge = percent === null ? '' : `<span class="sep"></span><b>Forging a tool</b> ${percent}%`;
-    const html = `${goods}${forge}<span class="sep"></span><b>Settlers</b> ${w.population(me)}/${w.maxSettlers(me)} (${w.idleCarriers(me).length} free)<span class="sep"></span>${clock}`;
+    const forge = percent === null ? '' : `<span class="sep"></span><span class="it" data-tip="Forging a tool"><img src="${pictureIcon('forge')}" alt="Forging a tool">${percent}%</span>`;
+    const html = `${goods}${forge}<span class="sep"></span><span class="it" data-tip="Settlers: ${w.population(me)} of ${w.maxSettlers(me)}, ${w.idleCarriers(me).length} free"><img src="${pictureIcon('settler')}" alt="Settlers">${w.population(me)}/${w.maxSettlers(me)} <small>(${w.idleCarriers(me).length} free)</small></span><span class="sep"></span>${clock}`;
     if (html !== this.stockHtml) { this.stockHtml = html; this.stock.innerHTML = html; } // leave it alone when nothing changed, so a tip stays put
     this.info.textContent = this.selected ? this.describe(this.selected) : this.hint();
   }
