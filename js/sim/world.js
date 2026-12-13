@@ -31,12 +31,23 @@ const BASE_SETTLERS = 40; // the cap before any House is built; each finished Ho
 const FREE_SETTLERS = 14; // beyond this, every new settler eats one food
 const SPAWN_EVERY = 60;
 export const REGROW_TICKS = 1200; // a picked wild plant is ripe again after 2 minutes
+export const COOP_SIZE = 54; // three towns need a bigger island
 export const SPARE_TOOL_TICKS = 1200; // with no tool anywhere, the headquarters forges one in 2 minutes
 
 export class World {
-  constructor(seed = 20261212, { width = 48, height = 48, versus = false } = {}) {
+  /**
+   * Three ways to play: you against the computer (player 2); `versus`, two people (1 and 2)
+   * and no computer; `coop`, two allies (1 and 3) against the computer (2).
+   * `hard` makes the computer stronger.
+   */
+  constructor(seed = 20261212, { versus = false, coop = false, hard = false, width = coop && !versus ? COOP_SIZE : 48, height = width } = {}) {
     this.seed = seed >>> 0;
     this.versus = versus;       // two people, and no computer player
+    this.coop = coop && !versus; // two people on one side, against the computer
+    this.hard = !!hard && !versus;
+    this.humans = versus ? [1, 2] : this.coop ? [1, 3] : [1]; // the players people give orders for
+    this.players = this.coop ? [1, 2, 3] : [1, 2];           // every side with a town
+    this.out = [false, false, false, false];                  // a player whose headquarters has fallen
     this.viewer = 1;            // whose news is collected in `messages`; the game never depends on it
     this.rng = new Rng(this.seed ^ 0x9e3779b9);
     this.map = new GameMap(width, height);
@@ -57,7 +68,8 @@ export class World {
     this.shots = [];            // arrows loosed since the view last looked
     this.stats = {};            // good -> total produced by player 1
     this.enemyStats = {};       // ... and by the enemy
-    this.hqIds = [-1, -1, -1];  // headquarters of each player (1 = you, 2 = the enemy)
+    this.allyStats = {};        // ... and by player 3, your ally
+    this.hqIds = [-1, -1, -1, -1]; // headquarters of each player (1 = you, 2 = the enemy, 3 = your ally)
     this.enemy = null;          // set by placeEnemy: { hqId, raids, nextRaid, nextBuild }
     this.result = '';           // '', 'won' or 'lost'
     this.fieldTimers = new Map(); // cell -> ticks until the crop is ripe
@@ -73,10 +85,18 @@ export class World {
       this.map.prepareStart(rival, this.rng);
       // neither player always gets the middle of the island
       if (this.rng.next() < 0.5) [start, rival] = [rival, start];
+    } else if (this.coop) {
+      // the two allies side by side, the computer as far from both as it can be
+      const door = (cell) => cell + width + 1;
+      rival = this.map.findAlly(start, (cell) => this.paths.find(door(start), door(cell)) !== null);
+      if (rival < 0) throw new Error('No room for two on this island');
+      this.map.prepareStart(rival, this.rng);
+      if (this.rng.next() < 0.5) [start, rival] = [rival, start];
     }
     this.hqId = this._addHeadquarters(1, start).id;
     if (versus) this._addHeadquarters(2, rival);
-    else placeEnemy(this);
+    if (this.coop) this._addHeadquarters(3, rival);
+    if (!versus) placeEnemy(this);
     const startOf = (player) => {
       const hq = this.hq(player);
       return {
@@ -85,7 +105,7 @@ export class World {
         reachable: (cell) => this.paths.find(hq.door, cell) !== null,
       };
     };
-    const starts = (versus ? [1, 2] : [1]).map(startOf);
+    const starts = this.humans.map(startOf);
     this.map.placeDeposits(this.seed, starts);
     if (this.enemy) {
       const theirs = this.buildings[this.enemy.hqId];
@@ -113,8 +133,15 @@ export class World {
 
   get width() { return this.map.width; }
   hq(player = 1) { return this.buildings[this.hqIds[player]]; }
-  isHq(b) { return b.id === this.hqIds[1] || b.id === this.hqIds[2]; }
-  statsOf(player) { return player === 1 ? this.stats : this.enemyStats; }
+  isHq(b) { return this.hqIds.includes(b.id); }
+  statsOf(player) { return player === 1 ? this.stats : player === 3 ? this.allyStats : this.enemyStats; }
+  /** Allies share a team: players 1 and 3 when two play together against the computer. */
+  teamOf(player) { return this.coop && player === 3 ? 1 : player; }
+  foes(a, b) { return this.teamOf(a) !== this.teamOf(b); }
+  /** Your ally, if you have one, or 0. */
+  allyOf(player) { return !this.coop ? 0 : player === 1 ? 3 : player === 3 ? 1 : 0; }
+  /** The people's headquarters still standing. */
+  humansLeft() { return this.humans.filter((p) => !this.out[p]); }
   /** News is only for the player concerned: what happens in the other town is not announced. */
   say(player, text) { if (player === this.viewer) this.messages.push(text); }
 
@@ -177,10 +204,10 @@ export class World {
     this._updateBuildings();
     this._growFields();
     this._growPlants();
-    for (const player of [1, 2]) this._forgeSpareTool(player);
+    for (const player of this.players) if (!this.out[player]) this._forgeSpareTool(player);
     if (this.enemy && !this.result) updateEnemyTown(this);
     this._assignWorkers();
-    for (const player of [1, 2]) this._assignMounts(player);
+    for (const player of this.players) if (!this.out[player]) this._assignMounts(player);
     if (this.tick % 3 === 0) runDispatcher(this);
     this._updateSettlers();
     this._spawnCarriers();
@@ -218,7 +245,8 @@ export class World {
       this.history.push({ t: this.tick, c });
       const player = c.player || 1;
       let err = '';
-      if (c.type === 'place') err = this.place(c.building, c.x, c.y, player);
+      if (this.out[player]) err = 'Your headquarters has fallen. You can only watch now.';
+      else if (c.type === 'place') err = this.place(c.building, c.x, c.y, player);
       else if (c.type === 'attack') err = attack(this, c.target, c.count, player);
       else if (c.type === 'demolish') err = demolish(this, c.id, player);
       else if (c.type === 'reinforce') err = reinforce(this, c.id, player);
@@ -318,7 +346,7 @@ export class World {
 
   _spawnCarriers() {
     if (this.tick % SPAWN_EVERY !== 0) return;
-    for (const player of [1, 2]) this._spawnCarrier(player);
+    for (const player of this.players) if (!this.out[player]) this._spawnCarrier(player);
   }
 
   _spawnCarrier(player) {

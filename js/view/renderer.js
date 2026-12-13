@@ -16,6 +16,7 @@ import { sprite, stamp } from './sprites.js';
 
 const BORDER_C = [0.86, 0.18, 0.14];
 const ENEMY_BORDER_C = [0.24, 0.36, 0.9];
+const ALLY_BORDER_C = [0.2, 0.7, 0.28]; // player 3, an ally in a game against the computer
 export const BACKGROUND = art.css(DEEP_WATER);
 
 const TREE = 0;
@@ -243,6 +244,8 @@ export class Renderer {
     const border = new Path2D();
     const enemyBorder = new Path2D();
     const enemyTint = new Path2D();
+    const allyBorder = new Path2D();
+    const allyTint = new Path2D();
     const posts = [];
     for (let y = 0; y < map.height; y++) {
       for (let x = 0; x < map.width; x++) {
@@ -254,7 +257,7 @@ export class Renderer {
         const bottom = [p.x, p.y + TILE_H / 2];
         const left = [p.x - TILE_W / 2, p.y];
         if (map.isGrass(x, y)) {
-          const t = who === 1 ? tint : enemyTint;
+          const t = who === 1 ? tint : who === 3 ? allyTint : enemyTint;
           t.moveTo(top[0], top[1]);
           t.lineTo(right[0], right[1]);
           t.lineTo(bottom[0], bottom[1]);
@@ -264,7 +267,7 @@ export class Renderer {
         const edges = [[-1, 0, left, top], [0, -1, top, right], [1, 0, right, bottom], [0, 1, bottom, left]];
         for (const [dx, dy, a, b] of edges) {
           if (terr.ownerAt(x + dx, y + dy) === who) continue;
-          const path = who === 1 ? border : enemyBorder;
+          const path = who === 1 ? border : who === 3 ? allyBorder : enemyBorder;
           path.moveTo(a[0], a[1]);
           path.lineTo(b[0], b[1]);
           posts.push([(a[0] + b[0]) / 2, (a[1] + b[1]) / 2 + 1, who]);
@@ -275,6 +278,8 @@ export class Renderer {
     this.tintPath = tint;
     this.enemyTintPath = enemyTint;
     this.enemyBorderPath = enemyBorder;
+    this.allyTintPath = allyTint;
+    this.allyBorderPath = allyBorder;
     this.borderPath = border;
     this.posts = posts;
     this.territoryVersion = terr.version;
@@ -292,11 +297,16 @@ export class Renderer {
     ctx.fill(this.enemyTintPath);
     ctx.strokeStyle = art.css(ENEMY_BORDER_C, 0.55);
     ctx.stroke(this.enemyBorderPath);
+    ctx.fillStyle = 'rgba(120,230,130,0.09)';
+    ctx.fill(this.allyTintPath);
+    ctx.strokeStyle = art.css(ALLY_BORDER_C, 0.55);
+    ctx.stroke(this.allyBorderPath);
     const spr = sprite('post', 10, 14, 5, postBody);
     const sprE = sprite('post2', 10, 14, 5, (c) => postBody(c, ENEMY_BORDER_C));
+    const sprA = sprite('post3', 10, 14, 5, (c) => postBody(c, ALLY_BORDER_C));
     for (const [x, y, who] of this.posts) {
       if (x < view.x0 || x > view.x1 || y < view.y0 || y > view.y1) continue;
-      stamp(ctx, who === 1 ? spr : sprE, x, y);
+      stamp(ctx, who === 1 ? spr : who === 3 ? sprA : sprE, x, y);
     }
   }
 

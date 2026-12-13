@@ -511,6 +511,172 @@ section('Two players');
   check(v.result === 'won', 'and the other way round');
 }
 
+section('Two players against the computer');
+{
+  const { ALLY_NEAR, ALLY_FAR } = await import('../js/sim/map.js');
+  const seamsFor = (w, player) => ['coal_mine', 'iron_mine', 'copper_mine'].every((type) => {
+    let n = 0;
+    for (let y = 0; y < w.map.height; y++) for (let x = 0; x < w.map.width; x++) if (!w.canPlace(type, x, y, player)) n++;
+    return n >= START_SEAMS;
+  });
+  let fair = true;
+  let why = '';
+  for (let seed = 1; seed <= 40; seed++) {
+    const w = new World(seed, { coop: true });
+    const d = (a, b) => Math.sqrt(w.dist2(w.hq(a).cell, w.hq(b).cell));
+    const ok = w.enemy && w.hq(2).typeId === 'stronghold'
+      && JSON.stringify(w.hq(1).stockOut) === JSON.stringify(w.hq(3).stockOut)
+      && d(1, 3) >= ALLY_NEAR && d(1, 3) <= ALLY_FAR + 1 && d(1, 2) >= 16 && d(3, 2) >= 16
+      && w.population(1) === w.population(3) && seamsFor(w, 1) && seamsFor(w, 3);
+    if (!ok && !why) why = ` (seed ${seed})`;
+    if (!ok) fair = false;
+  }
+  check(fair, `two allies start side by side with the same goods and every ore, the computer far from both${why}`);
+
+  const w = new World(3, { coop: true });
+  check(w.teamOf(1) === w.teamOf(3) && w.foes(1, 2) && w.foes(3, 2) && !w.foes(1, 3), 'players 1 and 3 are one team against player 2');
+  w.hq(1).stockOut.soldier = 5;
+  w.queue({ type: 'attack', target: w.hqIds[3], count: 5, player: 1 });
+  w.step();
+  check(w.hq(1).stockOut.soldier === 5 && !w.settlers.some((s) => s.role === 'soldier' && !s.retired), 'allies cannot attack each other');
+  const spotFor = (wd, player, type = 'woodcutter') => {
+    const hq = wd.hq(player);
+    for (let r = 3; r < 9; r++) for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) if (!wd.canPlace(type, hq.x + dx, hq.y + dy, player)) return [hq.x + dx, hq.y + dy];
+    return null;
+  };
+  const [ax, ay] = spotFor(w, 3);
+  check(w.canPlace('woodcutter', ax, ay, 1) === 'Outside your territory', "and neither can build on the other's land");
+  w.queue({ type: 'place', building: 'woodcutter', x: ax, y: ay, player: 3 });
+  for (let i = 0; i < ticks(120); i++) w.step();
+  const cutter = w.buildings.find((b) => b.player === 3 && b.typeId === 'woodcutter');
+  check(cutter && cutter.constructed && w.allyStats.log > 0 && !w.stats.log, "the ally's town runs on its own, and counts its own goods");
+
+  // archers leave an ally's soldiers alone, and sorties do not go out for them
+  const v = new World(3, { coop: true });
+  v.enemy.nextRaid = Infinity;
+  const watch = v._addBuilding('watchtower', v.map.idx(v.hq(1).x + 3, v.hq(1).y + 3));
+  Object.assign(watch, { player: 1, constructed: true, claimed: true, garrison: [2, 2] });
+  // the ally's soldier stands right by the tower, nearer than the enemy
+  const friend = v._spawn(watch.door, 3);
+  Object.assign(friend, { role: 'soldier', hp: 3 });
+  const foe = v._spawn(v.hq(1).door, 2);
+  Object.assign(foe, { role: 'soldier', hp: 30, state: S.FIGHTING, target: v.hqIds[1] });
+  for (let i = 0; i < 40; i++) v.step();
+  check(friend.hp === 3 && foe.hp < 30, "watchtower archers shoot the computer's soldiers but not an ally's");
+  const post = v._addBuilding('guard_tower', v.map.idx(v.hq(1).x - 4, v.hq(1).y + 2));
+  Object.assign(post, { player: 1, constructed: true, claimed: true, garrison: [4, 4, 4] });
+  const passing = v._spawn(post.door, 3);
+  Object.assign(passing, { role: 'soldier', hp: 3, state: S.ATTACKING, target: v.hqIds[2] });
+  passing.setPath(v.paths.find(passing.cell, v.hq(2).door));
+  for (let i = 0; i < 10; i++) v.step();
+  check(post.garrison.length === 3, "a guard tower does not send its soldiers out against an ally's marching by");
+
+  // the computer's raids find the ally too
+  const r = new World(3, { coop: true });
+  const tower = (player, n) => {
+    const hq = r.hq(player);
+    const b = r._addBuilding('guard_tower', r.map.idx(hq.x + 4, hq.y - 3));
+    Object.assign(b, { player, constructed: true, claimed: true, garrison: new Array(n).fill(4) });
+    return b;
+  };
+  tower(1, 3);
+  const weak = tower(3, 1);
+  check(raidTarget(r) === weak, "a raid picks the weakest tower of either ally");
+
+  // one headquarters falls: that player is out, the other plays on; both fall: defeat
+  const k = new World(5, { coop: true });
+  k.enemy.nextRaid = Infinity;
+  const [kx, ky] = spotFor(k, 3);
+  k.queue({ type: 'place', building: 'woodcutter', x: kx, y: ky, player: 3 });
+  k.step();
+  const attackHq = (player) => {
+    const hq = k.hq(player);
+    hq.garrison = [];
+    hq.stockOut.soldier = 0;
+    for (let n = 0; n < 6; n++) {
+      const s = k._spawn(hq.door, 2);
+      Object.assign(s, { role: 'soldier', hp: 3, state: S.FIGHTING, target: hq.id });
+    }
+    for (let i = 0; i < ticks(30) && !k.out[player] && !k.result; i++) k.step();
+  };
+  attackHq(3);
+  const left3 = k.buildings.filter((b) => b.player === 3 && !b.demolished).length;
+  check(k.out[3] && !k.result && left3 === 0 && k.population(3) === 0 && k.territory.ownedCount(3) === 0, "an ally whose headquarters falls is out: town, settlers and land gone");
+  const before = k.buildings.length;
+  const [px, py] = spotFor(k, 1);
+  k.queue({ type: 'place', building: 'woodcutter', x: px, y: py, player: 3 });
+  k.step();
+  check(k.buildings.length === before, 'and can give no more orders');
+  for (let i = 0; i < ticks(30); i++) k.step();
+  check(!k.result && k.population(1) > 0, 'while the other ally plays on');
+  attackHq(1);
+  check(k.result === 'lost', 'when both headquarters have fallen, the allies have lost');
+
+  // either ally can take the stronghold, and then both have won
+  const t = new World(5, { coop: true });
+  t.enemy.nextRaid = Infinity;
+  t.hq(2).garrison = [];
+  t.hq(2).stockOut.soldier = 0;
+  t.hq(3).stockOut.soldier = 10;
+  t.queue({ type: 'attack', target: t.hqIds[2], count: 10, player: 3 });
+  for (let i = 0; i < ticks(300) && !t.result; i++) t.step();
+  check(t.result === 'won', 'the ally can capture the stronghold and win for both');
+
+  // over the wire: the guest plays player 3, and the computer runs the same in both games
+  const wire = { toHost: [], toGuest: [] };
+  const host = new Match(new World(8, { coop: true }), 1, (m) => wire.toGuest.push(JSON.stringify(m)));
+  const guest = new Match(new World(8, { coop: true }), 3, (m) => wire.toHost.push(JSON.stringify(m)));
+  guest.world.viewer = 3;
+  const mine = spotFor(host.world, 1);
+  const theirs = spotFor(guest.world, 3);
+  host.order({ type: 'place', building: 'woodcutter', x: mine[0], y: mine[1] });
+  guest.order({ type: 'place', building: 'woodcutter', x: theirs[0], y: theirs[1] });
+  for (let i = 0; i < 6000; i++) {
+    host.step();
+    if (i % 3 === 0) host.flush();
+    if (i % 5 === 0) {
+      for (const m of wire.toGuest.splice(0)) guest.receive(JSON.parse(m));
+      for (const m of wire.toHost.splice(0)) host.receive(JSON.parse(m));
+    }
+    while (guest.step());
+  }
+  const built = (wd, p) => wd.buildings.some((b) => b.player === p && b.typeId === 'woodcutter' && b.constructed);
+  check(built(host.world, 1) && built(host.world, 3) && built(guest.world, 3), "the guest's orders are player 3's, and both games see both towns");
+  check(!guest.broken && host.world.tick - guest.world.tick < 6 && host.world.buildings.filter((b) => b.player === 2).length > 5,
+    'the two games stay in step while the computer builds its town');
+}
+
+section('Normal and Hard');
+{
+  const { LEVELS } = await import('../js/sim/enemy.js');
+  const mins = (m) => ticks(m * 60);
+  const run = (hard, coop) => {
+    const w = new World(20261212, { hard, coop });
+    w.enemy.nextRaid = Infinity;
+    const guard = w.hq(2).garrison.length;
+    const stock = w.hq(2).totalOut();
+    for (let i = 0; i < mins(20); i++) w.step();
+    return { w, guard, stock, town: w.buildings.filter((b) => b.player === 2 && !b.demolished).length };
+  };
+  const normal = run(false);
+  const hard = run(true);
+  note(`    enemy town after 20 minutes: normal ${normal.town} buildings, hard ${hard.town}`);
+  check(new World(20261212).hard === false && normal.guard === LEVELS.normal.guard, 'a new game is Normal unless asked');
+  check(hard.guard > normal.guard && hard.stock > normal.stock, 'on Hard the stronghold starts better manned and richer');
+  check(hard.town > normal.town, 'and the computer builds faster');
+  check(new World(20261212, { hard: true }).enemy.nextRaid < new World(20261212).enemy.nextRaid, 'and raids sooner');
+  check(new World(20261212, { hard: true, coop: true }).hard && !new World(20261212, { hard: true, versus: true }).hard, 'Hard can be chosen with an ally, and means nothing with no computer');
+  const coop = run(true, true);
+  check(coop.town >= 10, 'with two allies to face, it still builds its town');
+
+  const h = new World(21, { hard: true });
+  for (let i = 0; i < mins(5); i++) h.step();
+  const saved = JSON.parse(JSON.stringify(makeSave(h)));
+  const back = loadSave(saved);
+  check(back.hard && back.hq(2).garrison.length === h.hq(2).garrison.length && JSON.stringify(back.enemyStats) === JSON.stringify(h.enemyStats), 'a Hard town is saved and reopens as Hard');
+  check(!('hard' in makeSave(new World(21))) && !loadSave(makeSave(new World(21))).hard, 'a Normal save is as before, and opens as Normal');
+}
+
 section('Building what is needed first');
 {
   // planks for one site only: the woodcutter goes ahead of the house placed before it

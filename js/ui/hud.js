@@ -325,7 +325,7 @@ export class Hud {
     const w = this.world;
     const me = this.me;
     let kind = '';
-    if (b && !w.result && b.constructed && b.player !== me) kind = 'attack';
+    if (b && !w.result && !w.out[me] && b.constructed && w.foes(b.player, me)) kind = 'attack';
     else if (b && b.player === me && troopOf(b.def) && b.claimed) kind = 'reinforce';
     const removable = !!b && !w.result && b.player === me && b.id !== w.hqIds[me];
     const stocking = !!b && b.player === me && b.isStorage && b.constructed && b.id !== w.hqIds[me];
@@ -372,12 +372,16 @@ export class Hud {
       this.messageLeft -= dt;
       if (this.messageLeft <= 0) this.message.style.opacity = '0';
     }
-    if (w.result && this.resultShown !== w.result) {
-      this.resultShown = w.result;
+    // the game is over; or, playing with an ally, your town has fallen and you watch them
+    const ending = w.result || (w.out[this.me] ? 'out' : '');
+    if (ending && this.resultShown !== ending) {
+      this.resultShown = ending;
       const el = $('result');
-      // `result` is told from player 1's side
-      const won = (w.result === 'won') === (this.me === 1);
-      el.textContent = won ? `Victory! You captured the enemy ${w.versus ? 'headquarters' : 'stronghold'}.` : 'Defeat. Your headquarters has fallen.';
+      // `result` is told from player 1's side, and an ally is on player 1's
+      const won = (w.result === 'won') === (w.teamOf(this.me) === 1);
+      if (!w.result) el.textContent = 'Your headquarters has fallen. Watch your ally fight on.';
+      else if (w.coop) el.textContent = won ? 'Victory! You and your ally captured the enemy stronghold.' : 'Defeat. Both your headquarters have fallen.';
+      else el.textContent = won ? `Victory! You captured the enemy ${w.versus ? 'headquarters' : 'stronghold'}.` : 'Defeat. Your headquarters has fallen.';
       el.hidden = false;
     }
     if (this.armed) {
@@ -471,6 +475,13 @@ export class Hud {
 
   describe(b) {
     const lines = [b.name];
+    if (b.player === this.world.allyOf(this.world.viewer)) {
+      lines[0] = `Your ally's ${b.name}`;
+      if (!b.constructed) lines.push('Under construction');
+      else if (troopOf(b.def) && b.claimed) lines.push(`Manned by ${b.garrison.length} of ${b.def.capacity}.`);
+      else if (this.world.isHq(b)) lines.push(`Defenders: ${b.garrison.length} militia + ${cnt(b.stockOut, 'soldier')} soldiers`);
+      return lines.join('\n');
+    }
     if (b.player !== this.world.viewer) {
       lines[0] = b.typeId === 'stronghold' ? b.name : `Enemy ${b.name}`;
       if (!b.constructed) lines.push('Under construction');

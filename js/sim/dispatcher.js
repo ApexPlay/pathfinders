@@ -16,7 +16,7 @@ import { sitePriority } from './priority.js';
 const CARRIERS_TO_TRY = 3;
 
 export function runDispatcher(world) {
-  for (const player of [1, 2]) dispatch(world, player);
+  for (const player of world.players) if (!world.out[player]) dispatch(world, player);
 }
 
 function dispatch(world, player) {

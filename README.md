@@ -52,6 +52,7 @@ maps, text and interface. Never use or trace assets from the original games.
   - **Archery Range:** 2 planks + bread train an archer. **Watchtower:** holds 2 archers, who shoot enemy soldiers within 6 tiles with endless arrows. It claims no land, and raiders can destroy it.
   - **Sorties:** a Guard Tower holding more than one soldier sends the rest out to meet enemies who come near, then takes the survivors back. Enemy towers do the same.
   - **The enemy** (blue) lives on the far side of the island and plays by your rules: it builds, gathers, mines, makes tools and trains soldiers with its own settlers, and pushes guard towers towards you. It raids you after the first 12 minutes, and answers what you do: it reinforces towers you attack, trains archers and builds watchtowers when you mass an army or push towards it, picks on your least defended tower, and raids more often when you are weak. It also keeps pushing its border towards you with new towers. Tap an enemy building and press Send to attack; destroy its buildings to starve it, and capture the stronghold to win. Use the Enemy button to jump there.
+  - **Normal or Hard:** when you start a game against the computer, alone or with a friend, you choose how strong it is. On Hard it starts with more goods, carriers and soldiers, builds and pushes its border out faster, and raids from 9 minutes instead of 12 with bigger armies. A saved town remembers which it is.
   - **Tools:** every new worker (not soldiers) takes one tool from the headquarters. You start with 12 iron tools. Workers take iron before copper, and work with a copper tool takes 15% longer (walking doesn't). If no tools are left, the headquarters forges a spare copper one every 2 minutes, so you can't get stuck.
   - **Food:** beyond the first 14 settlers, every new settler eats one bread, meat, fish or fruit from the headquarters, so food grows your population.
   - **Guard Tower:** expands your territory once a soldier moves in.
@@ -120,19 +121,33 @@ A good start:
 **On the iPad:** open the link in Safari, tap the Share button, and choose
 **Add to Home Screen**. It then opens full-screen like an app.
 
-## Playing against a friend
+## Playing with a friend
 
-The start screen (also under **Menu**) offers the computer or a friend. With a
+The start screen (also under **Menu**) has three ways to play: against the
+computer alone, against a friend, or with a friend against the computer. With a
 friend, you each use your own device:
 
-1. One of you picks **Start a game** and gives the other the 8 character code
-   (or copies the link, which fills it in).
-2. The friend picks **I have a code** and types it.
+1. One of you picks **Play with a friend**, then **Start a game against each
+   other** or **Start a game together against the computer** (and Normal or
+   Hard), and gives the other the 8 character code (or copies the link, which
+   fills it in).
+2. The friend picks **I have a code** and types it. Whoever started the game
+   chose how to play; the friend's game follows.
 
-You both get a headquarters with the same goods and militia, on opposite parts of
-a new island, with no computer player. One of you is red and the other blue.
-Capture the other headquarters to win. There is no pause or speed-up, and the
-match is not saved: closing the page ends it.
+**Against each other:** you both get a headquarters with the same goods and
+militia, on opposite parts of a new island, with no computer player. One of you
+is red and the other blue. Capture the other headquarters to win.
+
+**Together against the computer:** you are red and green, each with your own
+headquarters, goods, land and soldiers, side by side on a slightly bigger
+island, with the computer (blue) on the far side. You can't attack each other or
+build on each other's land, and you don't share goods. The computer raids
+whichever of you is weaker. If one headquarters falls, that town is gone and its
+player watches while the other fights on; if both fall, you lose. Either of you
+capturing the stronghold wins the game for both.
+
+Either way there is no pause or speed-up, and the match is not saved: closing
+the page ends it.
 
 Everything goes through a free public relay (the MQTT brokers of
 [EMQX](https://www.emqx.io) or [HiveMQ](https://www.hivemq.com)), so it works

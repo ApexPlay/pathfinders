@@ -13,7 +13,7 @@
 import { S } from './settler.js';
 import { add, cnt } from './building.js';
 import { troopOf } from '../data.js';
-import { FIRST_BUILD, FIRST_EXPAND, stockEnemy, raidTarget, raidGap } from './enemy.js';
+import { FIRST_BUILD, stockEnemy, raidTarget, raidGap, levelOf } from './enemy.js';
 import { remove, cancelDeliveries, releaseWorker } from './demolish.js';
 
 export const DEFENDER_HP = 4;
@@ -26,19 +26,20 @@ export const SHOOT_TICKS = 20;   // every archer looses an arrow this often, for
 export const SORTIE_RANGE = 5;   // an enemy this close to a guard tower brings its soldiers out
 export const LEASH = 8;          // how far from their tower they will chase
 export const MILITIA = 3;   // the headquarters always has a few militia
-const FIRST_RAID = 7200;    // 12 minutes in
 const RAID_RESERVE = 1;     // soldiers the enemy keeps home for its towers
 
 export function placeEnemy(world) {
   const m = world.map;
   const W = m.width;
-  const home = world.hq();
+  // as far as it can be from the nearest of the people's towns
+  const homes = world.humans.map((p) => world.hq(p));
+  const near = (i) => Math.min(...homes.map((h) => world.dist2(i, h.cell)));
   const cands = [];
   for (let y = 4; y < m.height - 4; y++) {
     for (let x = 4; x < W - 4; x++) {
       const i = m.idx(x, y);
       if (!m.isGrass(x, y) || !m.isGrass(x + 1, y + 1)) continue;
-      const d = world.dist2(i, home.cell);
+      const d = near(i);
       if (d >= 16 * 16) cands.push([d, i]);
     }
   }
@@ -46,13 +47,14 @@ export function placeEnemy(world) {
   let base = -1;
   for (let k = 0; k < cands.length; k++) {
     const i = cands[k][1];
-    if (world.paths.find(home.door, i + W + 1) !== null) { base = i; break; }
+    if (homes.every((h) => world.paths.find(h.door, i + W + 1) !== null)) { base = i; break; }
   }
   if (base < 0) return;
   clearArea(m, base, 3);
   m.prepareStart(base, world.rng); // wood and stone close by, as you have
   const hq = world._addBuilding('stronghold', base);
-  setup(hq, 2, new Array(8).fill(DEFENDER_HP));
+  const level = levelOf(world);
+  setup(hq, 2, new Array(level.guard).fill(DEFENDER_HP));
   world.hqIds[2] = hq.id;
   // two towers toward the player, within sight of the stronghold
   const bx = base % W;
@@ -66,7 +68,7 @@ export function placeEnemy(world) {
       if (d < 16 || d > 64 || !m.isGrass(x, y) || !m.isGrass(x + 1, y + 1)) continue;
       const i = m.idx(x, y);
       if (world.occupancy.has(i) || world.occupancy.has(i + W + 1)) continue;
-      spots.push([world.dist2(i, home.cell), i]);
+      spots.push([near(i), i]);
     }
   }
   spots.sort((a, b) => a[0] - b[0]);
@@ -74,7 +76,7 @@ export function placeEnemy(world) {
   for (const [, i] of spots) {
     if (towers.length >= 2) break;
     if (towers.some((t) => world.dist2(t, i) < 25)) continue;
-    if (world.paths.find(home.door, i + W + 1) === null) continue;
+    if (homes.some((h) => world.paths.find(h.door, i + W + 1) === null)) continue;
     clearArea(m, i, 1);
     const t = world._addBuilding('guard_tower', i);
     setup(t, 2, [DEFENDER_HP, DEFENDER_HP, DEFENDER_HP]);
@@ -84,8 +86,8 @@ export function placeEnemy(world) {
   }
   m.version++;
   world.enemy = {
-    hqId: hq.id, raids: 0, nextRaid: FIRST_RAID, nextBuild: FIRST_BUILD,
-    wary: false, towers: 2, nextExpand: FIRST_EXPAND, defenderHp: DEFENDER_HP, archerHp: ARCHER_HP,
+    hqId: hq.id, raids: 0, nextRaid: level.firstRaid, nextBuild: FIRST_BUILD,
+    wary: false, towers: 2, nextExpand: level.firstExpand, defenderHp: DEFENDER_HP, archerHp: ARCHER_HP,
   };
   world.recomputeTerritory();
   stockEnemy(world);
@@ -143,7 +145,7 @@ function spawnSoldier(world, player, from, target) {
 function launchRaid(world) {
   const e = world.enemy;
   const from = world.buildings[e.hqId];
-  const size = Math.min(from.availableOut('soldier') - RAID_RESERVE, 2 + e.raids);
+  const size = Math.min(from.availableOut('soldier') - RAID_RESERVE, levelOf(world).raidSize + e.raids);
   if (size < 2) { e.nextRaid = world.tick + 600; return; }
   const target = raidTarget(world);
   let sent = 0;
@@ -156,8 +158,11 @@ function launchRaid(world) {
   add(from.stockOut, 'soldier', -sent);
   e.nextRaid = world.tick + raidGap(world);
   e.raids++;
+  e.lastOn = target.player;
   world.stats.raids = (world.stats.raids || 0) + 1;
   world.say(target.player, `Enemy soldiers are marching on your ${target.name}!`);
+  const ally = world.allyOf(target.player);
+  if (ally && !world.out[ally]) world.say(ally, `Enemy soldiers are marching on your ally's ${target.name}!`);
 }
 
 export const SPELL_HP = 2;      // extra hit points a spell gives
@@ -206,7 +211,7 @@ function pay(world, player) {
 /** Player command: send up to `count` soldiers from the headquarters to attack `targetId`. */
 export function attack(world, targetId, count, player = 1) {
   const t = world.buildings[targetId];
-  if (!t || t.player === player || !t.constructed || world.result) return 'Nothing to attack there';
+  if (!t || !world.foes(t.player, player) || !t.constructed || world.result) return 'Nothing to attack there';
   const hq = world.hq(player);
   const n = Math.min(count, hq.availableOut('soldier'));
   if (n <= 0) return 'No soldiers in the headquarters. Build a Barracks.';
@@ -221,7 +226,7 @@ export function attack(world, targetId, count, player = 1) {
   if (sent === 0) return "Your soldiers can't reach it";
   add(hq.stockOut, 'soldier', -sent);
   world.say(player, `${sent} soldier${sent > 1 ? 's' : ''} sent to attack the ${t.name}`);
-  if (world.versus) world.say(t.player, `Enemy soldiers are marching on your ${t.name}!`);
+  if (world.humans.includes(t.player)) world.say(t.player, `Enemy soldiers are marching on your ${t.name}!`);
   return '';
 }
 
@@ -244,11 +249,12 @@ export function reinforce(world, id, player = 1) {
 // --- Arriving, fighting, going home -------------------------------------------------
 export function arrive(world, s) {
   const b = world.buildings[s.target];
-  if (!b || b.razed || b.demolished || b.player === s.player || world.result) goHome(world, s);
+  if (!b || b.razed || b.demolished || !world.foes(b.player, s.player) || world.result) goHome(world, s);
   else s.state = S.FIGHTING;
 }
 
 export function goHome(world, s) {
+  if (world.out[s.player]) { retire(world, s, false); return; }
   const home = world.hq(s.player);
   const p = world.paths.find(s.cell, home.door);
   s.state = S.GOING_HOME;
@@ -262,7 +268,7 @@ export function retire(world, s, survived) {
   s.state = S.INSIDE;
   s.path = [];
   s.pathPos = 0;
-  if (!survived) return;
+  if (!survived || world.out[s.player]) return;
   add(world.hq(s.player).stockOut, 'soldier', 1);
 }
 
@@ -271,7 +277,7 @@ const isSoldier = (s) => s.role === 'soldier' && !s.retired && s.state !== S.INS
 
 function fall(world, s) {
   retire(world, s, false);
-  const stat = s.player === 1 ? 'yourKilled' : 'enemyKilled';
+  const stat = world.teamOf(s.player) === 1 ? 'yourKilled' : 'enemyKilled';
   world.stats[stat] = (world.stats[stat] || 0) + 1;
 }
 
@@ -282,7 +288,7 @@ function shoot(world) {
       let best = null;
       let bestD = b.def.range ** 2 + 1;
       for (const s of world.settlers) {
-        if (!isSoldier(s) || s.player === b.player) continue;
+        if (!isSoldier(s) || !world.foes(s.player, b.player)) continue;
         const d = world.dist2(s.cell, b.cell);
         if (d < bestD) { bestD = d; best = s; }
       }
@@ -296,12 +302,12 @@ function shoot(world) {
 // --- Sorties ----------------------------------------------------------------------
 const INCOMING = [S.ATTACKING, S.FIGHTING, S.SKIRMISH];
 /** An enemy soldier on the attack (not one of another tower's defenders, nor one going home). */
-const isIntruder = (s, player) => isSoldier(s) && s.player !== player && s.post < 0 && INCOMING.includes(s.state);
+const isIntruder = (world, s, player) => isSoldier(s) && world.foes(s.player, player) && s.post < 0 && INCOMING.includes(s.state);
 
 function sendSorties(world) {
   for (const b of world.buildings) {
     if (b.kind !== 'military' || !b.claimed || b.razed || b.demolished || b.garrison.length < 2) continue;
-    if (!world.settlers.some((s) => isIntruder(s, b.player) && world.dist2(s.cell, b.cell) <= SORTIE_RANGE ** 2)) continue;
+    if (!world.settlers.some((s) => isIntruder(world, s, b.player) && world.dist2(s.cell, b.cell) <= SORTIE_RANGE ** 2)) continue;
     b.garrison.sort((p, q) => q - p); // the fittest go out, one stays to hold the tower
     for (const hp of b.garrison.splice(0, b.garrison.length - 1)) {
       const s = world._spawn(b.door);
@@ -338,7 +344,7 @@ function chase(world) {
     let foe = null;
     let best = Infinity;
     for (const e of world.settlers) {
-      if (!isIntruder(e, s.player) || world.dist2(e.cell, tower.cell) > LEASH ** 2) continue;
+      if (!isIntruder(world, e, s.player) || world.dist2(e.cell, tower.cell) > LEASH ** 2) continue;
       const score = world.dist2(s.cell, e.cell) + (e.state === S.SKIRMISH ? 10000 : 0);
       if (score < best) { best = score; foe = e; }
     }
@@ -406,7 +412,7 @@ function runSkirmishes(world) {
 }
 
 /** Do the spare soldiers inside this building defend it? A person's headquarters, yes. */
-const holdsPool = (world, b) => b.id === world.hqId || (world.versus && b.id === world.hqIds[2]);
+const holdsPool = (world, b) => world.humans.some((p) => b.id === world.hqIds[p]);
 
 function defendersOf(world, b) {
   const defs = b.garrison.map((hp) => ({ hp, pool: false }));
@@ -443,7 +449,8 @@ function runFights(world) {
     for (const a of att) if (a.hp <= 0) retire(world, a, false);
     const lost = defs.filter((d) => d.hp <= 0).length;
     writeBack(world, b, defs);
-    if (lost > 0) world.stats[att[0].player === 1 ? 'enemyKilled' : 'yourKilled'] = (world.stats[att[0].player === 1 ? 'enemyKilled' : 'yourKilled'] || 0) + lost;
+    const stat = world.teamOf(att[0].player) === 1 ? 'enemyKilled' : 'yourKilled';
+    if (lost > 0) world.stats[stat] = (world.stats[stat] || 0) + lost;
     const alive = att.filter((a) => !a.retired);
     if (defs.every((d) => d.hp <= 0) && alive.length > 0) capture(world, b, alive);
   }
@@ -453,17 +460,29 @@ function capture(world, b, winners) {
   const player = winners[0].player;
   const name = b.name;
   if (holdsPool(world, b)) {
-    // a headquarters is gone: `result` is told from player 1's side
-    world.result = b.player === 1 ? 'lost' : 'won';
-    world.say(b.player, 'Your headquarters has fallen. Defeat!');
-    world.say(player, 'You captured the enemy headquarters. Victory!');
+    const fallen = b.player;
     for (const w of winners) retire(world, w, false);
+    const ally = world.allyOf(fallen);
+    if (ally && !world.out[ally]) {
+      // with an ally still standing, the fallen player's town is gone and they watch
+      knockOut(world, fallen);
+      world.say(fallen, 'Your headquarters has fallen. Your town is gone, but your ally fights on.');
+      world.say(ally, "Your ally's headquarters has fallen! You fight on alone.");
+      return;
+    }
+    // the last headquarters of a side is gone: `result` is told from player 1's side
+    world.result = world.teamOf(fallen) === 1 ? 'lost' : 'won';
+    world.say(fallen, 'Your headquarters has fallen. Defeat!');
+    world.say(player, 'You captured the enemy headquarters. Victory!');
     return;
   }
   if (b.typeId === 'stronghold') {
     b.player = player;
-    world.result = player === 1 ? 'won' : 'lost';
-    world.messages.push(player === 1 ? 'You captured the enemy stronghold. Victory!' : 'The enemy took their stronghold back.');
+    world.result = world.teamOf(player) === 1 ? 'won' : 'lost';
+    if (world.teamOf(player) === 1) {
+      world.say(player, 'You captured the enemy stronghold. Victory!');
+      if (world.allyOf(player)) world.say(world.allyOf(player), 'Your ally captured the enemy stronghold. Victory!');
+    } else world.messages.push('The enemy took their stronghold back.');
     for (const w of winners) retire(world, w, false);
     world.recomputeTerritory();
     return;
@@ -501,6 +520,27 @@ function capture(world, b, winners) {
   world.stats.captured = (world.stats.captured || 0) + 1;
   world.say(player, `You captured the ${name}! Your land grows.${taken ? ` ${taken} building${taken > 1 ? 's' : ''} came with it.` : ''}`);
   world.say(owner, `The enemy captured your ${name}!${taken ? ` ${taken} of your buildings went with the land.` : ''}`);
+}
+
+/**
+ * A player whose headquarters fell while their ally still stands: everything of theirs is
+ * gone, their settlers too, and they watch the rest of the game.
+ */
+function knockOut(world, player) {
+  world.out[player] = true;
+  for (const b of world.buildings) {
+    if (b.player !== player || b.demolished) continue;
+    remove(world, b);
+    b.razed = true;
+  }
+  for (const s of world.settlers) {
+    if (s.retired || s.player !== player) continue;
+    s.retired = true;
+    s.state = S.INSIDE;
+    s.path = [];
+    s.pathPos = 0;
+  }
+  world.recomputeTerritory();
 }
 
 /**

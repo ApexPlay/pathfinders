@@ -6,7 +6,9 @@ import { World } from './world.js';
 export const SAVE_VERSION = 18 // bump when game rules change, since saves are replayed;
 
 export function makeSave(world) {
-  return { v: SAVE_VERSION, seed: world.seed, tick: world.tick, history: world.history };
+  const save = { v: SAVE_VERSION, seed: world.seed, tick: world.tick, history: world.history };
+  if (world.hard) save.hard = true; // a save from before there were levels is Normal
+  return save;
 }
 
 /** Is this stored save one this build can open? 'none' (nothing there), 'old' (from another version of the rules) or 'ok'. */
@@ -17,7 +19,7 @@ export function saveStatus(save) {
 
 export function loadSave(save) {
   if (!save || save.v !== SAVE_VERSION || typeof save.seed !== 'number') return null;
-  const w = new World(save.seed);
+  const w = new World(save.seed, { hard: save.hard === true });
   const h = save.history || [];
   let k = 0;
   while (w.tick < save.tick) {

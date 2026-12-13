@@ -48,7 +48,7 @@
         <p id="notice"></p>
         <button id="continue" type="button">Continue your town</button>
         <button id="solo" type="button">Play against the computer</button>
-        <button id="friend" type="button">Play against a friend</button>
+        <button id="friend" type="button">Play with a friend</button>
         <button id="showlog" class="quiet" type="button">Match log</button>
       </div>
       <div data-page="log" hidden>
@@ -62,8 +62,16 @@
       </div>
       <div data-page="friend" hidden>
         <p>One of you starts the game and gives the other the code.</p>
-        <button id="hostgame" type="button">Start a game</button>
+        <button id="hostgame" type="button">Start a game against each other</button>
+        <button id="hostcoop" type="button">Start a game together against the computer</button>
         <button id="joingame" type="button">I have a code</button>
+        <button class="back quiet" type="button">Back</button>
+      </div>
+      <div data-page="level" hidden>
+        <p id="levelfor"></p>
+        <button id="normal" type="button">Normal</button>
+        <button id="hard" type="button">Hard</button>
+        <p class="small">Hard: the computer starts with more goods and soldiers, builds and spreads faster, and raids sooner with bigger armies.</p>
         <button class="back quiet" type="button">Back</button>
       </div>
       <div data-page="host" hidden>

@@ -5,7 +5,7 @@ import { matchLog } from './log.js';
 
 export const ORDERS = ['place', 'attack', 'demolish', 'reinforce', 'storefilter']; // every order the game takes: tests/rules.test.js checks the list
 export const CHECK_EVERY = 100; // ticks between comparing the two games
-export const PROTOCOL = 3;      // bump when the messages change: two games on different protocols refuse to start
+export const PROTOCOL = 4;      // bump when the messages change: two games on different protocols refuse to start
 const ACK_EVERY = 20;           // the guest tells the host how far it has got, so the host can forget old messages
 const ASK_AGAIN = 5;            // messages heard while one is still missing, before asking for it again
 const ORDER_QUIET = 20;         // messages heard without the host confirming an order, before the guest sends it again
@@ -51,10 +51,14 @@ export function checksum(world) {
 }
 
 export class Match {
-  /** `me` is 1 for the host and 2 for the guest; `send` delivers a message to the other side. */
+  /**
+   * `me` is 1 for the host, and for the guest 2 (playing each other) or 3 (together against
+   * the computer); `send` delivers a message to the other side.
+   */
   constructor(world, me, send) {
     this.world = world;
     this.me = me;
+    this.guest = world.coop ? 3 : 2; // the guest's player number
     this.send = send;
     this.broken = false;
     this.why = '';
@@ -106,7 +110,7 @@ export class Match {
       // orders count off in turn: a repeat is ignored, and so is one that arrives ahead of a lost one
       if (msg.n === this.heardOrders + 1) {
         this.heardOrders++;
-        this.pending.push({ ...msg.c, player: 2 }); // whatever the guest says, their orders are player 2's
+        this.pending.push({ ...msg.c, player: this.guest }); // whatever the guest says, their orders are the guest's
       } else if (msg.n > this.heardOrders + 1) {
         matchLog.add(`order ${this.heardOrders + 1} from the guest is missing (got ${msg.n}); waiting for it to be sent again`);
       }

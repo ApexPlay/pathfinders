@@ -30,6 +30,10 @@ export const FLOWERS = 2;
 export const MUSHROOMS = 3;
 export const REEDS = 4;
 export const LILY = 5;
+// how far apart two allies start, and the distance they are best at
+export const ALLY_NEAR = 13;
+export const ALLY_FAR = 19;
+const ALLY_BEST = 15;
 export const NEIGHBORS = [[1, 0], [-1, 0], [0, 1], [0, -1]];
 
 // not Math.hypot, which browsers may round differently; two players must build the same map
@@ -474,6 +478,33 @@ export class GameMap {
         if (!this.isGrass(x, y) || !this.isGrass(x + 1, y + 1)) continue;
         const d = dist(x - hx, y - hy);
         if (d >= 14) spots.push([d + Math.min(0, open(x, y) - open(hx, hy)) / 2, this.idx(x, y)]);
+      }
+    }
+    spots.sort((a, b) => b[0] - a[0] || a[1] - b[1]);
+    const found = spots.find(([, i]) => reachable(i));
+    return found ? found[1] : -1;
+  }
+
+  /**
+   * Where an ally starts: a neighbour, close enough to help but with room of their own,
+   * on the best open ground at that distance. The computer then goes as far from both as it can.
+   */
+  findAlly(home, reachable) {
+    const open = (x, y) => {
+      let n = 0;
+      for (let dy = -5; dy <= 5; dy++) {
+        for (let dx = -5; dx <= 5; dx++) if (this.isGrass(x + dx, y + dy)) n++;
+      }
+      return n;
+    };
+    const hx = home % this.width;
+    const hy = (home / this.width) | 0;
+    const spots = [];
+    for (let y = 4; y < this.height - 4; y++) {
+      for (let x = 4; x < this.width - 4; x++) {
+        if (!this.isGrass(x, y) || !this.isGrass(x + 1, y + 1)) continue;
+        const d = dist(x - hx, y - hy);
+        if (d >= ALLY_NEAR && d <= ALLY_FAR) spots.push([open(x, y) - Math.abs(d - ALLY_BEST) * 3, this.idx(x, y)]);
       }
     }
     spots.sort((a, b) => b[0] - a[0] || a[1] - b[1]);

@@ -714,7 +714,8 @@ export function drawGood(ctx, x, y, good) {
 }
 
 // --- Settlers ---------------------------------------------------------------------
-const SIDE_COLORS = { 1: [0.72, 0.16, 0.14], 2: [0.22, 0.32, 0.76] };
+const SIDE_COLORS = { 1: [0.72, 0.16, 0.14], 2: [0.22, 0.32, 0.76], 3: [0.2, 0.56, 0.24] };
+const FLAG_COLORS = { 1: [0.86, 0.2, 0.15], 2: [0.2, 0.32, 0.86], 3: [0.22, 0.66, 0.26] };
 let viewer = 1; // whose screen this is: their settlers are coloured by trade, the others by side
 export const setViewer = (player) => { viewer = player; };
 export const ROLE_COLORS = {
@@ -760,8 +761,8 @@ export function drawSettler(ctx, x, y, s, t, mapWidth) {
   const phase = t * 11 + s.id * 1.7;
   const swing = moving ? Math.sin(phase) * 3 : 0;
   const bob = moving ? Math.abs(Math.sin(phase)) * 1.3 : 0;
-  // blue's soldiers stay blue on blue's own screen, or both armies would be red
-  const bySide = s.player !== viewer || (s.role === 'soldier' && viewer === 2);
+  // a soldier's coat is red by trade: blue's and green's stay their colour on their own screen
+  const bySide = s.player !== viewer || (s.role === 'soldier' && viewer !== 1);
   const col = bySide ? SIDE_COLORS[s.player] : roleColor(s.role);
   const pants = css([0.3, 0.26, 0.36]);
   const ride = ANIMALS[s.mount];
@@ -1455,7 +1456,7 @@ export function drawBuilding(ctx, x, y, b, t, selected) {
     default:
       break;
   }
-  // the enemy's ordinary buildings fly their colour, so you can tell them from yours
+  // the enemy's (and an ally's) ordinary buildings fly their colour, so you can tell them from yours
   if (b.player !== viewer && b.typeId !== 'stronghold' && b.typeId !== 'guard_tower') {
     drawFlag(ctx, x - hw * 0.7, y - st.h - 4, t, b.player);
   }
@@ -1476,7 +1477,7 @@ function drawFlag(ctx, px, py, t, owner = 1) {
   const pts = [];
   for (let i = 0; i < 6; i++) pts.push([px + 1 + i * 3.2, top + Math.sin(t * 5 + i * 0.8) * 1.6]);
   for (let i = 5; i >= 0; i--) pts.push([px + 1 + i * 3.2, top + 8 + Math.sin(t * 5 + i * 0.8) * 1.6]);
-  poly(ctx, pts, css(owner === 2 ? [0.2, 0.32, 0.86] : [0.86, 0.2, 0.15]));
+  poly(ctx, pts, css(FLAG_COLORS[owner] || FLAG_COLORS[1]));
   line(ctx, px + 1, top + 1, px + 19, top + 1 + Math.sin(t * 5 + 4) * 1.6, 'rgba(255,255,255,0.35)', 1);
   circle(ctx, px, top - 1, 1.8, css([0.9, 0.78, 0.3]));
 }

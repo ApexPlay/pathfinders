@@ -1,4 +1,5 @@
-// The start screen: play the computer, or invite or join a friend.
+// The start screen: play the computer, or invite or join a friend, to play each other
+// or together against the computer. Against the computer, pick Normal or Hard.
 import { host, join, readCode, CODE_LENGTH } from '../net/link.js';
 import { SAVE_VERSION } from '../sim/save.js';
 import { BUILDINGS, GOODS } from '../data.js';
@@ -14,7 +15,10 @@ const WHY = {
 };
 
 export class Menu {
-  /** `on` has: onContinue, onSolo, onConnected(link, isHost), onMessage(msg), onClose. */
+  /**
+   * `on` has: onContinue, onSolo(hard), onConnected(link, isHost, setup), onMessage(msg), onClose.
+   * `setup` is what the host chose: { coop, hard }.
+   */
   constructor(on) {
     this.on = on;
     this.el = $('start');
@@ -22,11 +26,20 @@ export class Menu {
     this.attempt = 0;   // goes up whenever a half-made connection is given up
     this.making = null; // the connection being set up
     $('continue').addEventListener('click', () => on.onContinue());
-    $('solo').addEventListener('click', () => on.onSolo());
+    this.levelFor = 'solo'; // what the Normal / Hard page is choosing for: 'solo' or 'coop'
+    this.setup = { coop: false, hard: false };
+    $('solo').addEventListener('click', () => this.chooseLevel('solo'));
+    $('hostcoop').addEventListener('click', () => this.chooseLevel('coop'));
+    for (const hard of [false, true]) {
+      $(hard ? 'hard' : 'normal').addEventListener('click', () => {
+        if (this.levelFor === 'solo') on.onSolo(hard);
+        else this.host({ coop: true, hard });
+      });
+    }
     $('friend').addEventListener('click', () => this.page('friend'));
     $('showlog').addEventListener('click', () => this.showLog());
     $('clearlog').addEventListener('click', () => { matchLog.clear(); this.showLog(); });
-    $('hostgame').addEventListener('click', () => this.host());
+    $('hostgame').addEventListener('click', () => this.host({ coop: false, hard: false }));
     $('joingame').addEventListener('click', () => this.page('join'));
     $('join').addEventListener('click', () => this.join($('codein').value));
     $('codein').addEventListener('keydown', (e) => { if (e.key === 'Enter') this.join(e.target.value); });
@@ -38,11 +51,13 @@ export class Menu {
 
   get isOpen() { return !this.el.hidden; }
 
-  /** The first page. `canContinue`: there is a town to go back to. */
-  open({ canContinue = this.canContinue, notice = '' } = {}) {
+  /** The first page. `canContinue`: there is a town to go back to; `hard`: it is a Hard one. */
+  open({ canContinue = this.canContinue, hard = this.hard, notice = '' } = {}) {
     this.cancel();
     this.canContinue = canContinue;
+    this.hard = hard;
     $('continue').hidden = !canContinue;
+    $('continue').textContent = hard ? 'Continue your town (Hard)' : 'Continue your town';
     $('solo').textContent = canContinue ? 'New town against the computer' : 'Play against the computer';
     $('notice').textContent = notice;
     this.page('home');
@@ -54,6 +69,15 @@ export class Menu {
     this.el.hidden = false;
     for (const p of this.el.querySelectorAll('[data-page]')) p.hidden = p.dataset.page !== name;
     this.status('');
+  }
+
+  /** Normal or Hard, for a game against the computer alone ('solo') or with a friend ('coop'). */
+  chooseLevel(what) {
+    this.levelFor = what;
+    this.page('level');
+    $('levelfor').textContent = what === 'solo'
+      ? 'How strong should the computer be?'
+      : 'You and your friend each build a town, side by side, against the computer. How strong should it be?';
   }
 
   showLog() {
@@ -89,7 +113,7 @@ export class Menu {
       onOpen: (link) => {
         if (mine !== this.attempt) return;
         this.making = null; // connected: it is no longer ours to cancel
-        this.on.onConnected(link, isHost);
+        this.on.onConnected(link, isHost, this.setup);
       },
       onMessage: (msg) => this.on.onMessage(msg),
       onClose: () => this.on.onClose(),
@@ -97,8 +121,9 @@ export class Menu {
     };
   }
 
-  async host() {
+  async host(setup) {
     this.cancel();
+    this.setup = setup;
     this.page('host');
     $('code').value = '';
     $('invite').value = '';

@@ -24,26 +24,47 @@ export const PLAN = [
   'guard_tower', 'farm', 'horse_stable', 'camel_stable', 'carriage_works', 'woodcutter', 'forester', 'guard_tower', 'house',
 ];
 
-// What the stronghold starts with: a little more than you, since it cannot plan ahead.
-const START_STOCK = { plank: 45, stone: 70, iron_tool: 24, bread: 6, soldier: 5 };
+export const FIRST_EXPAND = 4800;   // 8 minutes in, over and above the towers in the plan
+export const EXPAND_EVERY = 1800;   // then another tower every 3 minutes
+export const MAX_EXPANSIONS = 9;    // towers it will add in all
+export const FIRST_RAID = 7200;     // 12 minutes in
+const STRONGHOLD_GUARD = 8;          // the stronghold starts with this many, and is refilled to it, no further
+
+// How strong the computer is. Normal is what it always was; Hard starts richer, builds and
+// expands faster, raids sooner and bigger, and keeps its stronghold better manned.
+export const LEVELS = {
+  normal: {
+    // what the stronghold starts with: a little more than you, since it cannot plan ahead
+    stock: { plank: 45, stone: 70, iron_tool: 24, bread: 6, soldier: 5 },
+    carriers: 10, buildEvery: BUILD_EVERY, maxSites: MAX_SITES, guard: STRONGHOLD_GUARD,
+    firstRaid: FIRST_RAID, raidSize: 2, raidGap: 1,
+    firstExpand: FIRST_EXPAND, expandEvery: EXPAND_EVERY, maxExpansions: MAX_EXPANSIONS,
+  },
+  hard: {
+    stock: { plank: 65, stone: 95, iron_tool: 32, bread: 14, soldier: 10 },
+    carriers: 14, buildEvery: 330, maxSites: 3, guard: 11,
+    firstRaid: 5400, raidSize: 3, raidGap: 0.8,
+    firstExpand: 3300, expandEvery: 1200, maxExpansions: 12,
+  },
+};
+
+export const levelOf = (world) => LEVELS[world.hard ? 'hard' : 'normal'];
 
 export function stockEnemy(world) {
   const hq = world.hq(2);
-  for (const good in START_STOCK) add(hq.stockOut, good, START_STOCK[good]);
-  for (let i = 0; i < 10; i++) world._spawn(hq.door, 2);
+  const level = levelOf(world);
+  for (const good in level.stock) add(hq.stockOut, good, level.stock[good]);
+  for (let i = 0; i < level.carriers; i++) world._spawn(hq.door, 2);
 }
 
 export const enemyBuildings = (world, typeId) => world.buildings.filter((b) => b.player === 2 && !b.demolished && b.typeId === typeId);
 
-export const FIRST_EXPAND = 4800;   // 8 minutes in, over and above the towers in the plan
-export const EXPAND_EVERY = 1800;   // then another tower every 3 minutes
-export const MAX_EXPANSIONS = 9;    // towers it will add in all
 const RAID_KEEP = 3;                // soldiers held back from the towers, so raids still go out
 const THREAT_RANGE = 22;   // your tower this close to one of theirs counts as pressure
 const BIG_ARMY = 8;        // soldiers at home that count as a threat
 const REINFORCE_EVERY = 100;         // ticks between soldiers moved up to a tower
-const STRONGHOLD_GUARD = 8;          // the stronghold is refilled to what it started with, no further
 const STRONGHOLD_REFILL_EVERY = 300; // ... and only slowly, so that repeated attacks tell
+const LAST_RAIDED = 6000;            // how much less it likes the ally it raided last
 export const RAID_GAP_WEAK = 1500;   // ticks to the next raid when you are weak
 export const RAID_GAP = 2400;
 export const RAID_GAP_STRONG = 3300; // it waits longer to gather more against a strong army
@@ -51,31 +72,49 @@ export const RAID_GAP_STRONG = 3300; // it waits longer to gather more against a
 const standing = (world, player) => world.buildings.filter((b) => b.player === player && !b.demolished && b.constructed);
 const spare = (world, player, good = 'soldier') => world.hq(player).availableOut(good);
 
-/** Your fighting strength as the enemy sees it: soldiers at home and in towers. */
+// "You" is everyone the computer fights: one person, or two allies.
+const people = (world) => world.humansLeft();
+const peoplesBuildings = (world) => world.buildings.filter((b) => people(world).includes(b.player) && !b.demolished && b.constructed);
+const homes = (world) => people(world).map((p) => world.hq(p));
+/** How far a cell is from the nearest of your headquarters, squared. */
+const toNearestHome = (world, cell) => Math.min(...homes(world).map((h) => world.dist2(cell, h.cell)));
+
+/** Your fighting strength as the enemy sees it: soldiers at home and in towers, allies together. */
 export function yourStrength(world) {
-  return standing(world, 1).filter((b) => b.kind === 'military').reduce((n, b) => n + b.garrison.length, cnt(world.hq().stockOut, 'soldier'));
+  const pools = homes(world).reduce((n, h) => n + cnt(h.stockOut, 'soldier'), 0);
+  return peoplesBuildings(world).filter((b) => b.kind === 'military').reduce((n, b) => n + b.garrison.length, pools);
 }
 
 const attackedTargets = (world) => new Set(world.settlers
-  .filter((s) => !s.retired && s.player === 1 && s.role === 'soldier' && s.post < 0 && s.target >= 0)
+  .filter((s) => !s.retired && world.foes(s.player, 2) && s.role === 'soldier' && s.post < 0 && s.target >= 0)
   .map((s) => s.target));
 
 /** Is the enemy on its guard: under attack, facing a big army, or with your towers close by? */
 export function threatened(world) {
-  if (cnt(world.hq().stockOut, 'soldier') >= BIG_ARMY) return true;
+  if (homes(world).some((h) => cnt(h.stockOut, 'soldier') >= BIG_ARMY)) return true;
   const theirs = standing(world, 2).filter((b) => b.def.territory);
   if ([...attackedTargets(world)].some((id) => world.buildings[id].player === 2)) return true;
-  return standing(world, 1).some((b) => b.kind === 'military' && theirs.some((t) => world.dist2(b.cell, t.cell) <= THREAT_RANGE ** 2));
+  return peoplesBuildings(world).some((b) => b.kind === 'military' && theirs.some((t) => world.dist2(b.cell, t.cell) <= THREAT_RANGE ** 2));
 }
 
-/** Where its next raid goes: your least defended tower, the nearer of equals; else your headquarters. */
+/**
+ * Where its next raid goes: your least defended tower, the nearer of equals; else your least
+ * defended headquarters, the nearer of equals. Against two allies, it would rather not hit the
+ * one it raided last, so both feel it.
+ */
 export function raidTarget(world) {
   const from = world.hq(2);
-  let target = world.hq();
+  const again = (b) => (world.coop && b.player === world.enemy?.lastOn ? LAST_RAIDED : 0);
+  let target = null;
   let best = Infinity;
-  for (const b of standing(world, 1)) {
+  for (const h of homes(world)) {
+    const score = (h.garrison.length + cnt(h.stockOut, 'soldier')) * 10000 + again(h) + world.dist2(h.cell, from.cell);
+    if (score < best) { best = score; target = h; }
+  }
+  best = Infinity;
+  for (const b of peoplesBuildings(world)) {
     if (!troopOf(b.def) || !b.claimed) continue;
-    const score = b.garrison.length * 10000 + world.dist2(b.cell, from.cell);
+    const score = b.garrison.length * 10000 + again(b) + world.dist2(b.cell, from.cell);
     if (score < best) { best = score; target = b; }
   }
   return target;
@@ -84,8 +123,8 @@ export function raidTarget(world) {
 export function raidGap(world) {
   const strength = yourStrength(world);
   const theirs = spare(world, 2);
-  if (strength < theirs) return RAID_GAP_WEAK;
-  return strength >= theirs + BIG_ARMY ? RAID_GAP_STRONG : RAID_GAP;
+  const gap = strength < theirs ? RAID_GAP_WEAK : strength >= theirs + BIG_ARMY ? RAID_GAP_STRONG : RAID_GAP;
+  return Math.round(gap * levelOf(world).raidGap);
 }
 
 /** Moves a spare soldier or archer up to whichever of its towers needs one most. */
@@ -102,14 +141,14 @@ function reinforceTowers(world) {
     .filter((b) => troopOf(b.def) && b.claimed && short(b) > 0 && free(b))
     // one under attack first, then the emptiest, then the one nearest to you
     .sort((a, b) => attacked.has(b.id) - attacked.has(a.id) || a.garrison.length - b.garrison.length
-      || world.dist2(a.cell, world.hq().cell) - world.dist2(b.cell, world.hq().cell));
+      || toNearestHome(world, a.cell) - toNearestHome(world, b.cell));
   if (towers.length > 0) {
     const b = towers[0];
     const troop = troopOf(b.def);
     add(hq.stockOut, troop, -1);
     b.garrison.push(troop === 'archer' ? world.enemy.archerHp : world.enemy.defenderHp);
   }
-  if (world.tick % STRONGHOLD_REFILL_EVERY === 0 && hq.garrison.length < STRONGHOLD_GUARD && spare(world, 2) > RAID_KEEP) {
+  if (world.tick % STRONGHOLD_REFILL_EVERY === 0 && hq.garrison.length < levelOf(world).guard && spare(world, 2) > RAID_KEEP) {
     add(hq.stockOut, 'soldier', -1);
     hq.garrison.push(world.enemy.defenderHp);
   }
@@ -134,7 +173,7 @@ export function needs(world) {
     if (built('archery_range')) want('watchtower', 2);
   }
   // expansion, while there are soldiers to man the tower and still raid with
-  if (world.tick >= world.enemy.nextExpand && spare(world, 2) >= RAID_KEEP + 3 && addedTowers(world) < MAX_EXPANSIONS) wanted.push('guard_tower');
+  if (world.tick >= world.enemy.nextExpand && spare(world, 2) >= RAID_KEEP + 3 && addedTowers(world) < levelOf(world).maxExpansions) wanted.push('guard_tower');
   return wanted;
 }
 
@@ -153,11 +192,12 @@ export function updateEnemyTown(world) {
   }
   if (world.tick < e.nextBuild) return;
   e.nextBuild = world.tick + 50; // try again soon if nothing can be built now
-  if (world.buildings.filter((b) => b.player === 2 && !b.demolished && !b.constructed).length >= MAX_SITES) return;
+  const level = levelOf(world);
+  if (world.buildings.filter((b) => b.player === 2 && !b.demolished && !b.constructed).length >= level.maxSites) return;
   for (const type of needs(world)) {
     if (build(world, type)) {
-      e.nextBuild = world.tick + BUILD_EVERY;
-      if (type === 'guard_tower') e.nextExpand = world.tick + EXPAND_EVERY;
+      e.nextBuild = world.tick + level.buildEvery;
+      if (type === 'guard_tower') e.nextExpand = world.tick + level.expandEvery;
       return;
     }
   }
@@ -169,7 +209,7 @@ export function updateEnemyTown(world) {
     if (cnt(seen, type) <= built(type)) continue;
     // a type with no room (no seam, no fish) is passed over, not waited for
     if (build(world, type)) {
-      e.nextBuild = world.tick + BUILD_EVERY;
+      e.nextBuild = world.tick + level.buildEvery;
       return;
     }
   }
@@ -188,7 +228,8 @@ function townSpots(world, type, tight) {
   const m = world.map;
   const def = BUILDINGS[type];
   // watchtowers guard the side facing you; everything else huddles round the stronghold
-  const hq = world.hq(def.kind === 'watch' ? 1 : 2);
+  const hq = world.hq(2);
+  const far = def.kind === 'watch' ? (x, y) => toNearestHome(world, m.idx(x, y)) : (x, y) => (x - hq.x) ** 2 + (y - hq.y) ** 2;
   const spots = [];
   for (let y = 1; y < m.height - 2; y++) {
     for (let x = 1; x < m.width - 2; x++) {
@@ -198,7 +239,7 @@ function townSpots(world, type, tight) {
       const door = i + m.width + 1;
       if (!tight && !def.onMountain && (world._nextToBuilding(i) || world._nextToBuilding(door))) continue;
       if (def.resource && !hasResource(world, def, x, y)) continue;
-      spots.push([(x - hq.x) ** 2 + (y - hq.y) ** 2, i]);
+      spots.push([far(x, y), i]);
     }
   }
   spots.sort((a, b) => a[0] - b[0] || a[1] - b[1]);
@@ -229,19 +270,20 @@ function hasResource(world, def, cx, cy) {
 /** Towers push the border out, towards you but never right up to your town. */
 function towerSpots(world) {
   const m = world.map;
-  const home = world.hq();
-  const mine = world.buildings.filter((b) => b.player === 1 && b.kind === 'military' && !b.demolished);
+  const yours = homes(world);
+  const fromYou = (x, y) => Math.min(...yours.map((h) => d2(h, x, y)));
+  const mine = world.buildings.filter((b) => people(world).includes(b.player) && b.kind === 'military' && !b.demolished);
   const theirs = world.buildings.filter((b) => b.player === 2 && !b.demolished && b.def.territory);
   const d2 = (b, x, y) => (x - b.x) ** 2 + (y - b.y) ** 2;
   const spots = [];
   for (let y = 1; y < m.height - 2; y++) {
     for (let x = 1; x < m.width - 2; x++) {
       if (world.territory.ownerAt(x, y) !== 2 || world.territory.ownerAt(x + 1, y + 1) !== 2) continue;
-      if (d2(home, x, y) < TOWER_KEEP_AWAY ** 2) continue;
+      if (fromYou(x, y) < TOWER_KEEP_AWAY ** 2) continue;
       if (mine.some((b) => d2(b, x, y) < TOWER_KEEP_AWAY_FROM_TOWERS ** 2)) continue;
       if (theirs.some((b) => d2(b, x, y) < 25)) continue;
       // prefer the border: close to you, far from what they already cover
-      spots.push([d2(home, x, y) - Math.min(...theirs.map((b) => d2(b, x, y))) * 4, m.idx(x, y)]);
+      spots.push([fromYou(x, y) - Math.min(...theirs.map((b) => d2(b, x, y))) * 4, m.idx(x, y)]);
     }
   }
   spots.sort((a, b) => a[0] - b[0] || a[1] - b[1]);

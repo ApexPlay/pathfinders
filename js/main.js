@@ -57,13 +57,14 @@ const hud = new Hud({
   },
   onCommand(c) { order(c); },
   onShowEnemy() {
-    const e = world.hq(world.viewer === 1 ? 2 : 1);
+    // the computer, or in a game against a friend, the friend
+    const e = world.hq(world.foes(world.viewer, 2) ? 2 : 1);
     if (view.centerOnCell) view.centerOnCell(e.x, e.y);
     ui.selectedId = e.id;
     hud.select(e);
   },
   onNewGame() {
-    if (!match) { save(); menu.open({ canContinue: true }); return; }
+    if (!match) { save(); menu.open({ canContinue: true, hard: world.hard }); return; }
     if (!window.confirm('Leave this match?')) return;
     endMatch('You left the match.');
   },
@@ -74,39 +75,46 @@ let saved = false; // is there a town against the computer to go back to?
 
 const menu = new Menu({
   onContinue() { menu.close(); },
-  onSolo() {
+  onSolo(hard) {
     if (saved && !window.confirm('Start a new town on a new island? Your current one will be lost.')) return;
-    if (saved) start(randomWorld());
+    // the island already behind the menu will do, if nobody has played it and it is Normal
+    if (saved || hard || world.hard) start(randomWorld(hard));
     saved = true;
     menu.close();
+    if (world.hard) hud.showMessage('Hard: the computer is stronger and raids sooner. Good luck!');
     save();
   },
-  onConnected(made, isHost) {
+  onConnected(made, isHost, setup) {
     link = made;
     matchLog.add(`connected as ${isHost ? 'host' : 'guest'}`);
     if (!isHost) { menu.status('Connected. Waiting for the island…'); return; }
     const seed = randomSeed();
-    link.send({ k: 'start', seed });
-    startMatch(seed, 1);
+    link.send({ k: 'start', seed, coop: setup.coop, hard: setup.hard });
+    startMatch(seed, 1, setup);
   },
   onMessage(msg) {
     heard = performance.now();
-    if (msg.k === 'start' && !match) startMatch(msg.seed, 2);
+    if (msg.k === 'start' && !match) startMatch(msg.seed, msg.coop ? 3 : 2, { coop: !!msg.coop, hard: !!msg.hard });
     else if (match) match.receive(msg);
   },
   onClose() { matchLog.add('the connection closed'); endMatch('The connection to your friend was lost.'); },
 });
 
-function startMatch(seed, me) {
+const COLOR = { 1: 'red', 2: 'blue', 3: 'green' };
+
+function startMatch(seed, me, { coop = false, hard = false } = {}) {
   save(); // keep the town you were playing against the computer
-  const w = new World(seed, { versus: true });
+  const w = new World(seed, { versus: !coop, coop, hard });
   w.viewer = me;
+  matchLog.add(coop ? `together against the computer (${hard ? 'hard' : 'normal'})` : 'against each other');
   match = new Match(w, me, (msg) => link.send(msg));
   heard = performance.now();
   hud.setMatch(true);
   start(w);
   menu.close();
-  hud.showMessage(`You are ${me === 1 ? 'red' : 'blue'}. Capture your friend's headquarters to win.`);
+  hud.showMessage(coop
+    ? `You are ${COLOR[me]}, your friend is ${COLOR[w.allyOf(me)]}. Together, capture the blue stronghold to win.`
+    : `You are ${COLOR[me]}. Capture your friend's headquarters to win.`);
 }
 
 /** Drops the connection and goes back to the start screen. */
@@ -119,13 +127,13 @@ function endMatch(notice) {
   const solo = loadOrNew();
   saved = solo.saved;
   start(solo.world);
-  menu.open({ canContinue: saved, notice: notice || (solo.old ? OLD_SAVE : '') });
+  menu.open({ canContinue: saved, hard: solo.world.hard, notice: notice || (solo.old ? OLD_SAVE : '') });
 }
 
 let view = null;
 
 const randomSeed = () => crypto.getRandomValues(new Uint32Array(1))[0];
-const randomWorld = () => new World(randomSeed());
+const randomWorld = (hard = false) => new World(randomSeed(), { hard });
 
 function start(w) {
   world = w;
@@ -231,7 +239,7 @@ async function boot() {
     menu.join(code);
     return true;
   };
-  if (!invited()) menu.open({ canContinue: saved, notice: solo.old ? OLD_SAVE : '' });
+  if (!invited()) menu.open({ canContinue: saved, hard: solo.world.hard, notice: solo.old ? OLD_SAVE : '' });
   window.addEventListener('hashchange', invited);
   // a hidden page gets no frames, but the host's clock has to keep going for the guest
   let ticked = performance.now();
