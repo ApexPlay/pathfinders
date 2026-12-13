@@ -1,6 +1,6 @@
 // One settler. Carriers move goods; workers belong to a building.
 // Movement is one grid step every STEP_TICKS ticks; carriers go faster on worn
-// paths, and faster again on a horse or camel. The renderer smooths it.
+// paths, and faster again on a horse, camel or carriage. The renderer smooths it.
 
 export const S = {
   IDLE: 0,         // carrier with nothing to do
@@ -17,7 +17,7 @@ export const S = {
   INTERCEPT: 11,   // tower soldier marching out to meet an enemy
   SKIRMISH: 12,    // soldier (either side) fighting in the open
   TO_POST: 13,     // tower soldier walking back to their tower
-  TO_MOUNT: 14,    // carrier walking to the headquarters to collect a horse or camel
+  TO_MOUNT: 14,    // carrier walking to the headquarters to collect a horse, camel or carriage
 };
 
 export const STEP_TICKS = 3;
@@ -26,6 +26,7 @@ export const PACE = [16, 20, 24];   // on foot, units per tick: open ground, fai
 export const MOUNT_PACE = {
   horse: [28, 35, 42],              // 1.75 times as fast as on foot
   camel: [20, 25, 30],              // 1.25 times
+  carriage: [30, 37, 45],           // 1.875 times: a little quicker than a lone horse
 };
 export const paceOf = (mount) => MOUNT_PACE[mount] || PACE;
 
@@ -42,7 +43,7 @@ export class Settler {
     this.path = [];
     this.pathPos = 0;
     this.carrying = '';    // what a worker has in hand
-    this.mount = '';       // carriers only: '', 'horse' or 'camel'
+    this.mount = '';       // carriers only: '', 'horse', 'camel' or 'carriage'
     this.tool = '';        // the tool a worker took with the job: 'iron_tool' or 'copper_tool'
     this.jobFrom = -1;
     this.jobTo = -1;

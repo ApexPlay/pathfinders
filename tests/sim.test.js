@@ -992,6 +992,76 @@ section('Stables (10 minutes)');
   check(mounts(loaded) === mounts(e) && mounts(e).includes('camel'), 'riders survive saving and loading');
 }
 
+section('Carriages');
+{
+  const walk = (mount) => {
+    const s = new Settler(0, 0);
+    s.mount = mount;
+    s.setPath(Array.from({ length: 70 }, (_, i) => i + 1));
+    let n = 0;
+    while (s.isMoving()) { s.advance(); n++; }
+    return n;
+  };
+  check(walk('carriage') === 112, `70 cells by carriage: ${walk('carriage')} ticks`);
+  check(CAPACITY.carriage === 4, 'a carriage holds 4');
+
+  const w = new World(20261212);
+  const hq = w.hq();
+  const mine = () => w.settlers.filter((s) => !s.retired && s.player === 1);
+  const driving = () => mine().filter((s) => s.mount === 'carriage');
+  const spot = findSpot(w, 'horse_stable');
+  w.queue({ type: 'place', building: 'horse_stable', x: spot[0], y: spot[1] });
+  for (let i = 0; i < ticks(90); i++) w.step();
+  hq.stockOut.carriage = 1;
+  hq.stockOut.horse = 1;
+  for (let i = 0; i < ticks(30); i++) w.step();
+  check(!mine().some((s) => s.mount) && hq.stockOut.horse === 1, 'one horse is kept back for a waiting carriage');
+  hq.stockOut.horse = 2;
+  for (let i = 0; i < ticks(30); i++) w.step();
+  check(driving().length === 1 && hq.stockOut.horse === 0 && hq.stockOut.carriage === 0, 'a carrier hitches two horses and drives off');
+
+  let biggest = 0;
+  const site = findSpot(w, 'house');
+  w.queue({ type: 'place', building: 'house', x: site[0], y: site[1] });
+  for (let i = 0; i < ticks(30); i++) {
+    w.step();
+    for (const s of driving()) if (s.state === S.TO_DROP) biggest = Math.max(biggest, s.jobGoods.length);
+  }
+  check(biggest === 4, `the carriage takes ${biggest} items in a trip`);
+
+  // a driver who takes a job hands back the carriage and both horses
+  const hut = findSpot(w, 'woodcutter');
+  w.queue({ type: 'place', building: 'woodcutter', x: hut[0], y: hut[1] });
+  w.step();
+  const woodcutter = w.buildings[w.buildings.length - 1];
+  for (let i = 0; i < ticks(90) && woodcutter.workerId < 0; i++) {
+    // nobody on foot to take the job, newcomers included
+    for (const s of mine()) if (!s.mount && s.role === 'carrier' && s.state === S.IDLE) s.retired = true;
+    w.step();
+  }
+  check(woodcutter.workerId >= 0 && !driving().length && hq.stockOut.carriage === 1 && hq.stockOut.horse === 2
+    && Object.values(hq.reservedOut).every((n) => n === 0), 'a driver can become a worker, and nothing is lost');
+
+  // with no stable, a lone horse is not held for a second that will never come
+  const n = new World(20261212);
+  n.hq().stockOut.carriage = 1;
+  n.hq().stockOut.horse = 1;
+  for (let i = 0; i < ticks(30); i++) n.step();
+  check(n.settlers.some((s) => s.mount === 'horse'), 'without a horse stable, a lone horse is ridden');
+
+  // the enemy gets one on the road in an unattended game
+  const e = new World(20261212);
+  let at = 0;
+  for (let i = 0; i < ticks(60 * 60) && !e.result && !at; i++) {
+    e.step();
+    if (e.settlers.some((s) => s.player === 2 && s.mount === 'carriage')) at = e.tick;
+  }
+  note(`    enemy first drives a carriage at ${at ? Math.round(at / ticks(60)) + ' minutes' : 'never'}; game result '${e.result}'`);
+  check(at > 0, 'the enemy builds carriages and drives them');
+  const loaded = loadSave(JSON.parse(JSON.stringify(makeSave(e))));
+  check(loaded.settlers.some((s) => s.mount === 'carriage'), 'drivers survive saving and loading');
+}
+
 section('Determinism and saving');
 {
   const a = buildTown(777);
