@@ -3,8 +3,7 @@
 
 export const S = {
   IDLE: 0,         // carrier with nothing to do
-  TO_PICKUP: 1,    // carrier walking to collect a good
-  TO_DROP: 2,      // carrier walking to deliver a good
+  PORTER: 1,       // carrier working one road segment
   TO_WORKPLACE: 3, // new worker walking to their building
   INSIDE: 4,       // worker inside their building (not drawn)
   TO_RESOURCE: 5,  // worker walking to a tree, rock or planting spot
@@ -29,9 +28,9 @@ export class Settler {
     this.path = [];
     this.pathPos = 0;
     this.carrying = '';
-    this.jobFrom = -1;
-    this.jobTo = -1;
-    this.jobGood = '';
+    this.seg = -1;        // road segment this porter works
+    this.dest = -1;       // flag the porter is carrying a good to
+    this.jobTo = -1;      // building that good is for
     this.home = -1;
     this.timer = 0;
     this.player = 1;       // 1 = you, 2 = the enemy

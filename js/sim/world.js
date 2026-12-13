@@ -6,7 +6,7 @@
 //   1. apply queued commands (player actions)
 //   2. buildings build, produce, or send their worker out
 //   3. idle carriers become workers for buildings that need one
-//   4. the dispatcher hands out deliveries (every 3rd tick)
+//   4. roads get porters, and goods are put on flags (every 3rd tick)
 //   5. settlers take a step and act when they arrive
 //   6. the headquarters occasionally adds a new carrier
 import { BUILDINGS, GOODS, needsTool } from '../data.js';
@@ -17,12 +17,13 @@ import { Territory } from './territory.js';
 import { Building, BUILD_TICKS, OUTPUT_CAP, cnt, add } from './building.js';
 import { Settler, S } from './settler.js';
 import { runDispatcher } from './dispatcher.js';
+import { Roads } from './roads.js';
 import { placeEnemy, updateMilitary, attack, reinforce, arrive, retire, DEFENDER_HP, MILITIA } from './military.js';
 
 export const TICKS_PER_SECOND = 10;
-const START_CARRIERS = 10;
+const START_CARRIERS = 20; // every road takes one as its porter
 const BASE_SETTLERS = 40; // the cap before any House is built; each finished House adds its `housing`
-const FREE_SETTLERS = 14; // beyond this, every new settler eats one fish or loaf
+const FREE_SETTLERS = 28; // beyond this, every new settler eats one fish or loaf
 const SPAWN_EVERY = 60;
 
 export class World {
@@ -48,9 +49,11 @@ export class World {
     this.fieldTimers = new Map(); // cell -> ticks until the crop is ripe
     this.tick = 0;
     this.buildingsVersion = 0;
+    this.roads = new Roads(this);
     const hq = this._addBuilding('headquarters', start);
     hq.constructed = true;
     this.hqId = hq.id;
+    this.roads.addFlag(hq.door);
     for (const good in GOODS) hq.stockOut[good] = GOODS[good].start;
     hq.garrison = new Array(MILITIA).fill(DEFENDER_HP);
     this.territory.claim(hq.x, hq.y, hq.def.territory, 1);
@@ -73,8 +76,8 @@ export class World {
     let bestD = Infinity;
     for (const store of this.stores()) {
       if (store.room() <= 0) continue;
-      const d = this.dist2(store.door, b.door);
-      if (d < bestD) {
+      const d = this.roads.distance(b.door, store.door);
+      if (d < bestD && this.roads.staffed(b.door, store.door)) {
         bestD = d;
         best = store;
       }
@@ -105,6 +108,7 @@ export class World {
     this._applyCommands();
     this._updateBuildings();
     this._growFields();
+    if (this.tick % 3 === 0) this.roads.assignPorters();
     this._assignWorkers();
     if (this.tick % 3 === 0) runDispatcher(this);
     this._updateSettlers();
@@ -127,7 +131,7 @@ export class World {
   recomputeTerritory() {
     this.territory.clear();
     for (const b of this.buildings) {
-      if (!b.constructed || !(b.id === this.hqId || (b.kind === 'military' && b.claimed))) continue;
+      if (!b.constructed || !((b.def.territory && (b.kind !== 'military' || b.claimed)))) continue;
       this.territory.claim(b.x, b.y, b.def.territory, b.player);
     }
   }
@@ -142,6 +146,12 @@ export class World {
       this.history.push({ t: this.tick, c });
       if (c.type === 'place') {
         const err = this.place(c.building, c.x, c.y);
+        if (err) this.messages.push(err);
+      } else if (c.type === 'road') {
+        const err = this.roads.build(c.from, c.to);
+        if (err) this.messages.push(err);
+      } else if (c.type === 'unroad') {
+        const err = this.roads.remove(c.cell);
         if (err) this.messages.push(err);
       } else if (c.type === 'attack') {
         const err = attack(this, c.target, c.count);
@@ -165,6 +175,7 @@ export class World {
       if (!m.isGrass(cx, cy)) return 'Needs flat, dry land';
       const i = m.idx(cx, cy);
       if (this.occupancy.has(i) || this.reserved.has(i)) return 'Something is in the way';
+      if (this.roads.has(i)) return 'A road is in the way';
       if (m.trees[i] > 0 || m.rocks[i] > 0 || m.fields[i] > 0) return 'Trees, rocks or fields are in the way';
       if (this.territory.ownerAt(cx, cy) !== 1) return 'Outside your territory';
     }
@@ -180,7 +191,9 @@ export class World {
   place(typeId, x, y) {
     const err = this.canPlace(typeId, x, y);
     if (err) return err;
-    this._addBuilding(typeId, this.map.idx(x, y));
+    const b = this._addBuilding(typeId, this.map.idx(x, y));
+    this.roads.addFlag(b.door);
+    this.roads.routes.clear();
     return '';
   }
 
@@ -372,6 +385,7 @@ export class World {
         if (!m.inBounds(x, y)) continue;
         const i = m.idx(x, y);
         if (this.occupancy.has(i) || this.reserved.has(i) || this.paths.isBlocked(i)) continue;
+        if ((b.kind === 'plant' || b.kind === 'farm') && this.roads.has(i)) continue;
         if (this._isWorkTarget(b, i)) candidates.push(i);
       }
     }
@@ -445,11 +459,8 @@ export class World {
         if (s.isMoving()) continue;
       }
       switch (s.state) {
-        case S.TO_PICKUP:
-          this._pickUp(s);
-          break;
-        case S.TO_DROP:
-          this._drop(s);
+        case S.PORTER:
+          this.roads.updatePorter(s);
           break;
         case S.ATTACKING:
           arrive(this, s);
@@ -486,48 +497,12 @@ export class World {
     }
   }
 
-  _pickUp(s) {
-    const src = this.buildings[s.jobFrom];
-    const dst = this.buildings[s.jobTo];
-    const good = s.jobGood;
-    const p = this.paths.find(s.cell, dst.door);
-    if (p === null || cnt(src.stockOut, good) <= 0) {
-      add(src.reservedOut, good, -1);
-      add(dst.incoming, good, -1);
-      this._clearJob(s);
-      return;
-    }
-    add(src.stockOut, good, -1);
-    add(src.reservedOut, good, -1);
-    s.carrying = good;
-    s.state = S.TO_DROP;
-    s.setPath(p);
-  }
-
-  _drop(s) {
-    const dst = this.buildings[s.jobTo];
-    const good = s.jobGood;
-    add(dst.incoming, good, -1);
-    if (!dst.constructed) add(dst.delivered, good, 1);
-    else if (dst.isStorage) add(dst.stockOut, good, 1);
-    else add(dst.stockIn, good, 1);
-    s.carrying = '';
-    this._clearJob(s);
-  }
-
-  _clearJob(s) {
-    s.jobFrom = -1;
-    s.jobTo = -1;
-    s.jobGood = '';
-    s.state = S.IDLE;
-  }
-
   _tendField(s, b, cell) {
     const m = this.map;
     if (m.fields[cell] === 2) {
       m.fields[cell] = 0;
       s.carrying = b.def.output;
-    } else if (m.isClear(cell) && !this.occupancy.has(cell)) {
+    } else if (m.isClear(cell) && !this.occupancy.has(cell) && !this.roads.has(cell)) {
       m.fields[cell] = 1;
       this.fieldTimers.set(cell, b.def.growTicks);
     }
@@ -542,7 +517,7 @@ export class World {
     if (b.def.resource === 'rock' && this.map.takeRock(target)) s.carrying = b.def.output;
     if (b.def.resource === 'fish') s.carrying = b.def.output;
     if (b.kind === 'farm') this._tendField(s, b, target);
-    if (b.kind === 'plant' && this.map.isClear(target) && !this.occupancy.has(target)) this.map.plantTree(target);
+    if (b.kind === 'plant' && this.map.isClear(target) && !this.occupancy.has(target) && !this.roads.has(target)) this.map.plantTree(target);
     let p = this.paths.find(s.cell, b.door);
     if (p === null) {
       s.cell = b.door;

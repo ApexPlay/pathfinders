@@ -263,6 +263,10 @@ function capture(world, b, winners) {
   b.player = player;
   b.claimed = true;
   b.garrison = [];
+  if (player === 1) {
+    world.roads.addFlag(b.door);
+    world.roads.routes.clear();
+  }
   winners.forEach((w, k) => {
     if (k < b.def.capacity) { b.garrison.push(Math.max(1, w.hp)); retire(world, w, false); }
     else goHome(world, w);

@@ -1,13 +1,10 @@
-// The flat 2D view, wrapped in the same small interface as the 3D view so the
-// game can use either. Used automatically when the device has no WebGL,
-// or by adding ?2d to the address.
+// The game view: the renderer plus the camera and tap handling.
 import { Renderer } from './renderer.js';
 import { Camera } from './camera.js';
 import { toWorld, toCell } from './iso.js';
 
 export class View2D {
   constructor(canvas, { onTap, onHover }) {
-    this.kind = '2d';
     this.canvas = canvas;
     this.renderer = new Renderer(canvas);
     this.cam = new Camera(canvas, {
@@ -28,8 +25,6 @@ export class View2D {
   frame(alpha, time, ui) {
     this.renderer.draw(this.cam, alpha, time, ui);
   }
-
-  rotate() {}
 
   centerOnCell(x, y) {
     const p = toWorld(x, y);

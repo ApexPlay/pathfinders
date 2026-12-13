@@ -1,6 +1,6 @@
 // A* over the map grid, 8 directions, no cutting corners past obstacles.
 // Water, mountains and buildings are blocked. Trees and rocks can be walked
-// through: like Settlers 3 there are no roads.
+// through. Roads (roads.js) matter only for goods.
 import { GRASS } from './map.js';
 
 const SQRT2 = Math.SQRT2;

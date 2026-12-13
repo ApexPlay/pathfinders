@@ -1,4 +1,4 @@
-// Wires the simulation to the view (2D by default, 3D with ?3d) and the HUD,
+// Wires the simulation to the view and the HUD,
 // runs the simulation at a fixed tick rate independent of frame rate,
 // and saves progress.
 import { World, TICKS_PER_SECOND } from './sim/world.js';
@@ -10,7 +10,7 @@ const SAVE_KEY = 'settlers-save-v1';
 const MAX_STEPS_PER_FRAME = 12;
 const DT = 1 / TICKS_PER_SECOND;
 
-const ui = { hoverCell: null, buildMode: '', selectedId: -1 };
+const ui = { hoverCell: null, buildMode: '', selectedId: -1, roadStart: -1 };
 let world = null;
 let speed = 1;
 let acc = 0;
@@ -18,6 +18,10 @@ let acc = 0;
 const callbacks = {
   onTap(cell) {
     ui.hoverCell = cell;
+    if (ui.buildMode === 'road' || ui.buildMode === 'unroad') {
+      if (world.map.inBounds(cell.x, cell.y)) tapRoad(world.map.idx(cell.x, cell.y));
+      return;
+    }
     if (ui.buildMode) {
       world.queue({ type: 'place', building: ui.buildMode, x: cell.x, y: cell.y });
       return;
@@ -31,27 +35,32 @@ const callbacks = {
   },
 };
 
-/** The flat 2D view by default. Add ?3d to the address to try the 3D view. */
-async function createView() {
-  const canvas = document.getElementById('game');
-  const want3d = new URLSearchParams(location.search).has('3d');
-  if (want3d) {
-    try {
-      const { View3D } = await import('./view3d/view3d.js');
-      return new View3D(canvas, callbacks);
-    } catch (e) {
-      console.warn('3D view unavailable, using 2D:', e);
-    }
+/** First tap picks where the road starts, the second where it ends. */
+function tapRoad(cell) {
+  if (ui.buildMode === 'unroad') {
+    world.queue({ type: 'unroad', cell });
+    return;
   }
-  // A canvas that tried WebGL can't switch to 2D drawing, so start fresh.
-  const fresh = canvas.cloneNode(false);
-  canvas.replaceWith(fresh);
-  return new View2D(fresh, callbacks);
+  let end = world.roads.anchor(cell);
+  if (!world.roads.canEnd(end)) {
+    // a tap on a building's roof lands on the cell behind it
+    const front = world.buildingAt(cell + world.map.width + 1);
+    if (front && front.player === 1) end = front.door;
+  }
+  if (!world.roads.canEnd(end)) hud.showMessage("A road can't go there");
+  else if (ui.roadStart < 0) ui.roadStart = end;
+  else if (ui.roadStart === end) ui.roadStart = -1;
+  else if (world.roads.plan(ui.roadStart, end)) {
+    world.queue({ type: 'road', from: ui.roadStart, to: end });
+    ui.roadStart = -1;
+    if (speed === 0) hud.showMessage('The road will appear when you press Play');
+  } else hud.showMessage("A road can't go there");
 }
 
 const hud = new Hud({
   onBuildMode(typeId) {
     ui.buildMode = typeId;
+    ui.roadStart = -1;
     if (typeId) ui.selectedId = -1;
   },
   onSpeed(s) { speed = s; },
@@ -111,8 +120,6 @@ for (const type of ['gesturestart', 'gesturechange', 'gestureend']) {
 document.addEventListener('dblclick', (e) => e.preventDefault());
 window.addEventListener('keydown', (e) => {
   if (e.key === 'Escape') hud.setMode('');
-  if (e.key === 'q' || e.key === 'Q') view.rotate(-1);
-  if (e.key === 'e' || e.key === 'E') view.rotate(1);
 });
 
 // --- Main loop --------------------------------------------------------------------
@@ -136,10 +143,7 @@ function frame(now) {
 }
 
 async function boot() {
-  view = await createView();
-  hud.setViewKind(view.kind);
-  document.getElementById('rotl').addEventListener('click', () => view.rotate(-1));
-  document.getElementById('rotr').addEventListener('click', () => view.rotate(1));
+  view = new View2D(document.getElementById('game'), callbacks);
   start(loadOrNew());
   setInterval(() => { if (speed > 0) save(); }, 5000);
   document.addEventListener('visibilitychange', () => { if (document.hidden) save(); });

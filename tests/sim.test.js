@@ -4,6 +4,7 @@ import { World, TICKS_PER_SECOND } from '../js/sim/world.js';
 import { makeSave, loadSave } from '../js/sim/save.js';
 import { toWorld, toCell } from '../js/view/iso.js';
 import { GRASS, WATER, MOUNTAIN } from '../js/sim/map.js';
+import { S } from '../js/sim/settler.js';
 
 let failures = 0;
 const check = (ok, what) => {
@@ -22,6 +23,16 @@ function countNear(w, x, y, r, layer) {
   return n;
 }
 
+// Could a road join a building here to the network? (Roads can't cross forests or buildings.)
+function roadCanReach(w, x, y) {
+  const cell = w.map.idx(x, y);
+  const door = w.map.idx(x + 1, y + 1);
+  w.occupancy.set(cell, -1); // stand-in for the building, so the road goes around it
+  const ok = [...w.roads.flags.keys(), ...w.roads.inner.keys()].some((c) => w.roads.plan(door, c) !== null);
+  w.occupancy.delete(cell);
+  return ok;
+}
+
 function findSpot(w, typeId) {
   const hq = w.hq();
   const cells = [];
@@ -32,9 +43,36 @@ function findSpot(w, typeId) {
     if (d([x, y]) < 9 || w.canPlace(typeId, x, y)) continue;
     if (typeId === 'woodcutter' && countNear(w, x, y, 5, w.map.trees) < 4) continue;
     if (typeId === 'stonecutter' && countNear(w, x, y, 6, w.map.rocks) < 2) continue;
+    if (!roadCanReach(w, x, y)) continue;
     return [x, y];
   }
   return null;
+}
+
+// Joins a building to the road network: straight to the headquarters if possible,
+// otherwise to the nearest flag or road that leads there.
+function connect(w, b) {
+  if (w.roads.connected(b)) return true;
+  const home = w.hq().door;
+  const linked = (c) => {
+    if (w.roads.flags.has(c)) return w.roads.distance(c, home) < Infinity;
+    const seg = w.roads.segments.get(w.roads.inner.get(c));
+    return !!seg && w.roads.distance(seg.a, home) < Infinity;
+  };
+  const others = [...w.roads.flags.keys(), ...w.roads.inner.keys()].filter(linked)
+    .sort((p, q) => w.dist2(p, b.door) - w.dist2(q, b.door));
+  for (const to of [home, ...others]) {
+    if (!w.roads.plan(b.door, to)) continue;
+    w.roads.build(b.door, to);
+    return true;
+  }
+  return false;
+}
+
+function placeAndConnect(w, type) {
+  const spot = findSpot(w, type);
+  if (!spot || w.place(type, spot[0], spot[1]) !== '') return false;
+  return connect(w, w.buildings[w.buildings.length - 1]);
 }
 
 function buildTown(seed) {
@@ -47,6 +85,13 @@ function buildTown(seed) {
     }
     w.queue({ type: 'place', building: t, x: spot[0], y: spot[1] });
     w.step();
+    const b = w.buildings[w.buildings.length - 1];
+    const before = w.roads.version;
+    // by command, so that saves replay it
+    const end = [w.hq().door, ...w.roads.flags.keys(), ...w.roads.inner.keys()].find((c) => c !== b.door && w.roads.plan(b.door, c));
+    w.queue({ type: 'road', from: b.door, to: end });
+    w.step();
+    if (w.roads.version === before || !w.roads.connected(b)) check(false, `road to ${t} (seed ${seed})`);
   }
   return w;
 }
@@ -107,11 +152,9 @@ console.log('Food chain (10 minutes)');
     if (findSpot(t, 'fisher')) { w = t; break; }
   }
   check(w !== null, 'found a seed with shore inside the starting territory');
-  const placed = {};
   for (const type of ['farm', 'farm', 'mill', 'bakery', 'fisher']) {
     const spot = findSpot(w, type);
-    if (spot) { check(w.place(type, spot[0], spot[1]) === '', `placed ${type}`); placed[type] = (placed[type] || 0) + 1; }
-    else check(false, `found a spot for ${type}`);
+    check(!!spot && placeAndConnect(w, type), `placed and connected ${type}`);
   }
   const before = w.settlers.length;
   for (let i = 0; i < ticks(10 * 60); i++) w.step();
@@ -121,7 +164,7 @@ console.log('Food chain (10 minutes)');
   check((w.stats.flour || 0) >= 3, 'mill made flour');
   check((w.stats.bread || 0) >= 2, 'bakery baked bread');
   check((w.stats.fish || 0) >= 2, 'fisher caught fish');
-  check(w.settlers.length > 14 && (w.stats.eaten || 0) > 0, 'food lets the population grow past 14');
+  check(w.settlers.length > before && (w.stats.eaten || 0) > 0, 'food lets the population grow');
   check(w.map.fields.some((v) => v > 0), 'fields exist on the map');
   const bad = w.place('farm', w.hq().x, w.hq().y);
   check(bad !== '', 'cannot build on top of the headquarters');
@@ -141,8 +184,7 @@ console.log('Mines, smelter, toolsmith, weaponsmith, barracks (14 minutes)');
     w.hq().stockOut.stone = 40;
     const order = ['fisher', 'farm', 'mill', 'bakery', 'coal_mine', 'iron_mine', 'smelter', 'toolsmith', 'weaponsmith', 'barracks'];
     for (const type of order) {
-      const spot = findSpot(w, type);
-      check(!!spot && w.place(type, spot[0], spot[1]) === '', `placed ${type}`);
+      check(placeAndConnect(w, type), `placed and connected ${type}`);
     }
     for (let i = 0; i < ticks(14 * 60); i++) w.step();
     console.log(`    produced: ${JSON.stringify(w.stats)}  tools in store: ${w.hq().stockOut.tool}`);
@@ -158,6 +200,7 @@ console.log('Mines, smelter, toolsmith, weaponsmith, barracks (14 minutes)');
   bare.hq().stockOut.tool = 0;
   const spot = findSpot(bare, 'woodcutter');
   bare.place('woodcutter', spot[0], spot[1]);
+  connect(bare, bare.buildings[bare.buildings.length - 1]);
   for (let i = 0; i < ticks(90); i++) bare.step();
   const wc = bare.buildings.find((b) => b.typeId === 'woodcutter');
   check(wc.constructed && wc.workerId === -1 && wc.noTool, 'without tools a finished building waits for one');
@@ -166,11 +209,72 @@ console.log('Mines, smelter, toolsmith, weaponsmith, barracks (14 minutes)');
   check(wc.workerId !== -1 && bare.hq().stockOut.tool === 0, 'a tool is used up when a worker starts');
 }
 
+console.log('Roads and flags');
+{
+  const w = new World(20261212);
+  const spot = findSpot(w, 'sawmill');
+  w.place('sawmill', spot[0], spot[1]);
+  const mill = w.buildings[w.buildings.length - 1];
+  for (let i = 0; i < ticks(60); i++) w.step();
+  check(!w.roads.connected(mill) && !mill.constructed && Object.keys(mill.delivered).length === 0, 'with no road, nothing is delivered');
+  check(w.roads.plan(mill.door, mill.door) === null, 'a road needs two different ends');
+
+  check(w.roads.build(mill.door, w.hq().door) === '', 'built a road to the headquarters');
+  check(w.roads.connected(mill), 'the building is connected');
+  const seg = [...w.roads.segments.values()][0];
+  check(seg.path.every((c, k) => k === 0 || k === seg.path.length - 1 || (w.map.isClear(c) && !w.occupancy.has(c))), 'the road crosses nothing');
+  const sideSpot = w.map.width * w.map.height;
+  check(w.roads.build(-1, sideSpot) !== '', 'a road off the map is refused');
+  for (let i = 0; i < 6; i++) w.step();
+  check(seg.porter >= 0 && w.settlers[seg.porter].state === S.PORTER, 'the road got a porter');
+
+  const mid = seg.path[seg.path.length >> 1];
+  const x = mid % w.map.width;
+  const y = (mid / w.map.width) | 0;
+  check(w.canPlace('woodcutter', x, y) === 'A road is in the way', 'cannot build on a road');
+  for (let i = 0; i < 40; i++) w.step(); // goods are on the move now
+  w.roads._split(mid);
+  w.roads._changed();
+  check(w.roads.segments.size === 2 && w.roads.flags.has(mid), 'a flag splits a road in two');
+  check(w.roads.distance(mill.door, w.hq().door) === seg.path.length - 1, 'routing follows both halves');
+  for (let i = 0; i < ticks(90); i++) w.step();
+  check([...w.roads.segments.values()].every((q) => q.porter >= 0), 'each half has its own porter');
+  check(mill.constructed, 'goods passed flag to flag and the building rose');
+
+  // removing a road while goods are on it loses nothing
+  w.hq().stockOut.plank = 30;
+  const other = findSpot(w, 'mill');
+  w.place('mill', other[0], other[1]);
+  const second = w.buildings[w.buildings.length - 1];
+  check(connect(w, second), 'connected a second building');
+  for (let i = 0; i < 30; i++) w.step();
+  const planks = () => w.hq().stockOut.plank + (second.delivered.plank || 0)
+    + [...w.roads.flags.values()].reduce((n, f) => n + f.queue.filter((q) => q.good === 'plank').length, 0)
+    + w.settlers.filter((q) => q.carrying === 'plank').length;
+  const total = planks();
+  for (const c of [...w.roads.inner.keys()]) if (w.roads.inner.has(c)) w.queue({ type: 'unroad', cell: c });
+  w.step();
+  for (const c of [...w.roads.flags.keys()]) w.queue({ type: 'unroad', cell: c });
+  for (let i = 0; i < ticks(30); i++) w.step();
+  check(w.roads.segments.size === 0 && planks() === total, `removing roads keeps every plank (${planks()}/${total})`);
+  check(w.settlers.every((q) => q.state !== S.PORTER), 'porters are free again');
+
+  // congestion: a flag never takes more than its injection limit from buildings
+  const busy = buildTown(42);
+  busy.hq().stockOut.plank = 200;
+  let worst = 0;
+  for (let i = 0; i < ticks(5 * 60); i++) {
+    busy.step();
+    for (const f of busy.roads.flags.values()) worst = Math.max(worst, f.queue.length);
+  }
+  check(worst <= 16, `flags stay small (worst ${worst})`);
+}
+
 console.log('Storage');
 {
   const w = new World(20261212);
   const spot = findSpot(w, 'storage');
-  check(!!spot && w.place('storage', spot[0], spot[1]) === '', 'placed storage');
+  check(!!spot && placeAndConnect(w, 'storage'), 'placed and connected storage');
   for (let i = 0; i < ticks(90); i++) w.step();
   const store = w.stores()[0];
   check(!!store, 'storage gets built');
@@ -180,7 +284,9 @@ console.log('Storage');
   const place = (type) => {
     const s = findSpot(w, type);
     w.place(type, s[0], s[1]);
-    return w.buildings[w.buildings.length - 1];
+    const b = w.buildings[w.buildings.length - 1];
+    check(connect(w, b), `connected ${type}`);
+    return b;
   };
   const cutter = place('woodcutter');
   for (let i = 0; i < ticks(3 * 60); i++) w.step();
@@ -220,6 +326,7 @@ console.log('Military');
   const towers = w.buildings.filter((b) => b.player === 2 && b.kind === 'military');
   check(enemyHq.typeId === 'stronghold' && towers.length === 2, 'the enemy has a stronghold and two towers');
   check(w.territory.ownedCount(2) > 0, 'the enemy owns land');
+  check(w.territory.ownerAt(enemyHq.x, enemyHq.y) === 2, 'the stronghold holds its own land');
   check(w.paths.find(w.hq().door, enemyHq.door) !== null, 'soldiers can walk to the stronghold');
 
   // attack a tower with plenty of soldiers
@@ -310,6 +417,56 @@ console.log('Determinism and saving');
     && loaded.map.trees.join() === a.map.trees.join() && loaded.settlers.length === a.settlers.length,
     'saving and loading restores the exact game');
   check(JSON.stringify(save).length < 5000, `save is small (${JSON.stringify(save).length} bytes)`);
+}
+
+console.log('Stranded goods, unstaffed roads, captured towers');
+{
+  const w = buildTown(20261212);
+  const hq = w.hq();
+  let item = null;
+  for (let i = 0; i < ticks(300) && !item; i++) {
+    w.step();
+    for (const f of w.roads.flags.values()) item = item || f.queue.find((q) => q.to !== w.hqId);
+  }
+  check(!!item, 'a good is waiting at a flag for a workshop');
+  for (const c of [...w.roads.inner.keys(), ...w.roads.flags.keys()]) w.roads.remove(c);
+  const owed = w.buildings.filter((b) => b.player === 1).flatMap((b) => Object.values(b.incoming)).filter((n) => n !== 0);
+  check(owed.length === 0, 'with every road gone, no building still counts on goods');
+
+  const spot = findSpot(w, 'mill');
+  w.place('mill', spot[0], spot[1]);
+  const mill = w.buildings[w.buildings.length - 1];
+  for (const s of w.settlers) if (s.state === S.IDLE) s.state = S.INSIDE; // nobody free to carry
+  connect(w, mill);
+  const queued = w.roads.flags.get(hq.door).queue.length;
+  for (let i = 0; i < ticks(30); i++) w.step();
+  check(w.roads.flags.get(hq.door).queue.length === queued, 'nothing is put on a road that has no porter');
+
+  const m = new World(20261212);
+  const tower = m.buildings.find((b) => b.player === 2 && b.kind === 'military');
+  m.hq().stockOut.soldier = 12;
+  m.queue({ type: 'attack', target: tower.id, count: 8 });
+  for (let i = 0; i < ticks(120); i++) m.step();
+  check(tower.player === 1 && m.roads.flags.has(tower.door), 'a captured tower gets a flag for roads');
+}
+
+console.log('Saving with road edits');
+{
+  const a = buildTown(20261212);
+  for (let i = 0; i < ticks(40); i++) a.step();
+  const long = [...a.roads.segments.values()].sort((p, q) => q.path.length - p.path.length)[0];
+  const mid = long.path[long.path.length >> 1];
+  const spur = a.map.width * a.map.height;
+  let end = -1;
+  for (let c = 0; c < spur && end < 0; c++) if (!a.roads.has(c) && a.roads.plan(mid, c)?.length > 3) end = c;
+  a.queue({ type: 'road', from: mid, to: end }); // splits the long road
+  for (let i = 0; i < ticks(40); i++) a.step();
+  a.queue({ type: 'unroad', cell: end });
+  for (let i = 0; i < ticks(40); i++) a.step();
+  const b = loadSave(JSON.parse(JSON.stringify(makeSave(a))));
+  const state = (w) => JSON.stringify([w.stats, w.hq().stockOut, w.settlers.map((s) => [s.cell, s.state, s.carrying]),
+    [...w.roads.flags.values()], [...w.roads.segments.values()]]);
+  check(end >= 0 && state(a) === state(b), 'splitting and removing roads replays exactly');
 }
 
 console.log(failures === 0 ? '\nALL TESTS PASSED' : `\n${failures} CHECK(S) FAILED`);
