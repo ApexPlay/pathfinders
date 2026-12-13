@@ -40,6 +40,7 @@ func _ready() -> void:
 	hud.build_selected.connect(_on_build_selected)
 	hud.speed_changed.connect(func(s: float) -> void: _speed = s)
 	camera.ui_blocker = hud.blocks
+	hud.demolish_confirmed.connect(func(id: int) -> void: world.queue_command(Commands.demolish(id)))
 
 
 func _process(delta: float) -> void:
@@ -52,16 +53,29 @@ func _process(delta: float) -> void:
 		steps += 1
 	if steps == MAX_STEPS_PER_FRAME:
 		_accumulator = 0.0
+	entities.marked = hud.marked
+	if entities.selected_id >= 0 and world.buildings[entities.selected_id].demolished:
+		entities.selected_id = -1
 	entities.alpha = clampf(_accumulator / dt, 0.0, 1.0)
+
+
+func _unhandled_key_input(event: InputEvent) -> void:
+	if event.is_action_pressed("ui_cancel"):
+		hud.stop_demolishing()
 
 
 func _on_tapped(world_pos: Vector2) -> void:
 	var cell := Iso.to_cell(world_pos)
 	entities.hover_cell = cell
+	if _build_mode == "demolish":
+		hud.tap_demolish(world.building_at(cell))
+		return
 	if _build_mode != "":
 		world.queue_command(Commands.place(_build_mode, cell))
 		return
 	var b := world.building_at(cell)
+	if b != hud.selected_building:
+		hud.disarm()
 	hud.selected_building = b
 	entities.selected_id = b.id if b != null else -1
 

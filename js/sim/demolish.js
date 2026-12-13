@@ -1,0 +1,161 @@
+// Demolishing your own buildings.
+//
+// A finished building gives back 70% of its materials and of the goods inside
+// it (each good rounded down); a construction site gives back everything that
+// was delivered. Tools and soldiers always come back in full. Losing a guard
+// tower shrinks your land, and buildings that lose it go too, with no refund.
+import { needsTool, goodName } from '../data.js';
+import { add } from './building.js';
+import { S } from './settler.js';
+import { GRASS } from './map.js';
+import { Territory } from './territory.js';
+
+export const REFUND_PERCENT = 70;
+const refund = (n) => Math.floor((n * REFUND_PERCENT) / 100);
+
+/** Returns '' when you may demolish building `id`, otherwise the reason you can't. */
+export function canDemolish(world, id) {
+  const b = world.buildings[id];
+  if (!b || b.demolished || b.razed) return 'Nothing to demolish there';
+  if (world.result) return 'The game is over';
+  if (b.player !== 1) return "You can't demolish an enemy building";
+  if (b.id === world.hqId) return "You can't demolish your headquarters";
+  const underAttack = world.settlers.some((s) => !s.retired && s.player !== 1 && s.state === S.FIGHTING && s.target === b.id);
+  if (underAttack) return "You can't demolish a building under attack";
+  return '';
+}
+
+/** Who would own each cell if the buildings in `gone` were not there. */
+function territoryWithout(world, gone) {
+  const t = new Territory(world.territory.width, world.territory.height);
+  for (const b of world.buildings) {
+    if (gone.has(b.id) || !claimsLand(b)) continue;
+    t.claim(b.x, b.y, b.def.territory, b.player);
+  }
+  return t;
+}
+
+export const claimsLand = (b) => !b.demolished && b.constructed && !!b.def.territory && (b.kind !== 'military' || b.claimed);
+
+/** Your other buildings that would be left outside your land if `id` were demolished. */
+export function doomedBy(world, id) {
+  const first = world.buildings[id];
+  if (!first || !claimsLand(first)) return [];
+  const before = territoryWithout(world, new Set());
+  const gone = new Set([id]);
+  const doomed = [];
+  // a lost building may itself have held land, so look again until nothing new falls
+  for (let again = true; again;) {
+    again = false;
+    const after = territoryWithout(world, gone);
+    for (const b of world.buildings) {
+      if (b.demolished || b.player !== 1 || b.id === world.hqId || gone.has(b.id)) continue;
+      // the cells that had to be yours to build it (a mine only needs its door)
+      const cells = b.def.onMountain ? [[b.x + 1, b.y + 1]] : [[b.x, b.y], [b.x + 1, b.y + 1]];
+      const lost = cells.some(([x, y]) => world.territory.ownerAt(x, y) === 1
+        && before.ownerAt(x, y) === 1 && after.ownerAt(x, y) !== 1);
+      if (!lost) continue;
+      gone.add(b.id);
+      doomed.push(b);
+      again = true;
+    }
+  }
+  return doomed;
+}
+
+/** What demolishing `b` itself gives back, as { good: amount }. */
+export function refundFor(world, b) {
+  const back = {};
+  const give = (good, n) => { if (n > 0) add(back, good, n); };
+  if (!b.constructed) {
+    for (const good in b.delivered) give(good, b.delivered[good]);
+    return back;
+  }
+  for (const good in b.cost) give(good, refund(b.cost[good]));
+  const inside = { ...b.stockIn };
+  for (const good in b.stockOut) add(inside, good, b.stockOut[good]);
+  for (const good in inside) give(good, good === 'soldier' ? inside[good] : refund(inside[good]));
+  const s = b.workerId >= 0 ? world.settlers[b.workerId] : null;
+  if (s && s.carrying) give(s.carrying, 1);
+  if (b.kind === 'military') {
+    // manned: the garrison walks out. Not yet: the soldier on the way there.
+    give('soldier', b.claimed ? b.garrison.length : (s ? 1 : 0));
+  } else if (s && needsTool(b.def)) {
+    give('tool', 1);
+  }
+  return back;
+}
+
+/** Player command. Returns '' on success, otherwise the reason it can't be done. */
+export function demolish(world, id) {
+  const err = canDemolish(world, id);
+  if (err) return err;
+  const b = world.buildings[id];
+  const doomed = doomedBy(world, id);
+  const back = refundFor(world, b);
+  const hq = world.hq();
+  for (const good in back) add(hq.stockOut, good, back[good]);
+  for (const gone of [b, ...doomed]) remove(world, gone);
+  world.recomputeTerritory();
+
+  const list = Object.entries(back).map(([g, n]) => `+${n} ${goodName(g).toLowerCase()}`).join(', ');
+  let text = `${b.name} demolished${list ? `: ${list}` : ''}`;
+  if (doomed.length) text += `. ${doomed.length} building${doomed.length > 1 ? 's' : ''} lost with it`;
+  world.messages.push(text);
+  return '';
+}
+
+/** Takes a building out of the game. It keeps its slot, since ids are array positions. */
+function remove(world, b) {
+  cancelDeliveries(world, b);
+  releaseWorker(world, b);
+  b.demolished = true;
+  b.constructed = false;
+  b.claimed = false;
+  b.noTool = false;
+  b.garrison = [];
+  b.delivered = {};
+  b.incoming = {};
+  b.stockIn = {};
+  b.stockOut = {};
+  b.reservedOut = {};
+  for (const cell of [b.cell, b.door]) if (world.occupancy.get(cell) === b.id) world.occupancy.delete(cell);
+  world.paths.setBlocked(b.cell, world.map.terrain[b.cell] !== GRASS);
+  world.dust.push({ x: b.x, y: b.y });
+  world.buildingsVersion++;
+}
+
+function cancelDeliveries(world, b) {
+  for (const s of world.settlers) {
+    if (s.retired || (s.state !== S.TO_PICKUP && s.state !== S.TO_DROP)) continue;
+    const fromHere = s.jobFrom === b.id && s.state === S.TO_PICKUP; // once picked up, it carries on
+    const toHere = s.jobTo === b.id;
+    if (!fromHere && !toHere) continue;
+    if (s.state === S.TO_PICKUP) {
+      add(world.buildings[s.jobFrom].reservedOut, s.jobGood, -1);
+      add(world.buildings[s.jobTo].incoming, s.jobGood, -1);
+    } else {
+      add(world.hq().stockOut, s.carrying, 1);
+      add(b.incoming, s.jobGood, -1);
+      s.carrying = '';
+    }
+    s.setPath([]);
+    world._clearJob(s);
+  }
+}
+
+/** The building's worker goes back to being a carrier, where they stand. */
+function releaseWorker(world, b) {
+  if (b.workerId >= 0) {
+    const s = world.settlers[b.workerId];
+    if (world.reserved.get(b.targetCell) === b.id) world.reserved.delete(b.targetCell);
+    s.role = 'carrier';
+    s.home = -1;
+    s.carrying = '';
+    s.timer = 0;
+    s.state = S.IDLE;
+    s.setPath([]);
+  }
+  b.workerId = -1;
+  b.workerInside = false;
+}

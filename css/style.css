@@ -182,6 +182,7 @@ button.on { background: #3f7a3a; border-color: #7bd06f; }
   background: #b8342b; color: #fff; font: 600 15px system-ui, sans-serif;
 }
 #actions button#addsoldier { background: #2c6bb8; }
+#actions button#demolish.armed { background: #e0261c; box-shadow: 0 0 0 3px #ffd2ce; }
 #result {
   position: absolute; top: 40%; left: 50%; transform: translate(-50%, -50%); padding: 18px 26px;
   border-radius: 14px; background: rgba(20, 28, 46, 0.92); color: #fff; font: 700 22px system-ui, sans-serif;

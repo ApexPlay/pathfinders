@@ -30,6 +30,11 @@ func claim(center: Vector2i, radius: int, player: int) -> void:
 	version += 1
 
 
+func clear() -> void:
+	owners.fill(0)
+	version += 1
+
+
 func owner_at(c: Vector2i) -> int:
 	if c.x < 0 or c.y < 0 or c.x >= width or c.y >= height:
 		return 0

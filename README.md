@@ -50,6 +50,12 @@ maps, text and interface. Never use or trace assets from the original games.
   them (25% on a faint path, 50% on a trail), and everyone leans towards using
   them, so busy routes settle into shared tracks. A building, field or new tree
   replaces the path under it.
+- **Demolishing:** tap one of your buildings and press Demolish, or pick the
+  hammer at the end of the build bar. Either way it takes a second tap to
+  confirm. You get back 70% of the materials and stored goods (rounded down),
+  and everything from an unfinished site; tools and soldiers always come back.
+  Demolishing a guard tower shrinks your land, and buildings left outside it
+  are destroyed with no refund.
 - Territory. You can only build inside your red border.
 - Pause, and speeds of 1x, 2x and 4x.
 - **Autosave:** close the tab and the town is still there next time, on the

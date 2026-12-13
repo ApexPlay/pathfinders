@@ -19,6 +19,7 @@ import { Building, BUILD_TICKS, OUTPUT_CAP, cnt, add } from './building.js';
 import { Settler, S } from './settler.js';
 import { runDispatcher } from './dispatcher.js';
 import { Wear, FAINT } from './wear.js';
+import { demolish, claimsLand } from './demolish.js';
 import { placeEnemy, updateMilitary, attack, reinforce, arrive, retire, DEFENDER_HP, MILITIA } from './military.js';
 
 export const TICKS_PER_SECOND = 10;
@@ -46,6 +47,7 @@ export class World {
     this.commands = [];
     this.history = [];          // every command applied, with its tick (used for saving)
     this.messages = [];
+    this.dust = [];             // where buildings just came down, for the view to draw
     this.stats = {};            // good -> total produced
     this.enemy = null;          // set by placeEnemy: { hqId, pool, raids, nextRaid }
     this.result = '';           // '', 'won' or 'lost'
@@ -137,7 +139,7 @@ export class World {
   recomputeTerritory() {
     this.territory.clear();
     for (const b of this.buildings) {
-      if (!b.constructed || !((b.def.territory && (b.kind !== 'military' || b.claimed)))) continue;
+      if (!claimsLand(b)) continue;
       this.territory.claim(b.x, b.y, b.def.territory, b.player);
     }
   }
@@ -155,6 +157,9 @@ export class World {
         if (err) this.messages.push(err);
       } else if (c.type === 'attack') {
         const err = attack(this, c.target, c.count);
+        if (err) this.messages.push(err);
+      } else if (c.type === 'demolish') {
+        const err = demolish(this, c.id);
         if (err) this.messages.push(err);
       } else if (c.type === 'reinforce') {
         const err = reinforce(this, c.id);
@@ -288,7 +293,7 @@ export class World {
 
   _updateBuildings() {
     for (const b of this.buildings) {
-      if (b.player !== 1) continue; // the enemy's base runs on its own rules (military.js)
+      if (b.player !== 1 || b.demolished) continue; // the enemy's base runs on its own rules (military.js)
       if (!b.constructed) {
         if (b.materialsComplete()) {
           b.buildProgress++;
