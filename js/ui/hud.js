@@ -25,6 +25,7 @@ const ALWAYS_SHOWN = ['log', 'plank', 'stone', 'iron_tool', 'soldier'];
 // Why a building is waiting, in the order the list shows them.
 const WAIT_KINDS = [
   ['materials', 'missing goods'],
+  ['tool', 'no tool'],
   ['worker', 'no worker'],
   ['full', 'stock full'],
 ];
@@ -415,6 +416,7 @@ export class Hud {
     if (b.kind === 'military' || b.kind === 'watch') return b.workerId === -1 ? 'worker' : '';
     if (b.workerId < -1 || b.kind === 'housing') return ''; // a House has no worker to wait for
     const text = this.workerStatus(b);
+    if (text.startsWith('Needs a tool')) return 'tool';
     if (text.startsWith('Needs a') || text.startsWith('Waiting for a free')) return 'worker';
     if (text.startsWith('Waiting for')) return 'materials';
     if (text.startsWith('Stock is full')) return 'full';
@@ -423,7 +425,7 @@ export class Hud {
 
   /** Lists the waiting buildings, grouped by reason, on the amber button and as rings on the map. */
   _updateWaiting() {
-    const byKind = { materials: [], worker: [], full: [] };
+    const byKind = { materials: [], tool: [], worker: [], full: [] };
     const w = this.world;
     // when each building started waiting; it starts again from zero once the wait ends
     if (this.waitWorld !== w) { this.waitWorld = w; this.waitSince = new Map(); }
