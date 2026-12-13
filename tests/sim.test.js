@@ -1,5 +1,6 @@
 // Headless checks for the simulation. Run with:  node tests/sim.test.js
 // Exits with the number of failed checks (0 = all good).
+import { check, finish, note, section } from './report.js';
 import { missingInputs } from '../js/sim/building.js';
 import { World, TICKS_PER_SECOND } from '../js/sim/world.js';
 import { makeSave, loadSave } from '../js/sim/save.js';
@@ -10,11 +11,6 @@ import { S, Settler, STEP_TICKS } from '../js/sim/settler.js';
 import { BUILDINGS, CAPACITY } from '../js/data.js';
 import { Wear, TREAD, MAX_WEAR, FADE_TICKS, FAINT, TRAIL, TRAIL_WEAR, FAINT_WEAR, SHADES } from '../js/sim/wear.js';
 
-let failures = 0;
-const check = (ok, what) => {
-  console.log(`${ok ? '  ok   ' : '  FAIL '} ${what}`);
-  if (!ok) failures++;
-};
 const ticks = (seconds) => seconds * TICKS_PER_SECOND;
 
 function countNear(w, x, y, r, layer) {
@@ -56,7 +52,7 @@ function buildTown(seed) {
   return w;
 }
 
-console.log('Iso coordinates');
+section('Iso coordinates');
 {
   let ok = true;
   for (let y = -3; y < 12; y++) {
@@ -70,28 +66,28 @@ console.log('Iso coordinates');
   check(ok, 'cell -> screen -> cell round trip');
 }
 
-console.log('Map');
+section('Map');
 {
   const w = new World(20261212);
   const n = w.map.width * w.map.height;
   const share = (t) => w.map.terrain.filter((v) => v === t).length / n;
   const trees = w.map.trees.filter((v) => v > 0).length;
-  console.log(`    grass ${(share(GRASS) * 100) | 0}%  water ${(share(WATER) * 100) | 0}%  mountain ${(share(MOUNTAIN) * 100) | 0}%  trees ${trees}`);
+  note(`    grass ${(share(GRASS) * 100) | 0}%  water ${(share(WATER) * 100) | 0}%  mountain ${(share(MOUNTAIN) * 100) | 0}%  trees ${trees}`);
   check(share(GRASS) > 0.45 && share(WATER) > 0.12 && share(MOUNTAIN) > 0.03, 'island has land, water and mountains');
   check(trees > 150, 'island has forests');
 }
 
-console.log('Economy (8 minutes of game time)');
+section('Economy (8 minutes of game time)');
 {
   const w = buildTown(20261212);
   const t0 = performance.now();
   for (let i = 0; i < ticks(8 * 60); i++) w.step();
   const ms = performance.now() - t0;
-  console.log(`    simulated ${w.tick} ticks in ${ms.toFixed(0)} ms`);
+  note(`    simulated ${w.tick} ticks in ${ms.toFixed(0)} ms`);
   for (const b of w.buildings) {
-    console.log(`    ${b.name}: built=${b.constructed} worker=${b.workerId} in=${JSON.stringify(b.stockIn)} out=${JSON.stringify(b.stockOut)}`);
+    note(`    ${b.name}: built=${b.constructed} worker=${b.workerId} in=${JSON.stringify(b.stockIn)} out=${JSON.stringify(b.stockOut)}`);
   }
-  console.log(`    produced: ${JSON.stringify(w.stats)}  settlers: ${w.settlers.length}`);
+  note(`    produced: ${JSON.stringify(w.stats)}  settlers: ${w.settlers.length}`);
   check(w.buildings.filter((b) => b.player === 1).length === 7, 'all six buildings were placed (plus the HQ)');
   check(w.buildings.every((b) => b.player !== 1 || b.constructed), 'every construction site was finished');
   check((w.stats.log || 0) >= 10, 'woodcutters cut logs');
@@ -104,7 +100,7 @@ console.log('Economy (8 minutes of game time)');
   check(ms < 5000, `simulation is fast enough (${ms.toFixed(0)} ms)`);
 }
 
-console.log('Food chain (10 minutes)');
+section('Food chain (10 minutes)');
 {
   let w = null;
   for (const seed of [20261212, 1, 42, 777, 123456, 99999, 5, 8]) {
@@ -118,7 +114,7 @@ console.log('Food chain (10 minutes)');
   }
   const before = w.settlers.length;
   for (let i = 0; i < ticks(10 * 60); i++) w.step();
-  console.log(`    produced: ${JSON.stringify(w.stats)}  settlers: ${before} -> ${w.settlers.length}`);
+  note(`    produced: ${JSON.stringify(w.stats)}  settlers: ${before} -> ${w.settlers.length}`);
   check(w.buildings.every((b) => b.constructed), 'every food building was finished');
   check((w.stats.grain || 0) >= 4, 'farms harvested grain');
   check((w.stats.flour || 0) >= 3, 'mill made flour');
@@ -130,7 +126,7 @@ console.log('Food chain (10 minutes)');
   check(bad !== '', 'cannot build on top of the headquarters');
 }
 
-console.log('Mines, smelter, toolsmith, weaponsmith, barracks (14 minutes)');
+section('Mines, smelter, toolsmith, weaponsmith, barracks (14 minutes)');
 {
   const need = ['coal_mine', 'iron_mine', 'copper_mine', 'fisher'];
   let w = null;
@@ -148,7 +144,7 @@ console.log('Mines, smelter, toolsmith, weaponsmith, barracks (14 minutes)');
       check(!!spot && w.place(type, spot[0], spot[1]) === '', `placed ${type}`);
     }
     for (let i = 0; i < ticks(14 * 60); i++) w.step();
-    console.log(`    produced: ${JSON.stringify(w.stats)}  tools in store: ${w.hq().stockOut.iron_tool}`);
+    note(`    produced: ${JSON.stringify(w.stats)}  tools in store: ${w.hq().stockOut.iron_tool}`);
     check((w.stats.coal || 0) >= 4 && (w.stats.ore || 0) >= 4, 'mines dug coal and ore');
     check((w.stats.copper || 0) >= 2, 'copper mine dug copper');
     check((w.stats.meals || 0) >= 2, 'miners ate before digging');
@@ -171,7 +167,7 @@ console.log('Mines, smelter, toolsmith, weaponsmith, barracks (14 minutes)');
   check(wc.workerId !== -1 && bare.hq().stockOut.iron_tool === 0, 'a tool is used up when a worker starts');
 }
 
-console.log('Enemy town');
+section('Enemy town');
 {
   const mins = (m) => ticks(m * 60);
   const alive = (w, p) => w.buildings.filter((b) => b.player === p && !b.demolished);
@@ -183,7 +179,7 @@ console.log('Enemy town');
     for (let i = 0; i < mins(30); i++) w.step();
     const town = alive(w, 2);
     const made = w.enemyStats;
-    console.log(`    seed ${seed}: ${town.length} buildings, ${w.population(2)} settlers, ${JSON.stringify(made)}`);
+    note(`    seed ${seed}: ${town.length} buildings, ${w.population(2)} settlers, ${JSON.stringify(made)}`);
     check(town.length >= 20 && town.some((b) => b.typeId === 'barracks' && b.constructed), `the enemy builds a town (seed ${seed})`);
     check(made.plank > 20 && made.iron > 4 && made.bread > 4 && made.soldier > 2, 'and runs its own supply chains to train soldiers');
     check(town.every((b) => !b.def.territory || b.typeId === 'stronghold' || (b.x - home.x) ** 2 + (b.y - home.y) ** 2 >= 17 ** 2), 'its towers stay clear of your headquarters');
@@ -206,7 +202,7 @@ console.log('Enemy town');
   check(!!again && JSON.stringify(again.enemyStats) === JSON.stringify(plain.enemyStats) && again.buildings.length === plain.buildings.length, 'loading a save regrows the same enemy town');
 }
 
-console.log('Fish shoals');
+section('Fish shoals');
 {
   let ok = true;
   let coastal = 0;
@@ -220,7 +216,7 @@ console.log('Fish shoals');
     coastal++;
     if (![...m.terrain.keys()].some((i) => w.territory.owners[i] === 1 && m.isClear(i) && m.nextToFish(i % m.width, (i / m.width) | 0))) ok = false;
   }
-  console.log(`    ${coastal} of 200 islands start beside water`);
+  note(`    ${coastal} of 200 islands start beside water`);
   check(ok, 'shoals are in the water, and every starting shore has one');
   const w = new World(20261212);
   w.map.fish.fill(0);
@@ -228,7 +224,7 @@ console.log('Fish shoals');
   check(!findSpot(w, 'fisher') && [...Array(19).keys()].some((k) => w.canPlace('fisher', hq.x - 9 + k, hq.y - 6) === 'Needs fish nearby'), 'a fisher needs fish, not just water');
 }
 
-console.log('Spare tools');
+section('Spare tools');
 {
   const w = new World(20261212);
   w.hq().stockOut.iron_tool = 0;
@@ -244,7 +240,7 @@ console.log('Spare tools');
   check(w.hq().stockOut.copper_tool === 1, 'and another is forged once it is used');
 }
 
-console.log('Copper and iron tools');
+section('Copper and iron tools');
 {
   const w = new World(20261212);
   const spot = findSpot(w, 'woodcutter');
@@ -277,7 +273,7 @@ console.log('Copper and iron tools');
   check(both.stockOut.iron_tool === 1 && both.stockOut.copper_tool === 1, 'a toolsmith with both makes each in turn');
 }
 
-console.log('Meat');
+section('Meat');
 {
   const w = new World(20261212);
   w.hq().stockOut.plank = 60;
@@ -287,12 +283,12 @@ console.log('Meat');
     check(!!spot && w.place(type, spot[0], spot[1]) === '', `placed ${type}`);
   }
   for (let i = 0; i < ticks(10 * 60); i++) w.step();
-  console.log(`    produced: ${JSON.stringify(w.stats)}`);
+  note(`    produced: ${JSON.stringify(w.stats)}`);
   check((w.stats.pig || 0) >= 3 && (w.stats.meat || 0) >= 4, 'grain became pigs, and pigs became meat');
   check(!w.stats.bread && !w.stats.fish && (w.stats.eaten || 0) > 0, 'new settlers eat meat');
 }
 
-console.log('Hunter and gold');
+section('Hunter and gold');
 {
   let herds = true;
   let gold = true;
@@ -301,7 +297,7 @@ console.log('Hunter and gold');
     const m = w.map;
     if (![...m.game.keys()].some((i) => m.game[i] && w.territory.owners[i] === 1)) herds = false;
     const seams = [...m.deposits.keys()].filter((i) => m.deposits[i] === GOLD);
-    if (seams.length < GOLD_SEAMS || seams.some((i) => w.territory.owners[i] === 1)) { gold = false; console.log(`    seed ${seed}: ${seams.length} gold seams`); }
+    if (seams.length < GOLD_SEAMS || seams.some((i) => w.territory.owners[i] === 1)) { gold = false; note(`    seed ${seed}: ${seams.length} gold seams`); }
   }
   check(herds, 'every island has deer inside the starting land');
   check(gold, 'every island has gold, all outside the starting land');
@@ -320,7 +316,7 @@ console.log('Hunter and gold');
   check(hp.join() === '3,5' && w.hq().stockOut.gold === 0, 'one piece of gold makes one soldier tougher');
 }
 
-console.log('What a workshop is waiting for');
+section('What a workshop is waiting for');
 {
   const foods = ['bread', 'meat', 'fish'];
   const smelter = { def: { input: { ore: 1, coal: 1 } }, stockIn: { ore: 1 } };
@@ -331,7 +327,7 @@ console.log('What a workshop is waiting for');
   check(missingInputs(mine, foods).length === 0, 'and fed, it is short of nothing');
 }
 
-console.log('Ore seams');
+section('Ore seams');
 {
   let copper = 0;
   let iron = 0;
@@ -341,7 +337,7 @@ console.log('Ore seams');
     iron += deposits.filter((d) => d === IRON).length;
   }
   const ratio = copper / iron;
-  console.log(`    copper seams per iron seam: ${ratio.toFixed(3)}`);
+  note(`    copper seams per iron seam: ${ratio.toFixed(3)}`);
   check(ratio > 1.17 && ratio < 1.23, 'there is 20% more copper than iron');
 }
 {
@@ -351,7 +347,7 @@ console.log('Ore seams');
     for (const type of ['coal_mine', 'iron_mine', 'copper_mine']) {
       let n = 0;
       for (let y = 0; y < w.map.height; y++) for (let x = 0; x < w.map.width; x++) if (!w.canPlace(type, x, y)) n++;
-      if (n < START_SEAMS) { enough = false; console.log(`    seed ${seed}: ${n} places for ${type}`); }
+      if (n < START_SEAMS) { enough = false; note(`    seed ${seed}: ${n} places for ${type}`); }
     }
   }
   check(enough, 'every island (200 seeds) offers coal, iron and copper inside the starting land');
@@ -377,7 +373,7 @@ console.log('Ore seams');
   check(dig('bread', false) === 56 && dig('bread', true) === 36, 'a miner fed bread digs 20% faster than on fish');
 }
 
-console.log('Worn paths');
+section('Worn paths');
 {
   const w = new Wear(4);
   check(w.level(0) === 0 && w.shade(0) === 0, 'new ground is untouched');
@@ -403,7 +399,7 @@ console.log('Worn paths');
     if (k % ticks(90) === 0) busy.tread(2);
     busy.fade(k);
   }
-  console.log(`    walked every 5 / 15 / 90 s: wear ${Array.from(busy.value)}`);
+  note(`    walked every 5 / 15 / 90 s: wear ${Array.from(busy.value)}`);
   check(busy.level(0) === TRAIL && busy.level(1) === FAINT && busy.shade(2) === 0, 'busy cells wear deep, rare visits leave nothing');
 
   // speed: walk ten cells on each kind of ground
@@ -442,7 +438,7 @@ console.log('Worn paths');
   check(steady && s.cell === 7, 'walking over mixed ground draws smoothly');
 }
 
-console.log('Routes and paths');
+section('Routes and paths');
 {
   const w = new World(20261212);
   const W = w.map.width;
@@ -479,7 +475,7 @@ console.log('Routes and paths');
     if (town.wear.level(i) >= FAINT) faint++;
     if (town.wear.level(i) === TRAIL) trail++;
   }
-  console.log(`    after 5 minutes: ${faint} worn cells, ${trail} of them trail`);
+  note(`    after 5 minutes: ${faint} worn cells, ${trail} of them trail`);
   check(trail >= 8, 'busy routes become trails');
   check(faint < cells * 0.05, 'the map is not covered in dirt');
   const near = [...town.wear.value.keys()].filter((i) => town.wear.level(i) === TRAIL && town.dist2(i, town.hq().door) <= 8);
@@ -487,7 +483,7 @@ console.log('Routes and paths');
   check(town.map.fields.every((f, i) => f === 0 || town.wear.value[i] === 0), 'fields are not paths');
 }
 
-console.log('Storage');
+section('Storage');
 {
   const w = new World(20261212);
   const spot = findSpot(w, 'storage');
@@ -534,7 +530,7 @@ console.log('Storage');
   check(cutter.constructed && w.stored('log') === (store.stockOut.log || 0) + (hq.stockOut.log || 0), 'stock totals include storage');
 }
 
-console.log('Military');
+section('Military');
 {
   const w = new World(20261212);
   const enemyHq = w.buildings[w.enemy.hqId];
@@ -549,7 +545,7 @@ console.log('Military');
   const before = w.territory.ownedCount(1);
   w.queue({ type: 'attack', target: towers[0].id, count: 8 });
   for (let i = 0; i < ticks(120); i++) w.step();
-  console.log(`    tower: player ${towers[0].player}, garrison ${JSON.stringify(towers[0].garrison)}, stats ${JSON.stringify(w.stats)}`);
+  note(`    tower: player ${towers[0].player}, garrison ${JSON.stringify(towers[0].garrison)}, stats ${JSON.stringify(w.stats)}`);
   check(towers[0].player === 1 && towers[0].claimed, 'eight soldiers captured the enemy tower');
   check(w.territory.ownedCount(1) > before, 'capturing it gave you its land');
   check(w.hq().stockOut.soldier >= 3, 'surviving soldiers came home');
@@ -580,7 +576,7 @@ console.log('Military');
   check(rt && r.settlers.some((s) => s.player === 2), 'enemy soldiers are on the map');
   check(r.population() === r.settlers.filter((s) => !s.retired && s.player === 1).length, 'enemy soldiers do not count as your settlers');
   for (let i = 0; i < ticks(120); i++) r.step();
-  console.log(`    raid result: ${r.result || 'not decided'}, militia ${JSON.stringify(r.hq().garrison)}, stats ${JSON.stringify(r.stats)}`);
+  note(`    raid result: ${r.result || 'not decided'}, militia ${JSON.stringify(r.hq().garrison)}, stats ${JSON.stringify(r.stats)}`);
 
   // determinism with commands
   const a = new World(42);
@@ -596,7 +592,7 @@ console.log('Military');
     'a save with attack commands loads the same game');
 }
 
-console.log('Archers and watchtowers');
+section('Archers and watchtowers');
 {
   const w = new World(20261212);
   w.enemy.nextRaid = Infinity;
@@ -648,7 +644,7 @@ console.log('Archers and watchtowers');
   check(second.razed && archer.retired, 'a raid razes a watchtower, archer and all');
 }
 
-console.log('Sorties');
+section('Sorties');
 {
   /** A manned tower of yours holding `n` soldiers, with enemies sent at the headquarters from beside it. */
   const scene = (n, enemies) => {
@@ -723,7 +719,7 @@ console.log('Sorties');
   check(one.state === fight().state, 'and the fight goes the same way every time');
 }
 
-console.log('Other seeds');
+section('Other seeds');
 for (const seed of [1, 42, 777, 123456, 99999]) {
   const w = buildTown(seed);
   for (let i = 0; i < ticks(6 * 60); i++) w.step();
@@ -731,7 +727,7 @@ for (const seed of [1, 42, 777, 123456, 99999]) {
     `seed ${seed}: town builds and makes planks`);
 }
 
-console.log('Settler cap');
+section('Settler cap');
 {
   const w = buildTown(777);
   check(w.maxSettlers() === 40, 'the settler cap starts at 40');
@@ -745,7 +741,7 @@ console.log('Settler cap');
   check(!h.needsWorker(), 'a House needs no worker');
 }
 
-console.log('Demolishing');
+section('Demolishing');
 {
   const w = new World(20261212);
   const hq = w.hq();
@@ -847,7 +843,7 @@ console.log('Demolishing');
     && JSON.stringify(loaded.hq().stockOut) === JSON.stringify(a.hq().stockOut), 'a save with a demolition loads the same game');
 }
 
-console.log('Horses and camels');
+section('Horses and camels');
 {
   const walk = (mount) => {
     const s = new Settler(0, 0);
@@ -899,7 +895,7 @@ console.log('Horses and camels');
   check(w.buildings[w.buildings.length - 1].workerId >= 0 && kept, 'a rider can become a worker, and no animal is lost');
 }
 
-console.log('Stables (10 minutes)');
+section('Stables (10 minutes)');
 {
   const w = new World(20261212);
   const hq = w.hq();
@@ -918,7 +914,7 @@ console.log('Stables (10 minutes)');
   const e = new World(20261212);
   for (let i = 0; i < ticks(30 * 60) && !e.result; i++) e.step();
   const theirs = e.buildings.filter((x) => x.player === 2 && x.typeId.endsWith('_stable'));
-  console.log(`    enemy after 30 minutes: ${theirs.map((x) => x.typeId).join(', ') || 'no stable'}; ${e.enemyStats.horse || 0} horses, ${e.enemyStats.camel || 0} camels bred`);
+  note(`    enemy after 30 minutes: ${theirs.map((x) => x.typeId).join(', ') || 'no stable'}; ${e.enemyStats.horse || 0} horses, ${e.enemyStats.camel || 0} camels bred`);
   check(theirs.length === 2, 'the enemy builds both stables');
   check(e.enemyStats.horse > 0 && e.enemyStats.camel > 0, 'and both get grain, beside its mill');
   const loaded = loadSave(JSON.parse(JSON.stringify(makeSave(e))));
@@ -926,7 +922,7 @@ console.log('Stables (10 minutes)');
   check(mounts(loaded) === mounts(e) && mounts(e).includes('camel'), 'riders survive saving and loading');
 }
 
-console.log('Determinism and saving');
+section('Determinism and saving');
 {
   const a = buildTown(777);
   const b = buildTown(777);
@@ -941,7 +937,7 @@ console.log('Determinism and saving');
   check(JSON.stringify(save).length < 5000, `save is small (${JSON.stringify(save).length} bytes)`);
 }
 
-console.log('Saving with paths, mid-walk');
+section('Saving with paths, mid-walk');
 {
   const state = (w) => JSON.stringify([w.tick, w.stats, w.hq().stockOut, Array.from(w.wear.value),
     Array.from(w.map.trees), Array.from(w.map.fields),
@@ -963,5 +959,4 @@ console.log('Saving with paths, mid-walk');
   check(loadSave({ ...makeSave(a), v: 3 }) === null, 'saves from the road version are not replayed');
 }
 
-console.log(failures === 0 ? '\nALL TESTS PASSED' : `\n${failures} CHECK(S) FAILED`);
-process.exit(failures);
+finish('sim');
