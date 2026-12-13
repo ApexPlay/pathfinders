@@ -44,7 +44,7 @@ export function placeEnemy(world) {
   }
   cands.sort((a, b) => b[0] - a[0]);
   let base = -1;
-  for (let k = 0; k < Math.min(cands.length, 60); k++) {
+  for (let k = 0; k < cands.length; k++) {
     const i = cands[k][1];
     if (world.paths.find(home.door, i + W + 1) !== null) { base = i; break; }
   }

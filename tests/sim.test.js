@@ -142,6 +142,7 @@ console.log('Mines, smelter, toolsmith, weaponsmith, barracks (14 minutes)');
   if (w) {
     w.hq().stockOut.plank = 60; // enough to build everything without a lumber industry
     w.hq().stockOut.stone = 40;
+    w.hq().stockOut.bread = 30;  // so the miners leave the barracks some
     const order = ['fisher', 'farm', 'mill', 'bakery', 'coal_mine', 'iron_mine', 'copper_mine', 'smelter', 'toolsmith', 'weaponsmith', 'barracks'];
     for (const type of order) {
       const spot = findSpot(w, type);
@@ -379,6 +380,21 @@ console.log('What a workshop is waiting for');
   check(missingInputs(mine, foods).join() === 'food', 'a mine with nothing to eat is short of food');
   mine.stockIn.fish = 1;
   check(missingInputs(mine, foods).length === 0, 'and fed, it is short of nothing');
+}
+
+console.log('Random starts');
+{
+  const spots = new Set();
+  let enemies = 0;
+  for (let seed = 1; seed <= 100; seed++) {
+    const w = new World(seed);
+    spots.add(w.hq().cell);
+    if (w.enemy) enemies++;
+  }
+  console.log(`    ${spots.size} different starting spots in 100 maps`);
+  check(spots.size > 40, 'the headquarters starts in different places');
+  check(enemies === 100 && new World(2265204391).enemy !== null, 'every map has an enemy');
+  check(new World(5).hq().cell === new World(5).hq().cell, 'the same seed starts in the same place');
 }
 
 console.log('Ore seams');

@@ -106,7 +106,7 @@ export class GameMap {
    * there are START_SEAMS of each whose door is inside the starting land (`owned`),
    * raising a small outcrop where the island has no mountain there.
    */
-  placeDeposits(seed, center, owned) {
+  placeDeposits(seed, center, owned, reachable) {
     const rng = new Rng(seed ^ 0x0de9051);
     const kinds = new Noise(seed + 202, 0.13, 2);
     const copper = new Noise(seed + 303, 0.15, 2);
@@ -123,7 +123,7 @@ export class GameMap {
     const spots = []; // every cell near the start, in a shuffled order
     for (let y = cy - 10; y <= cy + 10; y++) {
       for (let x = cx - 10; x <= cx + 10; x++) {
-        if (this.isGrass(x + 1, y + 1) && owned(x + 1, y + 1)) spots.push([x, y, rng.next()]);
+        if (this.isGrass(x + 1, y + 1) && owned(x + 1, y + 1) && reachable(this.idx(x + 1, y + 1))) spots.push([x, y, rng.next()]);
       }
     }
     spots.sort((a, b) => a[2] - b[2]);
@@ -134,7 +134,9 @@ export class GameMap {
       // Existing mountainside first, then fresh outcrops away from the middle.
       const bare = spots.filter(([x, y]) => this.mineable(x, y) && !this.deposits[this.idx(x, y)] && roomy([x, y]));
       const grass = spots.filter(([x, y]) => this.isGrass(x, y) && Math.hypot(x - cx, y - cy) >= 6);
-      for (const [x, y] of [...bare, ...grass]) {
+      // and closer in only where a cramped island leaves no choice
+      const near = spots.filter(([x, y]) => this.isGrass(x, y) && roomy([x, y]));
+      for (const [x, y] of [...bare, ...grass, ...near]) {
         if (have >= START_SEAMS) break;
         const i = this.idx(x, y);
         const door = this.idx(x + 1, y + 1);
@@ -302,26 +304,48 @@ export class GameMap {
   }
 
   /** Picks a roomy, central patch of grass for the headquarters. */
-  findStart() {
+  findStart(rng) {
+    const main = this._mainland();
     const mx = this.width >> 1;
     const my = this.height >> 1;
-    let best = this.idx(mx, my);
-    let bestScore = -1000;
-    for (let y = my - 10; y <= my + 10; y += 2) {
-      for (let x = mx - 10; x <= mx + 10; x += 2) {
-        if (!this.inBounds(x, y)) continue;
+    const spots = [];
+    let best = 0;
+    for (let y = my - 12; y <= my + 12; y += 2) {
+      for (let x = mx - 12; x <= mx + 12; x += 2) {
+        if (!this.isGrass(x, y) || !main.has(this.idx(x + 1, y + 1))) continue;
         let score = 0;
         for (let dy = -5; dy <= 5; dy++) {
           for (let dx = -5; dx <= 5; dx++) if (this.isGrass(x + dx, y + dy)) score++;
         }
-        score -= Math.abs(x - mx) + Math.abs(y - my);
-        if (score > bestScore) {
-          bestScore = score;
-          best = this.idx(x, y);
-        }
+        if (score > best) best = score;
+        spots.push([score, this.idx(x, y)]);
       }
     }
-    return best;
+    // any spot with nearly as much open ground as the best one will do
+    const good = spots.filter(([score]) => score >= best - 15);
+    return good.length ? good[rng.int(0, good.length - 1)][1] : this.idx(mx, my);
+  }
+
+  /** The largest stretch of grass that can be walked from end to end. */
+  _mainland() {
+    const seen = new Set();
+    let largest = new Set();
+    for (let first = 0; first < this.width * this.height; first++) {
+      if (seen.has(first) || !this.isGrass(first % this.width, (first / this.width) | 0)) continue;
+      const part = new Set([first]);
+      seen.add(first);
+      for (const i of part) { // a Set also visits what is added to it on the way
+        const x = i % this.width;
+        const y = (i / this.width) | 0;
+        for (const [nx, ny] of [[x + 1, y], [x - 1, y], [x, y + 1], [x, y - 1]]) {
+          if (!this.isGrass(nx, ny) || seen.has(this.idx(nx, ny))) continue;
+          seen.add(this.idx(nx, ny));
+          part.add(this.idx(nx, ny));
+        }
+      }
+      if (part.size > largest.size) largest = part;
+    }
+    return largest;
   }
 
   /** Clears a spot for the headquarters and makes sure wood and stone are close by. */

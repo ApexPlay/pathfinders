@@ -50,12 +50,14 @@ const hud = new Hud({
   },
   onNewGame() {
     if (!window.confirm('Start a new game on a new island? Your current town will be lost.')) return;
-    start(new World((Math.random() * 0xffffffff) >>> 0));
+    start(randomWorld());
     save();
   },
 });
 
 let view = null;
+
+const randomWorld = () => new World(crypto.getRandomValues(new Uint32Array(1))[0]);
 
 function start(w) {
   world = w;
@@ -88,7 +90,7 @@ function loadOrNew() {
   } catch (e) {
     // Fall through to a new game if the save can't be read.
   }
-  return new World(20261212);
+  return randomWorld();
 }
 
 // --- Keep Safari from zooming the page instead of the map --------------------------
