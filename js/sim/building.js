@@ -39,6 +39,7 @@ export class Building {
     this.workTimer = 0;
     this.recipe = 0;       // which of the workshop's recipes is under way
     this.cooldown = 0;
+    this.served = 0;       // tick a delivery was last sent here; workshops take turns
     this.targetCell = -1;
     this.claimed = false;
     this.noTool = false;   // finished, but waiting for a tool (or a soldier) from the headquarters

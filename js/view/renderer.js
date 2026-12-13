@@ -173,7 +173,7 @@ export class Renderer {
           if (ui.marked.has(it[2].id)) markForDemolition(ctx, it[3], it[4]);
           break;
         default:
-          art.drawSettler(ctx, it[3], it[4], it[2], time);
+          art.drawSettler(ctx, it[3], it[4], it[2], time, map.width);
       }
     }
     this._drawArrows(ctx, time);
