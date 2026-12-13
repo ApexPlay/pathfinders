@@ -460,6 +460,7 @@ function drawTool(ctx, x, bodyY, role, t) {
 const LIFT = 3; // height of the stone plinth the walls stand on
 const STYLES = {
   headquarters: { hw: 30, h: 26, roof: 22, wall: [0.88, 0.84, 0.74], roofCol: [0.74, 0.24, 0.18], tex: 'plaster' },
+  storage: { hw: 28, h: 17, roof: 17, wall: [0.66, 0.48, 0.3], roofCol: [0.5, 0.36, 0.24], tex: 'plank' },
   woodcutter: { hw: 22, h: 16, roof: 15, wall: [0.62, 0.43, 0.25], roofCol: [0.52, 0.56, 0.26], tex: 'log' },
   forester: { hw: 20, h: 15, roof: 15, wall: [0.68, 0.52, 0.33], roofCol: [0.24, 0.56, 0.32], tex: 'plank' },
   stonecutter: { hw: 22, h: 16, roof: 14, wall: [0.68, 0.68, 0.68], roofCol: [0.34, 0.38, 0.5], tex: 'stone' },
@@ -729,6 +730,14 @@ function buildingBody(c, typeId) {
   }
 
   // little extras by type
+  if (typeId === 'storage') {
+    // wide double doors, with stacked goods outside
+    doorOn(c, B, R, 0.46, 0.68, Math.min(11, st.h * 0.65));
+    for (let k = 0; k < 3; k++) drawGood(c, -hw - 5, 7 - k * 3.2, 'plank');
+    drawGood(c, hw + 5, 5, 'stone');
+    drawGood(c, hw + 9, 3, 'stone');
+    drawGood(c, hw + 6, 1, 'log');
+  }
   if (typeId === 'forester') {
     for (const [x, y] of [[-hw - 3, 5], [-hw + 4, 9]]) {
       poly(c, [[x - 2.5, y - 3], [x + 2.5, y - 3], [x + 1.8, y + 1], [x - 1.8, y + 1]], 'rgb(150,90,50)');

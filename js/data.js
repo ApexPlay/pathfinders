@@ -2,12 +2,15 @@
 // adding an entry here (and a look for it in view/art.js).
 //
 // kind:
-//   storage  - holds goods (the headquarters)
+//   storage  - holds goods (the headquarters and Storage buildings). Surplus goes to the
+//              nearest Storage with room (each holds `capacity` items), or
+//              the headquarters if there is none. Goods are taken out
+//              of a Storage only when nowhere else has them.
 //   gather   - worker walks out to a tree or rock and brings back a good
 //   plant    - worker walks out and plants a tree
 //   convert  - worker turns inputs into an output inside the building
 //   fish     - worker fishes from the shore (resource: 'fish' on a grass cell next to water)
-//   hqLimit  - a workshop idles while the headquarters already holds this many of its output
+//   hqLimit  - a workshop idles while the headquarters and stores already hold this many of its output
 //   mine     - (kind 'convert' with eats:true) built on a mountain edge; eats food to dig
 //   farm     - worker sows fields, waits for them to ripen, and brings back the harvest
 //   military - a soldier from the headquarters moves in and the land around it is claimed;
@@ -31,6 +34,7 @@ export const BUILDINGS = {
     name: 'Sawmill', kind: 'convert', cost: { plank: 2, stone: 2 }, worker: 'sawyer',
     input: { log: 1 }, output: 'plank', workTicks: 40,
   },
+  storage: { name: 'Storage', kind: 'storage', cost: { plank: 3, stone: 1 }, capacity: 25 },
   fisher: {
     name: 'Fisher', kind: 'gather', cost: { plank: 2 }, worker: 'fisher',
     resource: 'fish', output: 'fish', radius: 7, workTicks: 45, restTicks: 10,
@@ -94,7 +98,7 @@ export const GOODS = {
   soldier: { name: 'Soldiers', start: 4 },
 };
 
-// Every worker except soldiers takes one tool from the headquarters when they start the job.
+// Every worker except soldiers takes one tool from the headquarters (or a Storage) when they start the job.
 export const needsTool = (def) => !!def.worker && def.kind !== 'military';
 
 export const goodName = (good) => (GOODS[good] ? GOODS[good].name : good);

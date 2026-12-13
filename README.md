@@ -13,7 +13,8 @@ names from the Ubisoft/Blue Byte games are used.
 - A new island each game: grass, lakes, mountains, forests and rock fields.
 - A headquarters with starting planks and stone, plus 20 carriers. New carriers
   arrive over time, up to 80 settlers.
-- Five buildings:
+- Buildings:
+  - **Storage:** (3 planks, 1 stone) holds up to 25 surplus items.
   - **Woodcutter:** cuts trees for logs.
   - **Forester:** plants new trees.
   - **Stonecutter:** breaks rocks for stone.
@@ -32,7 +33,9 @@ names from the Ubisoft/Blue Byte games are used.
 - Workers. A free carrier becomes the woodcutter, sawyer and so on.
 - **Roads and flags:** goods only travel by road. Every building has a flag at
   its door, each stretch of road between two flags has its own porter, and goods
-  wait at flags for their turn. Anything left over goes to the headquarters.
+  wait at flags for their turn. Anything left over goes to the nearest Storage
+  with room, or else to the headquarters. Goods come out of a Storage only when
+  nowhere else has them.
 - Territory. You can only build inside your red border.
 - Pause, and speeds of 1x, 2x and 4x.
 - **Autosave:** close the tab and the town is still there next time, on the

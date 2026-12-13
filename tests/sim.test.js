@@ -270,6 +270,55 @@ console.log('Roads and flags');
   check(worst <= 16, `flags stay small (worst ${worst})`);
 }
 
+console.log('Storage');
+{
+  const w = new World(20261212);
+  const spot = findSpot(w, 'storage');
+  check(!!spot && placeAndConnect(w, 'storage'), 'placed and connected storage');
+  for (let i = 0; i < ticks(90); i++) w.step();
+  const store = w.stores()[0];
+  check(!!store, 'storage gets built');
+  const hq = w.hq();
+  check(hq.stockOut.plank === 27 && hq.stockOut.stone === 13, 'storage costs 3 planks and 1 stone');
+
+  const place = (type) => {
+    const s = findSpot(w, type);
+    w.place(type, s[0], s[1]);
+    const b = w.buildings[w.buildings.length - 1];
+    check(connect(w, b), `connected ${type}`);
+    return b;
+  };
+  const cutter = place('woodcutter');
+  for (let i = 0; i < ticks(3 * 60); i++) w.step();
+  check((store.stockOut.log || 0) > 0 && (hq.stockOut.log || 0) === 0, 'surplus goes to storage, not the headquarters');
+
+  store.stockOut = { stone: 24 };
+  const logsAtHq = hq.stockOut.log || 0;
+  place('woodcutter');
+  for (let i = 0; i < ticks(3 * 60); i++) w.step();
+  check(store.totalOut() === 25 && (hq.stockOut.log || 0) > logsAtHq,
+    'storage stops at 25 items and the rest goes to the headquarters');
+
+  store.stockOut.plank = 10;
+  const before = hq.stockOut.plank;
+  const first = place('forester');
+  for (let i = 0; i < ticks(60); i++) w.step();
+  check(first.constructed && store.stockOut.plank === 10 && hq.stockOut.plank === before - 2,
+    'storage is left alone while the goods are available elsewhere');
+
+  hq.stockOut.plank = 0;
+  const second = place('forester');
+  for (let i = 0; i < ticks(60); i++) w.step();
+  check(second.constructed && store.stockOut.plank === 8, 'storage is used when nowhere else has the goods');
+
+  hq.stockOut.tool = 0;
+  store.stockOut.tool = 1;
+  const third = place('woodcutter');
+  for (let i = 0; i < ticks(90); i++) w.step();
+  check(third.workerId !== -1 && store.stockOut.tool === 0, 'a tool can come from storage');
+  check(cutter.constructed && w.stored('log') === (store.stockOut.log || 0) + (hq.stockOut.log || 0), 'stock totals include storage');
+}
+
 console.log('Military');
 {
   const w = new World(20261212);
@@ -277,6 +326,7 @@ console.log('Military');
   const towers = w.buildings.filter((b) => b.player === 2 && b.kind === 'military');
   check(enemyHq.typeId === 'stronghold' && towers.length === 2, 'the enemy has a stronghold and two towers');
   check(w.territory.ownedCount(2) > 0, 'the enemy owns land');
+  check(w.territory.ownerAt(enemyHq.x, enemyHq.y) === 2, 'the stronghold holds its own land');
   check(w.paths.find(w.hq().door, enemyHq.door) !== null, 'soldiers can walk to the stronghold');
 
   // attack a tower with plenty of soldiers

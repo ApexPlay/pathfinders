@@ -59,5 +59,7 @@ export class Building {
 
   availableOut(good) { return cnt(this.stockOut, good) - cnt(this.reservedOut, good); }
   totalOut() { return sum(this.stockOut); }
+  /** Space left in a store, counting goods already on their way. No capacity means no limit. */
+  room() { return (this.def.capacity ?? Infinity) - this.totalOut() - sum(this.incoming); }
   needsWorker() { return this.constructed && !!this.def.worker && this.workerId === -1; }
 }

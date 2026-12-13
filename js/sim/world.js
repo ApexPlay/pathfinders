@@ -64,6 +64,38 @@ export class World {
   get width() { return this.map.width; }
   hq() { return this.buildings[this.hqId]; }
 
+  /** Finished Storage buildings (not counting the headquarters). */
+  stores() {
+    return this.buildings.filter((b) => b.isStorage && b.player === 1 && b.constructed && b.id !== this.hqId);
+  }
+
+  /** Where a building's surplus goes: the nearest Storage with room, or else the headquarters. */
+  storeFor(b, good) {
+    let best = this.hq();
+    if (good === 'soldier') return best;
+    let bestD = Infinity;
+    for (const store of this.stores()) {
+      if (store.room() <= 0) continue;
+      const d = this.roads.distance(b.door, store.door);
+      if (d < bestD && this.roads.staffed(b.door, store.door)) {
+        bestD = d;
+        best = store;
+      }
+    }
+    return best;
+  }
+
+  /** How much of a good the headquarters and stores hold together. */
+  stored(good) {
+    return this.stores().reduce((n, b) => n + cnt(b.stockOut, good), cnt(this.hq().stockOut, good));
+  }
+
+  /** The store to use a good from: the headquarters first, a Storage only if it has none. */
+  sourceOf(good) {
+    const stores = good === 'soldier' ? [] : this.stores();
+    return [this.hq(), ...stores].find((b) => b.availableOut(good) > 0) || null;
+  }
+
   dist2(a, b) {
     const W = this.map.width;
     const dx = (a % W) - (b % W);
@@ -93,7 +125,7 @@ export class World {
   recomputeTerritory() {
     this.territory.clear();
     for (const b of this.buildings) {
-      if (!b.constructed || !(b.isStorage || (b.kind === 'military' && b.claimed))) continue;
+      if (!b.constructed || !((b.def.territory && (b.kind !== 'military' || b.claimed)))) continue;
       this.territory.claim(b.x, b.y, b.def.territory, b.player);
     }
   }
@@ -193,9 +225,11 @@ export class World {
     // Otherwise the population grows by eating (one settler per 12 seconds): bread first, then fish.
     if (this.tick % (SPAWN_EVERY * 2) !== 0) return;
     const hq = this.hq();
-    const food = ['bread', 'fish'].find((g) => hq.availableOut(g) > 0);
+    const foods = ['bread', 'fish'];
+    // Anything at the headquarters is eaten before anything in a Storage.
+    const food = foods.find((g) => hq.availableOut(g) > 0) || foods.find((g) => this.sourceOf(g));
     if (!food) return;
-    add(hq.stockOut, food, -1);
+    add(this.sourceOf(food).stockOut, food, -1);
     add(this.stats, 'eaten', 1);
     this._spawn(hq.door);
   }
@@ -271,7 +305,7 @@ export class World {
       return;
     }
     if (b.totalOut() >= OUTPUT_CAP) return;
-    if (b.def.hqLimit && cnt(this.hq().stockOut, b.def.output) >= b.def.hqLimit) return;
+    if (b.def.hqLimit && this.stored(b.def.output) >= b.def.hqLimit) return;
     const inputs = b.def.input || {};
     for (const good in inputs) if (cnt(b.stockIn, good) < inputs[good]) return;
     let meal = '';
@@ -292,9 +326,9 @@ export class World {
   _assignWorkers() {
     for (const b of this.buildings) {
       if (!b.needsWorker()) continue;
-      const hq = this.hq();
       b.needs = b.kind === 'military' ? 'soldier' : (needsTool(b.def) ? 'tool' : '');
-      b.noTool = !!b.needs && hq.availableOut(b.needs) <= 0;
+      const src = b.needs ? this.sourceOf(b.needs) : null;
+      b.noTool = !!b.needs && !src;
       if (b.noTool) continue;
       let best = null;
       let bestD = Infinity;
@@ -309,7 +343,7 @@ export class World {
       if (!best) return;
       const p = this.paths.find(best.cell, b.door);
       if (p === null) continue;
-      if (b.needs) add(hq.stockOut, b.needs, -1);
+      if (src) add(src.stockOut, b.needs, -1);
       best.role = b.def.worker;
       best.home = b.id;
       best.state = S.TO_WORKPLACE;
