@@ -104,25 +104,24 @@ button.on { background: #3f7a3a; border-color: #7bd06f; }
 
 #build {
   display: flex;
-  gap: 8px;
-  justify-content: flex-start; /* with auto margins below: centered when it fits, scrollable when it doesn't */
-  overflow-x: auto;
-  padding: 8px calc(env(safe-area-inset-right) + 8px) calc(env(safe-area-inset-bottom) + 8px) calc(env(safe-area-inset-left) + 8px);
+  gap: 4px;
+  flex-wrap: wrap;
+  justify-content: center;
+  padding: 4px calc(env(safe-area-inset-right) + 4px) calc(env(safe-area-inset-bottom) + 4px) calc(env(safe-area-inset-left) + 4px);
 }
-
-#build button:first-child { margin-left: auto; }
-#build button:last-child { margin-right: auto; }
 
 #build button {
   flex: 0 0 auto;
-  min-width: 118px;
-  min-height: 66px;
-  line-height: 1.25;
+  padding: 0 8px;
+  font-size: 14px;
+  border-radius: 8px;
+  min-height: 44px;
+  line-height: 1.2;
 }
 
 #build button small {
   display: block;
-  font-size: 13px;
+  font-size: 11px;
   opacity: 0.8;
 }
 
@@ -130,8 +129,7 @@ button.on { background: #3f7a3a; border-color: #7bd06f; }
   #stock { font-size: 13px; }
   #stock .sep { width: 10px; }
   button { font-size: 14px; padding: 0 10px; min-height: 42px; }
-  #build { justify-content: flex-start; }
-  #build button { min-width: 104px; min-height: 58px; }
+  #build button { padding: 0 6px; font-size: 13px; }
   #info { font-size: 14px; }
 }
 
