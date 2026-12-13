@@ -1,8 +1,11 @@
 // Code-drawn art: trees, rocks, goods, settlers and buildings.
-// Every picture in the game comes from this file, so it can later be
-// swapped for sprite images without touching the rest of the code.
+// Everything that holds still (trees, rocks, goods, building bodies) is painted
+// once into a sprite (see sprites.js) and stamped each frame. Only moving parts
+// (settlers, flags, the saw, smoke) are drawn live. Every picture in the game
+// comes from this file, so it can later be swapped for image files.
 import { S } from '../sim/settler.js';
 import { diamond } from './iso.js';
+import { sprite, stamp } from './sprites.js';
 
 const TAU = Math.PI * 2;
 
@@ -14,6 +17,7 @@ export const css = (c, a = 1) => {
 export const darken = (c, a) => [c[0] * (1 - a), c[1] * (1 - a), c[2] * (1 - a)];
 export const lighten = (c, a) => [c[0] + (1 - c[0]) * a, c[1] + (1 - c[1]) * a, c[2] + (1 - c[2]) * a];
 export const shift = (c, a) => [c[0] + a, c[1] + a, c[2] + a];
+export const mix = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
 
 export function hash01(x, y, salt = 0) {
   const h = Math.imul(x, 73856093) ^ Math.imul(y, 19349663) ^ Math.imul(salt, 83492791);
@@ -66,71 +70,195 @@ export function rect(ctx, x, y, w, h, color) {
 }
 const lerpPt = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t];
 const up = (p, h) => [p[0], p[1] - h];
-const SHADOW = 'rgba(0,0,0,0.22)';
+
+/** Fills a polygon with a top-to-bottom gradient. */
+function polyGrad(ctx, pts, topColor, bottomColor) {
+  let y0 = Infinity;
+  let y1 = -Infinity;
+  for (const p of pts) { y0 = Math.min(y0, p[1]); y1 = Math.max(y1, p[1]); }
+  const g = ctx.createLinearGradient(0, y0, 0, y1);
+  g.addColorStop(0, topColor);
+  g.addColorStop(1, bottomColor);
+  poly(ctx, pts, g);
+}
+
+/** A soft round shadow that fades out at the edge. */
+export function softShadow(ctx, x, y, rx, ry, a = 0.3) {
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.scale(1, ry / rx);
+  const g = ctx.createRadialGradient(0, 0, 0, 0, 0, rx);
+  g.addColorStop(0, `rgba(10,20,10,${a})`);
+  g.addColorStop(0.55, `rgba(10,20,10,${a * 0.65})`);
+  g.addColorStop(1, 'rgba(10,20,10,0)');
+  ctx.fillStyle = g;
+  ctx.beginPath();
+  ctx.arc(0, 0, rx, 0, TAU);
+  ctx.fill();
+  ctx.restore();
+}
+
+/** A ball lit from the upper left. */
+function blob(ctx, x, y, r, light, dark) {
+  const g = ctx.createRadialGradient(x - r * 0.35, y - r * 0.4, r * 0.1, x, y, r);
+  g.addColorStop(0, css(light));
+  g.addColorStop(1, css(dark));
+  ctx.fillStyle = g;
+  ctx.beginPath();
+  ctx.arc(x, y, r, 0, TAU);
+  ctx.fill();
+}
 
 // --- Nature -----------------------------------------------------------------------
-export function drawTree(ctx, px, py, logs, cx, cy) {
-  const s = 0.7 + 0.18 * logs + hash01(cx, cy) * 0.25;
-  const bx = px + hash01(cx, cy, 1) * 12 - 6;
-  const by = py + hash01(cx, cy, 2) * 6 - 3;
-  ellipse(ctx, bx + 3, by + 1, 10 * s, 4 * s, SHADOW);
-  rect(ctx, bx - 1.6 * s, by - 12 * s, 3.2 * s, 12 * s, css([0.38, 0.25, 0.14]));
-  const tint = hash01(cx, cy, 3) * 0.08;
-  const dark = css([0.14 + tint, 0.34 + tint, 0.16]);
-  const mid = css([0.2 + tint, 0.47 + tint, 0.2]);
-  const light = css([0.34 + tint, 0.6 + tint, 0.28]);
-  if (hash01(cx, cy, 4) < 0.45) {
-    for (let k = 0; k < 3; k++) {
-      const w = (10 - k * 2.6) * s;
-      const y0 = by - (8 + k * 7) * s;
-      const tip = [bx, y0 - 12 * s];
-      poly(ctx, [[bx - w, y0], tip, [bx, y0 + 2 * s]], dark);
-      poly(ctx, [[bx, y0 + 2 * s], tip, [bx + w, y0]], mid);
+/** The picture variants for a tree on a cell: kind, leaf tint and size. */
+function treeLook(cx, cy) {
+  return {
+    kind: hash01(cx, cy, 4) < 0.45 ? 0 : 1,
+    tint: Math.floor(hash01(cx, cy, 3) * 3),
+    size: Math.floor(hash01(cx, cy, 6) * 3),
+  };
+}
+
+function treeBody(c, kind, tint, size, logs) {
+  const s = 0.7 + 0.18 * logs + size * 0.12;
+  const t = tint * 0.035;
+  softShadow(c, 4 * s, 1, 12 * s, 4.6 * s, 0.34);
+  // trunk, dark on the shaded side
+  const tg = c.createLinearGradient(-2.4 * s, 0, 2.4 * s, 0);
+  tg.addColorStop(0, css([0.26, 0.17, 0.09]));
+  tg.addColorStop(1, css([0.5, 0.34, 0.19]));
+  c.fillStyle = tg;
+  c.beginPath();
+  c.moveTo(-2.6 * s, 0.5);
+  c.lineTo(-1.3 * s, -14 * s);
+  c.lineTo(1.3 * s, -14 * s);
+  c.lineTo(2.6 * s, 0.5);
+  c.closePath();
+  c.fill();
+  if (kind === 0) {
+    // pine: four stacked tiers, each with a shaded and a lit half
+    for (let k = 0; k < 4; k++) {
+      const w = (11.5 - k * 2.6) * s;
+      const y0 = -(7 + k * 7.4) * s;
+      const tip = [0, y0 - 13.5 * s];
+      const l = [-w, y0];
+      const r = [w, y0];
+      const ml = [-w * 0.5, y0 + 2.4 * s];
+      const mm = [0, y0 + 0.7 * s];
+      const mr = [w * 0.5, y0 + 2.4 * s];
+      const dark = [0.08 + t, 0.26 + t, 0.15];
+      const light = [0.24 + t, 0.5 + t, 0.24];
+      polyGrad(c, [l, tip, mm, ml], css(lighten(dark, 0.15)), css(darken(dark, 0.2)));
+      polyGrad(c, [mm, tip, r, mr], css(lighten(light, 0.1)), css(darken(light, 0.18)));
+      c.strokeStyle = css(lighten(light, 0.45), 0.5);
+      c.lineWidth = 1;
+      c.beginPath();
+      c.moveTo(tip[0], tip[1]);
+      c.lineTo(r[0] - 1, r[1]);
+      c.stroke();
     }
   } else {
-    const tx = bx;
-    const ty = by - 21 * s;
-    circle(ctx, tx - 5 * s, ty + 4 * s, 7.5 * s, dark);
-    circle(ctx, tx + 5 * s, ty + 3 * s, 7.5 * s, dark);
-    circle(ctx, tx, ty, 8.5 * s, mid);
-    circle(ctx, tx - 2.5 * s, ty - 3.5 * s, 4.5 * s, light);
+    // broadleaf: a dark back layer, a mid layer, and a lit top
+    const ty = -22 * s;
+    const back = [0.1 + t, 0.3 + t, 0.15];
+    const mid = [0.18 + t, 0.45 + t, 0.2];
+    const top = [0.36 + t, 0.64 + t, 0.28];
+    blob(c, -6.2 * s, ty + 5 * s, 7.5 * s, mid, back);
+    blob(c, 6.2 * s, ty + 4.5 * s, 7.5 * s, mid, back);
+    blob(c, 0, ty + 6 * s, 8 * s, mid, back);
+    blob(c, -3.6 * s, ty - 0.8 * s, 8 * s, top, mid);
+    blob(c, 4.2 * s, ty - 1.8 * s, 7.4 * s, lighten(top, 0.05), mid);
+    blob(c, 0, ty - 5.4 * s, 6.6 * s, lighten(top, 0.18), top);
+    for (let k = 0; k < 7; k++) {
+      const a = k * 2.4 + tint;
+      circle(c, Math.cos(a) * 8 * s, ty - 3 * s + Math.sin(a * 1.7) * 7 * s, 0.9 * s,
+        css(lighten(top, 0.3), 0.55));
+    }
+  }
+}
+
+export function drawTree(ctx, px, py, logs, cx, cy) {
+  const { kind, tint, size } = treeLook(cx, cy);
+  const l = Math.min(logs, 3);
+  const spr = sprite(`tree${kind}${tint}${size}${l}`, 21, 43, 8, (c) => treeBody(c, kind, tint, size, l));
+  const bx = px + hash01(cx, cy, 1) * 12 - 6;
+  const by = py + hash01(cx, cy, 2) * 6 - 3;
+  stamp(ctx, spr, bx, by);
+}
+
+function stone(c, x, y, r, seed) {
+  const j = (k) => 1 + (hash01(seed, k, 11) - 0.5) * 0.3;
+  const pts = [[-r, 0.1 * r], [-r * 0.72 * j(1), -r * 0.85 * j(2)], [r * 0.1, -r * 1.08 * j(3)],
+    [r * 0.82 * j(4), -r * 0.7 * j(5)], [r * 1.02, 0.1 * r], [r * 0.5, r * 0.6], [-r * 0.5, r * 0.55]]
+    .map((p) => [p[0] + x, p[1] + y]);
+  polyGrad(c, pts, 'rgb(150,150,156)', 'rgb(88,88,96)');
+  // lit top facet and shaded right facet
+  poly(c, [pts[1], pts[2], pts[3], [x + r * 0.2, y - r * 0.35], [x - r * 0.5, y - r * 0.3]], 'rgba(235,235,240,0.55)');
+  poly(c, [pts[3], pts[4], pts[5], [x + r * 0.15, y + r * 0.1]], 'rgba(40,40,52,0.35)');
+  outline(c, pts, 'rgba(40,40,48,0.4)', 0.8);
+}
+
+function rockBody(c, amount, seed) {
+  softShadow(c, 1, 3, 17, 6.5, 0.3);
+  const offsets = [[-8, 1], [7, 2], [-1, -6], [3, 5]];
+  const order = [2, 0, 1, 3]; // back stones first
+  for (const k of order) {
+    if (k >= amount) continue;
+    const r = 5.5 + hash01(seed, k, 5) * 3.5;
+    stone(c, offsets[k][0], offsets[k][1], r, seed * 7 + k);
   }
 }
 
 export function drawRock(ctx, px, py, amount, cx, cy) {
-  ellipse(ctx, px + 1, py + 3, 15, 6, 'rgba(0,0,0,0.2)');
-  const offsets = [[-7, 0], [6, 1], [-1, -6], [3, 5]];
-  for (let k = 0; k < Math.min(amount, offsets.length); k++) {
-    const x = px + offsets[k][0];
-    const y = py + offsets[k][1];
-    const r = 5.5 + hash01(cx, cy, k + 5) * 3.5;
-    poly(ctx, [[x - r, y], [x - r * 0.6, y - r * 0.9], [x + r * 0.5, y - r], [x + r, y - r * 0.2],
-      [x + r * 0.7, y + r * 0.5], [x - r * 0.5, y + r * 0.5]], css([0.52, 0.52, 0.55]));
-    poly(ctx, [[x - r * 0.6, y - r * 0.9], [x + r * 0.5, y - r], [x + r * 0.2, y - r * 0.3],
-      [x - r * 0.4, y - r * 0.4]], css([0.72, 0.72, 0.74]));
-  }
+  const a = Math.min(amount, 4);
+  const v = Math.floor(hash01(cx, cy, 5) * 3);
+  const spr = sprite(`rock${a}${v}`, 21, 19, 10, (c) => rockBody(c, a, v + 1));
+  stamp(ctx, spr, px, py);
 }
 
 // --- Goods ------------------------------------------------------------------------
-export function drawGood(ctx, x, y, good) {
+function goodBody(c, good) {
   switch (good) {
-    case 'log':
-      rect(ctx, x - 7, y - 2.5, 14, 5, css([0.45, 0.29, 0.14]));
-      circle(ctx, x + 7, y, 2.6, css([0.82, 0.66, 0.42]));
+    case 'log': {
+      softShadow(c, 1, 2.5, 9, 3, 0.3);
+      const g = c.createLinearGradient(0, -3, 0, 3);
+      g.addColorStop(0, css([0.62, 0.42, 0.22]));
+      g.addColorStop(1, css([0.34, 0.21, 0.1]));
+      c.fillStyle = g;
+      c.beginPath();
+      if (c.roundRect) c.roundRect(-8, -3, 15, 6, 2.5);
+      else c.rect(-8, -3, 15, 6);
+      c.fill();
+      c.strokeStyle = 'rgba(30,15,5,0.35)';
+      c.lineWidth = 0.7;
+      for (const x of [-4, 0, 3.5]) { c.beginPath(); c.moveTo(x, -2.5); c.lineTo(x + 0.8, 2.5); c.stroke(); }
+      ellipse(c, 7, 0, 2.4, 3, css([0.86, 0.7, 0.46]));
+      c.strokeStyle = css([0.6, 0.42, 0.22]);
+      c.lineWidth = 0.6;
+      c.beginPath(); c.ellipse(7, 0, 1.3, 1.7, 0, 0, TAU); c.stroke();
       break;
-    case 'plank':
-      rect(ctx, x - 8, y - 1.8, 16, 3.6, css([0.88, 0.72, 0.46]));
-      ctx.strokeStyle = css([0.55, 0.4, 0.22]);
-      ctx.lineWidth = 1;
-      ctx.strokeRect(x - 8, y - 1.8, 16, 3.6);
+    }
+    case 'plank': {
+      softShadow(c, 1, 3, 10, 3, 0.28);
+      for (let k = 0; k < 3; k++) {
+        const y = 1.5 - k * 2.4;
+        polyGrad(c, [[-8.5 + k * 0.6, y - 1.2], [8.5, y - 1.2], [8.5, y + 1.2], [-8.5 + k * 0.6, y + 1.2]],
+          css([0.95, 0.8, 0.54]), css([0.78, 0.6, 0.36]));
+        line(c, -8 + k * 0.6, y + 1.2, 8.5, y + 1.2, 'rgba(70,40,15,0.45)', 0.6);
+      }
       break;
+    }
     case 'stone':
-      circle(ctx, x, y, 3.8, css([0.58, 0.58, 0.6]));
-      circle(ctx, x - 1.2, y - 1.2, 1.6, css([0.78, 0.78, 0.8]));
+      softShadow(c, 1, 2, 7, 2.6, 0.28);
+      stone(c, 0, 1.5, 4.8, 3);
       break;
     default:
-      circle(ctx, x, y, 3, '#fff');
+      circle(c, 0, 0, 3, '#fff');
   }
+}
+
+export function drawGood(ctx, x, y, good) {
+  stamp(ctx, sprite(`good:${good}`, 12, 12, 8, (c) => goodBody(c, good)), x, y);
 }
 
 // --- Settlers ---------------------------------------------------------------------
@@ -143,20 +271,29 @@ const ROLE_COLORS = {
   carrier: [0.86, 0.76, 0.5],
 };
 const roleColor = (role) => ROLE_COLORS[role] || ROLE_COLORS.carrier;
+const SKIN = css([0.94, 0.77, 0.6]);
 
 export function drawSettler(ctx, x, y, s, t) {
   const moving = s.isMoving();
   const phase = t * 11 + s.id * 1.7;
   const swing = moving ? Math.sin(phase) * 3 : 0;
   const bob = moving ? Math.abs(Math.sin(phase)) * 1.3 : 0;
-  ellipse(ctx, x, y, 6, 2.5, 'rgba(0,0,0,0.25)');
+  const col = roleColor(s.role);
+  ellipse(ctx, x + 1, y + 0.5, 6, 2.5, 'rgba(0,0,0,0.28)');
   const pants = css([0.3, 0.26, 0.36]);
-  line(ctx, x - 2, y - 7 - bob, x - 2 + swing, y, pants, 2.6);
-  line(ctx, x + 2, y - 7 - bob, x + 2 - swing, y, pants, 2.6);
+  line(ctx, x - 2, y - 7 - bob, x - 2 + swing, y, pants, 2.8);
+  line(ctx, x + 2, y - 7 - bob, x + 2 - swing, y, pants, 2.8);
   const bodyY = y - 12.5 - bob;
-  ellipse(ctx, x, bodyY, 4.6, 6.2, css(roleColor(s.role)));
+  // arms swing opposite to the legs
+  line(ctx, x - 4, bodyY - 2, x - 5 - swing * 0.5, bodyY + 3, css(darken(col, 0.2)), 2.2);
+  ellipse(ctx, x, bodyY, 4.8, 6.4, css(darken(col, 0.18)));
+  ellipse(ctx, x - 0.6, bodyY - 0.4, 4.1, 5.9, css(col));
+  rect(ctx, x - 4.2, bodyY + 1.6, 8.4, 1.3, css([0.3, 0.2, 0.12]));
+  line(ctx, x + 4, bodyY - 2, x + 5 + swing * 0.5, bodyY + 3, css(darken(col, 0.05)), 2.2);
   const headY = y - 21.5 - bob;
-  circle(ctx, x, headY, 3.9, css([0.94, 0.77, 0.6]));
+  circle(ctx, x, headY, 3.9, SKIN);
+  circle(ctx, x + 1.2, headY + 0.6, 3.2, css([0.88, 0.7, 0.54]));
+  circle(ctx, x - 0.4, headY - 0.2, 3.4, SKIN);
   drawHat(ctx, x, headY, s.role);
   if (s.state === S.WORKING) drawTool(ctx, x, bodyY, s.role, t);
   if (s.carrying) drawGood(ctx, x, headY - 8, s.carrying);
@@ -165,19 +302,20 @@ export function drawSettler(ctx, x, y, s, t) {
 function drawHat(ctx, x, y, role) {
   switch (role) {
     case 'carrier':
-      rect(ctx, x - 4, y - 4.5, 8, 2.5, css([0.55, 0.4, 0.22]));
+      ellipse(ctx, x, y - 2.6, 5.4, 2, css([0.5, 0.36, 0.2]));
+      ellipse(ctx, x, y - 3.6, 3.3, 1.8, css([0.64, 0.48, 0.28]));
       break;
     case 'woodcutter':
     case 'forester':
-      poly(ctx, [[x - 5, y - 2], [x, y - 8], [x + 5, y - 2]], css(darken(roleColor(role), 0.3)));
+      poly(ctx, [[x - 5, y - 2], [x, y - 8.5], [x + 5, y - 2]], css(darken(roleColor(role), 0.3)));
       break;
     case 'stonecutter':
     case 'soldier':
-      circle(ctx, x, y - 2, 4.2, css([0.62, 0.62, 0.66]));
+      circle(ctx, x, y - 2, 4.2, css([0.66, 0.66, 0.7]));
       rect(ctx, x - 5, y - 1, 10, 1.5, css([0.45, 0.45, 0.5]));
       break;
     case 'sawyer':
-      rect(ctx, x - 4, y - 5, 8, 3, css([0.4, 0.28, 0.16]));
+      rect(ctx, x - 4.2, y - 5.4, 8.4, 3.2, css([0.4, 0.28, 0.16]));
       break;
     default:
       break;
@@ -191,54 +329,317 @@ function drawTool(ctx, x, bodyY, role, t) {
   const tx = hx + Math.cos(angle) * 11;
   const ty = hy + Math.sin(angle) * 11;
   line(ctx, hx, hy, tx, ty, css([0.4, 0.26, 0.12]), 2);
-  if (role === 'woodcutter' || role === 'stonecutter') circle(ctx, tx, ty, 2.6, css([0.7, 0.72, 0.76]));
+  if (role === 'woodcutter' || role === 'stonecutter') circle(ctx, tx, ty, 2.8, css([0.74, 0.76, 0.8]));
   if (role === 'forester') rect(ctx, tx - 2, ty - 1, 4, 4, css([0.55, 0.55, 0.6]));
 }
 
 // --- Buildings --------------------------------------------------------------------
+const LIFT = 3; // height of the stone plinth the walls stand on
 const STYLES = {
-  headquarters: { hw: 30, h: 26, roof: 22, wall: [0.84, 0.8, 0.72], roofCol: [0.72, 0.22, 0.18] },
-  woodcutter: { hw: 22, h: 16, roof: 15, wall: [0.6, 0.42, 0.25], roofCol: [0.42, 0.52, 0.26] },
-  forester: { hw: 20, h: 15, roof: 15, wall: [0.64, 0.48, 0.3], roofCol: [0.24, 0.56, 0.3] },
-  stonecutter: { hw: 22, h: 16, roof: 14, wall: [0.64, 0.64, 0.64], roofCol: [0.34, 0.36, 0.44] },
-  sawmill: { hw: 26, h: 18, roof: 18, wall: [0.68, 0.52, 0.32], roofCol: [0.62, 0.3, 0.18] },
-  guard_tower: { hw: 15, h: 42, roof: 0, wall: [0.72, 0.7, 0.66], roofCol: [0.5, 0.5, 0.5] },
+  headquarters: { hw: 30, h: 26, roof: 22, wall: [0.88, 0.84, 0.74], roofCol: [0.74, 0.24, 0.18], tex: 'plaster' },
+  woodcutter: { hw: 22, h: 16, roof: 15, wall: [0.62, 0.43, 0.25], roofCol: [0.52, 0.56, 0.26], tex: 'log' },
+  forester: { hw: 20, h: 15, roof: 15, wall: [0.68, 0.52, 0.33], roofCol: [0.24, 0.56, 0.32], tex: 'plank' },
+  stonecutter: { hw: 22, h: 16, roof: 14, wall: [0.68, 0.68, 0.68], roofCol: [0.34, 0.38, 0.5], tex: 'stone' },
+  sawmill: { hw: 26, h: 18, roof: 18, wall: [0.72, 0.56, 0.35], roofCol: [0.68, 0.3, 0.18], tex: 'plank' },
+  guard_tower: { hw: 15, h: 42, roof: 0, wall: [0.74, 0.72, 0.68], roofCol: [0.5, 0.5, 0.5], tex: 'stone' },
 };
-const DEFAULT_STYLE = { hw: 22, h: 16, roof: 14, wall: [0.7, 0.6, 0.5], roofCol: [0.5, 0.3, 0.3] };
+const DEFAULT_STYLE = { hw: 22, h: 16, roof: 14, wall: [0.7, 0.6, 0.5], roofCol: [0.5, 0.3, 0.3], tex: 'plank' };
 export const styleOf = (typeId) => STYLES[typeId] || DEFAULT_STYLE;
+
+/** Where the moving parts attach, relative to the building's ground point. */
+function anchorsOf(typeId) {
+  const st = styleOf(typeId);
+  const hh = st.hw / 2;
+  const topY = -LIFT - st.h - st.roof;
+  return {
+    flag: st.roof > 0 ? [0, topY - st.roof * 0.05] : [0, -LIFT - st.h - hh * 0.2],
+    chimney: [st.hw * 0.34, -LIFT - st.h - st.roof * 0.58 - 9],
+    saw: [-st.hw * 0.5, -LIFT - st.h * 0.55 + hh * 0.5],
+  };
+}
+
+// A wall pattern drawn inside a clipped face. p0 -> p1 is the bottom edge.
+function texture(c, kind, p0, p1, height) {
+  const len = Math.hypot(p1[0] - p0[0], p1[1] - p0[1]);
+  const at = (u, v) => [p0[0] + (p1[0] - p0[0]) * u, p0[1] + (p1[1] - p0[1]) * u - v];
+  c.lineCap = 'butt';
+  if (kind === 'log') {
+    for (let v = 3.5; v < height; v += 4) {
+      const a = at(0, v);
+      const b = at(1, v);
+      line(c, a[0], a[1], b[0], b[1], 'rgba(30,15,5,0.4)', 1.3);
+      line(c, a[0], a[1] - 1.5, b[0], b[1] - 1.5, 'rgba(255,230,190,0.14)', 1);
+    }
+  } else if (kind === 'stone') {
+    let row = 0;
+    for (let v = 0; v < height; v += 5, row++) {
+      const a = at(0, v);
+      const b = at(1, v);
+      line(c, a[0], a[1], b[0], b[1], 'rgba(30,30,40,0.3)', 0.9);
+      const step = 8 / len;
+      for (let u = (row % 2) * step * 0.5 + step * 0.4; u < 1; u += step) {
+        const q = at(u, v);
+        line(c, q[0], q[1], q[0], q[1] - 5, 'rgba(30,30,40,0.26)', 0.9);
+      }
+    }
+  } else if (kind === 'plank') {
+    for (let u = 0.04; u < 1; u += 4.6 / len) {
+      const a = at(u, 0);
+      line(c, a[0], a[1], a[0], a[1] - height, 'rgba(40,20,5,0.26)', 0.9);
+    }
+    const a = at(0, height * 0.5);
+    const b = at(1, height * 0.5);
+    line(c, a[0], a[1], b[0], b[1], 'rgba(40,20,5,0.18)', 0.8);
+  } else if (kind === 'plaster') {
+    const beam = 'rgba(78,50,28,0.92)';
+    for (const u of [0.025, 0.5, 0.975]) {
+      const a = at(u, 0);
+      line(c, a[0], a[1], a[0], a[1] - height, beam, 2.2);
+    }
+    for (const v of [height * 0.5, height - 1.2]) {
+      const a = at(0, v);
+      const b = at(1, v);
+      line(c, a[0], a[1], b[0], b[1], beam, 2.2);
+    }
+    for (const [u0, u1] of [[0.025, 0.5], [0.975, 0.5]]) {
+      const a = at(u0, height * 0.5);
+      const b = at(u1, height - 1.2);
+      line(c, a[0], a[1], b[0], b[1], 'rgba(78,50,28,0.7)', 1.6);
+    }
+  }
+}
+
+/** One lit window: a quad on a wall, from u0..u1 along the bottom edge, v0..v1 up it. */
+function windowOn(c, p0, p1, u0, u1, v0, v1) {
+  const at = (u, v) => [p0[0] + (p1[0] - p0[0]) * u, p0[1] + (p1[1] - p0[1]) * u - v];
+  const q = [at(u0, v0), at(u1, v0), at(u1, v1), at(u0, v1)];
+  polyGrad(c, q, 'rgb(255,226,140)', 'rgb(226,160,70)');
+  const m0 = at((u0 + u1) / 2, v0);
+  const m1 = at((u0 + u1) / 2, v1);
+  line(c, m0[0], m0[1], m1[0], m1[1], 'rgba(60,35,15,0.7)', 0.9);
+  const h0 = at(u0, (v0 + v1) / 2);
+  const h1 = at(u1, (v0 + v1) / 2);
+  line(c, h0[0], h0[1], h1[0], h1[1], 'rgba(60,35,15,0.7)', 0.9);
+  outline(c, q, 'rgba(60,35,15,0.9)', 1.3);
+}
+
+function doorOn(c, p0, p1, u0, u1, h) {
+  const at = (u, v) => [p0[0] + (p1[0] - p0[0]) * u, p0[1] + (p1[1] - p0[1]) * u - v];
+  const q = [at(u0, 0), at(u1, 0), at(u1, h), at(u0, h)];
+  polyGrad(c, q, 'rgb(98,62,32)', 'rgb(54,32,16)');
+  const m0 = at((u0 + u1) / 2, 0);
+  const m1 = at((u0 + u1) / 2, h);
+  line(c, m0[0], m0[1], m1[0], m1[1], 'rgba(20,10,4,0.55)', 0.8);
+  outline(c, q, 'rgba(28,16,8,0.95)', 1.5);
+  const k = at(u1 - (u1 - u0) * 0.2, h * 0.45);
+  circle(c, k[0], k[1], 0.9, 'rgb(230,200,110)');
+  // doorstep
+  const s0 = at(u0 - 0.03, 0);
+  const s1 = at(u1 + 0.03, 0);
+  poly(c, [s0, s1, [s1[0], s1[1] + 2], [s0[0], s0[1] + 2]], 'rgb(150,146,138)');
+}
+
+function chimneyAt(c, x, y) {
+  poly(c, [[x - 3.5, y], [x, y + 1.8], [x, y - 9], [x - 3.5, y - 10.8]], 'rgb(112,92,84)');
+  poly(c, [[x, y + 1.8], [x + 3.5, y], [x + 3.5, y - 10.8], [x, y - 9]], 'rgb(150,126,114)');
+  poly(c, [[x - 4, y - 10.8], [x, y - 9], [x + 4, y - 10.8], [x, y - 12.6]], 'rgb(60,50,48)');
+}
+
+function hipRoof(c, hw, hh, base, roofH, color, tiles) {
+  const k = 1.13;
+  const cy = base;
+  const L = [-hw * k, cy + 1];
+  const T = [0, cy - hh * k + 1];
+  const R = [hw * k, cy + 1];
+  const B = [0, cy + hh * k + 1];
+  const ctr = [0, cy - roofH];
+  const A = [ctr[0] - hw * k * 0.34, ctr[1] - hh * k * 0.34];
+  const P = [ctr[0] + hw * k * 0.34, ctr[1] + hh * k * 0.34];
+  const dark = darken(color, 0.3);
+  // back faces first, then the two we see
+  polyGrad(c, [A, P, R, T], css(darken(color, 0.12)), css(dark));
+  polyGrad(c, [L, T, A], css(darken(color, 0.1)), css(darken(color, 0.28)));
+  polyGrad(c, [L, B, P, A], css(lighten(color, 0.08)), css(darken(color, 0.1)));
+  polyGrad(c, [B, R, P], css(darken(color, 0.1)), css(darken(color, 0.34)));
+  // eave thickness
+  poly(c, [L, B, [B[0], B[1] + 2.2], [L[0], L[1] + 2.2]], css(darken(color, 0.5)));
+  poly(c, [B, R, [R[0], R[1] + 2.2], [B[0], B[1] + 2.2]], css(darken(color, 0.62)));
+  // tile rows
+  c.lineCap = 'butt';
+  for (let r = 1; r < tiles; r++) {
+    const u = r / tiles;
+    const a = lerpPt(L, A, u);
+    const b = lerpPt(B, P, u);
+    line(c, a[0], a[1], b[0], b[1], css(darken(color, 0.45), 0.5), 0.9);
+    const d = lerpPt(B, P, u);
+    const e = lerpPt(R, P, u);
+    line(c, d[0], d[1], e[0], e[1], css(darken(color, 0.55), 0.5), 0.9);
+  }
+  // ridge and edges
+  line(c, A[0], A[1], P[0], P[1], css(lighten(color, 0.3)), 2);
+  c.strokeStyle = css(darken(color, 0.55), 0.8);
+  c.lineWidth = 1;
+  c.lineJoin = 'round';
+  c.beginPath();
+  c.moveTo(L[0], L[1]); c.lineTo(A[0], A[1]); c.lineTo(P[0], P[1]); c.lineTo(R[0], R[1]);
+  c.moveTo(L[0], L[1]); c.lineTo(B[0], B[1]); c.lineTo(R[0], R[1]);
+  c.moveTo(B[0], B[1]); c.lineTo(P[0], P[1]);
+  c.stroke();
+}
+
+function battlements(c, hw, hh, top, wall) {
+  const L = [-hw, top];
+  const T = [0, top - hh];
+  const R = [hw, top];
+  const B = [0, top + hh];
+  const merlon = (p, light) => {
+    poly(c, [[p[0] - 2.4, p[1]], [p[0] + 2.4, p[1]], [p[0] + 2.4, p[1] - 6], [p[0] - 2.4, p[1] - 6]],
+      css(light ? lighten(wall, 0.05) : darken(wall, 0.2)));
+    poly(c, [[p[0] - 2.4, p[1] - 6], [p[0] + 2.4, p[1] - 6], [p[0] + 3.2, p[1] - 7.4], [p[0] - 1.6, p[1] - 7.4]],
+      css(lighten(wall, 0.3)));
+  };
+  for (let i = 0; i < 4; i++) {
+    merlon(lerpPt(L, T, 0.1 + i * 0.27), false);
+    merlon(lerpPt(T, R, 0.1 + i * 0.27), true);
+  }
+  for (let i = 0; i < 4; i++) {
+    merlon(lerpPt(L, B, 0.08 + i * 0.28), false);
+    merlon(lerpPt(B, R, 0.08 + i * 0.28), true);
+  }
+}
+
+function buildingBody(c, typeId) {
+  const st = styleOf(typeId);
+  const hw = st.hw;
+  const hh = hw / 2;
+  const wall = st.wall;
+  const base = -LIFT;
+  softShadow(c, hw * 0.25 + 4, hh * 0.35 + 3, hw * 1.5, hh * 1.5, 0.36);
+
+  // props that sit behind or beside the building
+  if (typeId === 'woodcutter') {
+    for (let k = 0; k < 3; k++) drawGood(c, -hw - 6, 5 - k * 3.2, 'log');
+    drawGood(c, -hw - 3, 8, 'log');
+  } else if (typeId === 'stonecutter') {
+    for (let k = 0; k < 4; k++) drawGood(c, -hw - 5 + k * 4.5, 5 - (k % 2) * 3.5, 'stone');
+  } else if (typeId === 'sawmill') {
+    for (let k = 0; k < 3; k++) drawGood(c, -hw - 6, 7 - k * 3.2, 'log');
+    drawGood(c, hw + 4, 4, 'plank');
+    drawGood(c, hw + 4, 1.5, 'plank');
+  }
+
+  // plinth
+  const pk = 1.07;
+  const pl = [-hw * pk, 0];
+  const pb = [0, hh * pk];
+  const pr = [hw * pk, 0];
+  poly(c, [pl, pb, up(pb, LIFT), up(pl, LIFT)], 'rgb(108,104,98)');
+  poly(c, [pb, pr, up(pr, LIFT), up(pb, LIFT)], 'rgb(146,142,134)');
+
+  // walls
+  const L = [-hw, base];
+  const B = [0, base + hh];
+  const R = [hw, base];
+  const lc = darken(wall, 0.26);
+  polyGrad(c, [L, B, up(B, st.h), up(L, st.h)], css(lighten(lc, 0.05)), css(darken(lc, 0.12)));
+  polyGrad(c, [B, R, up(R, st.h), up(B, st.h)], css(lighten(wall, 0.04)), css(darken(wall, 0.1)));
+  for (const [p0, p1, shade] of [[L, B, 0.26], [B, R, 0]]) {
+    c.save();
+    c.beginPath();
+    c.moveTo(p0[0], p0[1]);
+    c.lineTo(p1[0], p1[1]);
+    c.lineTo(p1[0], p1[1] - st.h);
+    c.lineTo(p0[0], p0[1] - st.h);
+    c.closePath();
+    c.clip();
+    texture(c, st.tex, p0, p1, st.h);
+    if (shade) { c.fillStyle = 'rgba(20,10,30,0.10)'; c.fillRect(-hw - 2, base - st.h - 2, hw * 2 + 4, st.h + hh + 6); }
+    c.restore();
+  }
+  // corner edge highlight and base shadow line
+  line(c, B[0], B[1], B[0], B[1] - st.h, css(lighten(wall, 0.35), 0.5), 1);
+  outline(c, [L, B, R], 'rgba(30,20,10,0.35)', 1);
+
+  // doors and windows
+  if (typeId === 'guard_tower') {
+    doorOn(c, B, R, 0.18, 0.42, 9);
+    for (const [p0, p1, u] of [[L, B, 0.5], [B, R, 0.68]]) {
+      const at = (uu, v) => [p0[0] + (p1[0] - p0[0]) * uu, p0[1] + (p1[1] - p0[1]) * uu - v];
+      poly(c, [at(u - 0.04, 22), at(u + 0.04, 22), at(u + 0.04, 31), at(u - 0.04, 31)], 'rgb(24,18,16)');
+    }
+  } else if (typeId === 'headquarters') {
+    doorOn(c, B, R, 0.2, 0.42, 15);
+    windowOn(c, B, R, 0.58, 0.72, 8, 17);
+    windowOn(c, B, R, 0.78, 0.92, 8, 17);
+    windowOn(c, L, B, 0.18, 0.32, 8, 17);
+    windowOn(c, L, B, 0.42, 0.56, 8, 17);
+    windowOn(c, L, B, 0.66, 0.8, 8, 17);
+  } else {
+    doorOn(c, B, R, 0.18, 0.42, Math.min(11, st.h * 0.65));
+    windowOn(c, L, B, 0.4, 0.6, st.h * 0.4, st.h * 0.4 + 6);
+    if (typeId === 'sawmill') windowOn(c, B, R, 0.62, 0.78, st.h * 0.4, st.h * 0.4 + 5);
+  }
+
+  if (st.roof > 0) {
+    hipRoof(c, hw, hh, base - st.h, st.roof, st.roofCol, typeId === 'woodcutter' ? 6 : 5);
+    if (typeId === 'headquarters' || typeId === 'sawmill' || typeId === 'stonecutter') {
+      const a = anchorsOf(typeId).chimney;
+      chimneyAt(c, a[0], a[1] + 9 + 3);
+    }
+  } else {
+    // flat top with battlements
+    const top = base - st.h;
+    poly(c, [[-hw, top], [0, top - hh], [hw, top], [0, top + hh]], css(lighten(wall, 0.12)));
+    battlements(c, hw * 0.9, hh * 0.9, top, wall);
+  }
+
+  // little extras by type
+  if (typeId === 'forester') {
+    for (const [x, y] of [[-hw - 3, 5], [-hw + 4, 9]]) {
+      poly(c, [[x - 2.5, y - 3], [x + 2.5, y - 3], [x + 1.8, y + 1], [x - 1.8, y + 1]], 'rgb(150,90,50)');
+      blob(c, x, y - 6.5, 4, [0.45, 0.78, 0.35], [0.16, 0.45, 0.2]);
+    }
+  }
+  if (typeId === 'woodcutter') {
+    // chopping block with an axe
+    ellipse(c, hw + 4, 6, 4.4, 2, 'rgb(96,64,36)');
+    poly(c, [[hw, 6], [hw + 8.8, 6], [hw + 8.8, 2.4], [hw, 2.4]], 'rgb(136,96,58)');
+    ellipse(c, hw + 4.4, 2.4, 4.4, 2, 'rgb(190,150,100)');
+    line(c, hw + 3, 1.5, hw + 8, -4, css([0.4, 0.26, 0.12]), 1.4);
+    poly(c, [[hw + 6.6, -5.4], [hw + 10, -3.6], [hw + 8.6, -1.6]], 'rgb(190,194,202)');
+  }
+}
+
+export function buildingSprite(typeId) {
+  const st = styleOf(typeId);
+  return sprite(`b:${typeId}`, st.hw + 30, st.h + st.roof + 40, st.hw * 0.5 + 22, (c) => buildingBody(c, typeId));
+}
 
 export function drawBuilding(ctx, x, y, b, t, selected) {
   const st = styleOf(b.typeId);
   const hw = st.hw;
   const hh = hw / 2;
-  if (selected) outline(ctx, diamond(x, y, hw / 28), 'rgba(255,230,80,1)', 2.5);
+  if (selected) outline(ctx, diamond(x, y, (hw / 28) * 1.1), 'rgba(255,230,80,1)', 2.5);
   if (!b.constructed) {
     drawSite(ctx, x, y, b, st);
     return;
   }
-  ellipse(ctx, x + 5, y + 2, hw + 6, hh + 3, SHADOW);
-  const top = box(ctx, x, y, hw, hh, st.h, st.wall, st.roofCol, st.roof);
-  drawDoor(ctx, x, y, hw, hh, st.h);
+  stamp(ctx, buildingSprite(b.typeId), x, y);
+  const a = anchorsOf(b.typeId);
   switch (b.typeId) {
     case 'headquarters':
-      drawFlag(ctx, top, t);
-      break;
-    case 'woodcutter':
-      for (let k = 0; k < 3; k++) drawGood(ctx, x - hw - 2, y + 2 - k * 4, 'log');
-      break;
-    case 'forester':
-      line(ctx, x - hw - 4, y + 4, x - hw - 4, y - 6, css([0.4, 0.26, 0.12]), 2);
-      circle(ctx, x - hw - 4, y - 9, 5, css([0.36, 0.62, 0.28]));
-      break;
-    case 'stonecutter':
-      for (let k = 0; k < 3; k++) drawGood(ctx, x - hw - 4 + k * 5, y + 3 - (k % 2) * 4, 'stone');
+      drawFlag(ctx, x + a.flag[0], y + a.flag[1], t);
+      drawSmoke(ctx, x + a.chimney[0], y + a.chimney[1], t, 0);
       break;
     case 'sawmill':
-      drawSaw(ctx, x - hw * 0.5, y - st.h * 0.55 + hh * 0.5, b.workTimer > 0, t);
+      drawSaw(ctx, x + a.saw[0], y + a.saw[1], b.workTimer > 0, t);
+      if (b.workTimer > 0) drawSmoke(ctx, x + a.chimney[0], y + a.chimney[1], t, b.id);
+      break;
+    case 'stonecutter':
+      if (b.workTimer > 0) drawSmoke(ctx, x + a.chimney[0], y + a.chimney[1], t, b.id);
       break;
     case 'guard_tower':
-      drawCrenellations(ctx, x, y, hw, hh, st.h);
-      if (b.claimed) drawFlag(ctx, top, t);
+      if (b.claimed) drawFlag(ctx, x + a.flag[0], y + a.flag[1] - 4, t);
       break;
     default:
       break;
@@ -254,58 +655,20 @@ export function drawBuilding(ctx, x, y, b, t, selected) {
   }
 }
 
-/** Box with walls and a pyramid roof. Returns the top point of the roof. */
-function box(ctx, x, y, hw, hh, height, wall, roof, roofH) {
-  const t = [x, y - hh];
-  const r = [x + hw, y];
-  const bt = [x, y + hh];
-  const l = [x - hw, y];
-  poly(ctx, [l, bt, up(bt, height), up(l, height)], css(darken(wall, 0.25)));
-  poly(ctx, [bt, r, up(r, height), up(bt, height)], css(wall));
-  if (roofH <= 0) {
-    poly(ctx, [up(l, height), up(t, height), up(r, height), up(bt, height)], css(lighten(wall, 0.15)));
-    return up(t, height);
-  }
-  const apex = [x, y - height - roofH];
-  poly(ctx, [up(l, height), up(t, height), apex], css(darken(roof, 0.1)));
-  poly(ctx, [up(t, height), up(r, height), apex], css(lighten(roof, 0.12)));
-  poly(ctx, [up(l, height), apex, up(bt, height)], css(darken(roof, 0.22)));
-  poly(ctx, [up(bt, height), apex, up(r, height)], css(roof));
-  ctx.strokeStyle = css(darken(roof, 0.45));
-  ctx.lineWidth = 1.5;
-  ctx.beginPath();
-  ctx.moveTo(...up(l, height));
-  ctx.lineTo(...up(bt, height));
-  ctx.lineTo(...up(r, height));
-  ctx.stroke();
-  return apex;
-}
-
-function drawDoor(ctx, x, y, hw, hh, height) {
-  const bt = [x, y + hh];
-  const r = [x + hw, y];
-  const l = [x - hw, y];
-  const d0 = lerpPt(bt, r, 0.18);
-  const d1 = lerpPt(bt, r, 0.42);
-  const dh = Math.min(11, height * 0.65);
-  poly(ctx, [d0, d1, up(d1, dh), up(d0, dh)], css([0.28, 0.18, 0.1]));
-  const w0 = up(lerpPt(l, bt, 0.35), height * 0.45);
-  const w1 = up(lerpPt(l, bt, 0.6), height * 0.45);
-  poly(ctx, [w0, w1, up(w1, 5), up(w0, 5)], 'rgba(242,217,128,0.8)');
-}
-
-function drawFlag(ctx, top, t) {
-  const px = top[0];
-  const py = top[1] - 18;
-  line(ctx, top[0], top[1], px, py, css([0.3, 0.2, 0.12]), 2);
+function drawFlag(ctx, px, py, t) {
+  line(ctx, px, py, px, py - 20, css([0.3, 0.2, 0.12]), 2);
+  const top = py - 20;
   const pts = [];
-  for (let i = 0; i < 5; i++) pts.push([px + i * 3.5, py + Math.sin(t * 5 + i * 0.8) * 1.5]);
-  for (let i = 4; i >= 0; i--) pts.push([px + i * 3.5, py + 8 + Math.sin(t * 5 + i * 0.8) * 1.5]);
-  poly(ctx, pts, css([0.85, 0.2, 0.15]));
+  for (let i = 0; i < 6; i++) pts.push([px + 1 + i * 3.2, top + Math.sin(t * 5 + i * 0.8) * 1.6]);
+  for (let i = 5; i >= 0; i--) pts.push([px + 1 + i * 3.2, top + 8 + Math.sin(t * 5 + i * 0.8) * 1.6]);
+  poly(ctx, pts, css([0.86, 0.2, 0.15]));
+  line(ctx, px + 1, top + 1, px + 19, top + 1 + Math.sin(t * 5 + 4) * 1.6, 'rgba(255,255,255,0.35)', 1);
+  circle(ctx, px, top - 1, 1.8, css([0.9, 0.78, 0.3]));
 }
 
 function drawSaw(ctx, x, y, spinning, t) {
-  circle(ctx, x, y, 6, css([0.72, 0.74, 0.78]));
+  circle(ctx, x, y, 6.4, css([0.5, 0.52, 0.56]));
+  circle(ctx, x, y, 5.6, css([0.76, 0.78, 0.82]));
   const a0 = spinning ? t * 12 : 0;
   for (let k = 0; k < 8; k++) {
     const a = a0 + (TAU * k) / 8;
@@ -315,15 +678,12 @@ function drawSaw(ctx, x, y, spinning, t) {
   circle(ctx, x, y, 1.8, css([0.3, 0.3, 0.3]));
 }
 
-function drawCrenellations(ctx, x, y, hw, hh, height) {
-  const l = [x - hw, y - height];
-  const bt = [x, y + hh - height];
-  const r = [x + hw, y - height];
+function drawSmoke(ctx, x, y, t, seed) {
   for (let k = 0; k < 3; k++) {
-    const a = lerpPt(l, bt, k / 2.5);
-    rect(ctx, a[0] - 2, a[1] - 6, 4, 6, css([0.6, 0.58, 0.54]));
-    const b = lerpPt(bt, r, k / 2.5);
-    rect(ctx, b[0] - 2, b[1] - 6, 4, 6, css([0.78, 0.76, 0.72]));
+    const p = (t * 0.32 + k / 3 + seed * 0.13) % 1;
+    const px = x + Math.sin(p * 5 + k + seed) * 2.5 + p * 7;
+    const py = y - p * 26;
+    circle(ctx, px, py, 2 + p * 4.5, `rgba(236,236,240,${(1 - p) * 0.4})`);
   }
 }
 
@@ -331,13 +691,30 @@ function drawSite(ctx, x, y, b, st) {
   const hw = st.hw;
   const hh = hw / 2;
   const frac = b.constructionFraction();
+  softShadow(ctx, x + 3, y + 2, hw * 1.3, hh * 1.3, 0.3);
   const foundation = diamond(x, y, (hw / 32) * 1.1);
   poly(ctx, foundation, css([0.72, 0.6, 0.42]));
   outline(ctx, foundation, css([0.5, 0.38, 0.24]), 1.5);
-  if (frac > 0.05) box(ctx, x, y, hw * 0.9, hh * 0.9, st.h * frac, st.wall, st.wall, 0);
+  if (frac > 0.05) {
+    const h = st.h * frac;
+    const w = hw * 0.9;
+    const v = hh * 0.9;
+    const l = [x - w, y];
+    const bt = [x, y + v];
+    const r = [x + w, y];
+    polyGrad(ctx, [l, bt, up(bt, h), up(l, h)], css(darken(st.wall, 0.15)), css(darken(st.wall, 0.3)));
+    polyGrad(ctx, [bt, r, up(r, h), up(bt, h)], css(st.wall), css(darken(st.wall, 0.15)));
+    poly(ctx, [up(l, h), [x, y - v - h], up(r, h), up(bt, h)], css(lighten(st.wall, 0.15)));
+  }
   const post = css([0.45, 0.3, 0.16]);
-  for (const [cx, cy] of [[-hw, 0], [0, hh], [hw, 0], [0, -hh]]) {
+  const corners = [[-hw, 0], [0, hh], [hw, 0], [0, -hh]];
+  for (const [cx, cy] of corners) {
     line(ctx, x + cx * 0.9, y + cy * 0.9, x + cx * 0.9, y + cy * 0.9 - st.h - 4, post, 2);
+  }
+  // cross beams between the posts
+  for (const [i, j] of [[0, 1], [1, 2]]) {
+    line(ctx, x + corners[i][0] * 0.9, y + corners[i][1] * 0.9 - st.h * 0.6,
+      x + corners[j][0] * 0.9, y + corners[j][1] * 0.9 - st.h * 0.6, post, 1.5);
   }
   let i = 0;
   for (const good in b.delivered) {
@@ -348,6 +725,6 @@ function drawSite(ctx, x, y, b, st) {
   }
   const bx = x - 18;
   const by = y - st.h - 14;
-  rect(ctx, bx, by, 36, 5, 'rgba(0,0,0,0.55)');
+  rect(ctx, bx - 1, by - 1, 38, 7, 'rgba(0,0,0,0.6)');
   rect(ctx, bx, by, 36 * frac, 5, css([0.4, 0.85, 0.35]));
 }

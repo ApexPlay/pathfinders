@@ -1,36 +1,47 @@
 // Draws the world onto the canvas. It only reads the simulation, never changes it.
 //
-// The ground (grass, water, mountains, border) rarely changes, so it is drawn
-// once into an off-screen image and reused, and redrawn tile by tile only when
-// zoomed in far enough that the cached image would look soft.
-// Everything standing on the ground is drawn every frame, back to front.
-import { GRASS, WATER, MOUNTAIN, NEIGHBORS } from '../sim/map.js';
+// To stay smooth on an iPad the frame is mostly stamping ready-made pictures:
+//   - the ground comes from cached chunks (ground.js)
+//   - trees, rocks, goods and building bodies are sprites (art.js / sprites.js)
+//   - only settlers, flags, the saw and smoke are drawn live
+// If the device still can't keep up, the canvas resolution is lowered a step.
 import { BUILDINGS } from '../data.js';
 import { S } from '../sim/settler.js';
 import { TILE_W, TILE_H, toWorld, diamond } from './iso.js';
+import { Ground, DEEP_WATER } from './ground.js';
 import * as art from './art.js';
+import { sprite, stamp } from './sprites.js';
 
-const GRASS_C = [0.44, 0.63, 0.3];
-const WATER_C = [0.2, 0.42, 0.66];
-const SHORE_C = [0.5, 0.68, 0.76];
-const MOUNTAIN_C = [0.5, 0.47, 0.42];
 const BORDER_C = [0.86, 0.18, 0.14];
-export const BACKGROUND = '#1f3857';
+export const BACKGROUND = art.css(DEEP_WATER);
 
 const TREE = 0;
 const ROCK = 1;
 const BUILDING = 2;
 const SETTLER = 3;
 
+function postBody(c) {
+  art.softShadow(c, 1, 1, 5, 2, 0.3);
+  art.line(c, 0, 0, 0, -9, art.css([0.3, 0.2, 0.12]), 1.8);
+  art.poly(c, [[0.6, -9], [6.5, -7], [0.6, -4.6]], art.css(BORDER_C));
+  art.circle(c, 0, -9.4, 1.4, art.css([0.95, 0.8, 0.3]));
+}
+
 export class Renderer {
   constructor(canvas) {
     this.canvas = canvas;
     this.ctx = canvas.getContext('2d');
+    this.dprCap = 2;
     this.dpr = 1;
     this.world = null;
-    this.cache = null;
-    this.cacheScale = 1;
-    this.cacheVersion = -1;
+    this.ground = new Ground();
+    this.territoryVersion = -1;
+    this.tintPath = null;
+    this.borderPath = null;
+    this.posts = [];
+    this.slow = 0;
+    this.lastTime = 0;
+    this.frameMs = 16;
   }
 
   setWorld(world) {
@@ -43,17 +54,12 @@ export class Renderer {
       y0: -TILE_H - 50,
       y1: (W + H) * TILE_H * 0.5 + TILE_H,
     };
-    const bw = this.bounds.x1 - this.bounds.x0;
-    const bh = this.bounds.y1 - this.bounds.y0;
-    this.cacheScale = Math.min(2, 4096 / bw, 4096 / bh);
-    this.cache = document.createElement('canvas');
-    this.cache.width = Math.ceil(bw * this.cacheScale);
-    this.cache.height = Math.ceil(bh * this.cacheScale);
-    this.cacheVersion = -1;
+    this.ground.setWorld(world, this.bounds);
+    this.territoryVersion = -1;
   }
 
   resize() {
-    this.dpr = Math.min(window.devicePixelRatio || 1, 2);
+    this.dpr = Math.min(window.devicePixelRatio || 1, this.dprCap);
     const w = Math.round(this.canvas.clientWidth * this.dpr);
     const h = Math.round(this.canvas.clientHeight * this.dpr);
     if (this.canvas.width !== w || this.canvas.height !== h) {
@@ -62,9 +68,24 @@ export class Renderer {
     }
   }
 
+  /** Lowers the resolution a step if frames keep taking too long. */
+  _watchSpeed(time) {
+    const dt = time - this.lastTime;
+    this.lastTime = time;
+    if (dt <= 0 || dt > 0.25) return;
+    this.frameMs += (dt * 1000 - this.frameMs) * 0.1;
+    if (this.frameMs > 34) this.slow++;
+    else this.slow = Math.max(0, this.slow - 1);
+    if (this.slow > 120 && this.dprCap > 1) {
+      this.dprCap = Math.max(1, this.dprCap - 0.25);
+      this.slow = 0;
+    }
+  }
+
   draw(cam, alpha, time, ui) {
     const ctx = this.ctx;
     const world = this.world;
+    this._watchSpeed(time);
     this.resize();
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.fillStyle = BACKGROUND;
@@ -76,15 +97,9 @@ export class Renderer {
     const halfH = this.canvas.height / 2 / s;
     const view = { x0: cam.x - halfW - 90, x1: cam.x + halfW + 90, y0: cam.y - halfH - 90, y1: cam.y + halfH + 90 };
 
-    if (this.cacheVersion !== world.territory.version) this._renderCache();
-    if (s <= this.cacheScale * 1.25) {
-      ctx.imageSmoothingEnabled = true;
-      const b = this.bounds;
-      ctx.drawImage(this.cache, b.x0, b.y0, b.x1 - b.x0, b.y1 - b.y0);
-    } else {
-      this._drawGround(ctx, view);
-    }
-
+    this.ground.scale = s > 1.3 ? 2 : 1; // sharp chunks only when zoomed in enough to need them
+    this.ground.draw(ctx, view, time);
+    this._drawTerritory(ctx, view);
     this._drawCursor(ctx, ui);
 
     const map = world.map;
@@ -113,6 +128,7 @@ export class Renderer {
       items.push([vx + vy + 0.3, SETTLER, st, px, py]);
     }
     items.sort((a, b) => a[0] - b[0]);
+    ctx.imageSmoothingEnabled = true;
     for (const it of items) {
       switch (it[1]) {
         case TREE:
@@ -130,81 +146,57 @@ export class Renderer {
     }
   }
 
-  _renderCache() {
-    const c = this.cache.getContext('2d');
-    const b = this.bounds;
-    c.setTransform(1, 0, 0, 1, 0, 0);
-    c.clearRect(0, 0, this.cache.width, this.cache.height);
-    c.setTransform(this.cacheScale, 0, 0, this.cacheScale, -b.x0 * this.cacheScale, -b.y0 * this.cacheScale);
-    this._drawGround(c, null);
-    this.cacheVersion = this.world.territory.version;
-  }
-
-  _drawGround(ctx, view) {
-    const map = this.world.map;
-    const W = map.width;
-    const H = map.height;
-    const inView = (p) => !view || (p.x > view.x0 - 40 && p.x < view.x1 + 40 && p.y > view.y0 - 40 && p.y < view.y1 + 60);
-    // Walk the diagonals back to front so mountain peaks overlap correctly.
-    for (let d = 0; d < W + H - 1; d++) {
-      for (let x = Math.max(0, d - H + 1); x < Math.min(W, d + 1); x++) {
-        const y = d - x;
-        const p = toWorld(x, y);
-        if (inView(p)) this._drawCell(ctx, map, x, y, p.x, p.y);
-      }
-    }
-    for (let y = 0; y < H; y++) {
-      for (let x = 0; x < W; x++) {
-        const p = toWorld(x, y);
-        if (inView(p)) this._drawBorder(ctx, x, y, p.x, p.y);
-      }
-    }
-  }
-
-  _drawCell(ctx, map, x, y, px, py) {
-    const shade = art.hash01(x, y, 9) * 0.07 - 0.035;
-    const t = map.terrain[map.idx(x, y)];
-    if (t === WATER) {
-      let col = WATER_C;
-      if (NEIGHBORS.some(([dx, dy]) => map.isGrass(x + dx, y + dy))) {
-        col = col.map((v, k) => v + (SHORE_C[k] - v) * 0.45);
-      }
-      art.poly(ctx, diamond(px, py, 1.03), art.css(art.shift(col, shade)));
-    } else if (t === MOUNTAIN) {
-      art.poly(ctx, diamond(px, py, 1.03), art.css(art.shift(MOUNTAIN_C, shade)));
-      const peakH = 22 + art.hash01(x, y, 7) * 16;
-      const apex = [px + art.hash01(x, y, 8) * 8 - 4, py - peakH];
-      const left = [px - 30, py + 3];
-      const right = [px + 30, py + 3];
-      const front = [px, py + 12];
-      art.poly(ctx, [left, apex, front], art.css(art.shift(MOUNTAIN_C, -0.1)));
-      art.poly(ctx, [front, apex, right], art.css(art.shift(MOUNTAIN_C, 0.06)));
-      if (peakH > 30) {
-        const at = (p, k) => [apex[0] + (p[0] - apex[0]) * k, apex[1] + (p[1] - apex[1]) * k];
-        art.poly(ctx, [at(left, 0.3), apex, at(right, 0.3), at(front, 0.3)], '#edeff4');
-      }
-    } else if (t === GRASS) {
-      art.poly(ctx, diamond(px, py, 1.03), art.css(art.shift(GRASS_C, shade)));
-      if (this.world.territory.ownerAt(x, y) === 1) art.poly(ctx, diamond(px, py, 1), 'rgba(255,242,204,0.05)');
-    }
-  }
-
-  _drawBorder(ctx, x, y, px, py) {
+  /** The glow and red border posts of the land the player owns. Rebuilt only when it changes. */
+  _buildTerritory() {
     const terr = this.world.territory;
-    const who = terr.ownerAt(x, y);
-    if (who === 0) return;
-    const top = [px, py - TILE_H / 2];
-    const right = [px + TILE_W / 2, py];
-    const bottom = [px, py + TILE_H / 2];
-    const left = [px - TILE_W / 2, py];
-    const edges = [[-1, 0, left, top], [0, -1, top, right], [1, 0, right, bottom], [0, 1, bottom, left]];
-    for (const [dx, dy, a, b] of edges) {
-      if (terr.ownerAt(x + dx, y + dy) === who) continue;
-      art.line(ctx, a[0], a[1], b[0], b[1], art.css(BORDER_C, 0.5), 2);
-      const mx = (a[0] + b[0]) / 2;
-      const my = (a[1] + b[1]) / 2;
-      art.circle(ctx, mx, my - 1, 3.2, art.css([0.25, 0.1, 0.08]));
-      art.circle(ctx, mx, my - 2, 2.4, art.css(BORDER_C));
+    const map = this.world.map;
+    const tint = new Path2D();
+    const border = new Path2D();
+    const posts = [];
+    for (let y = 0; y < map.height; y++) {
+      for (let x = 0; x < map.width; x++) {
+        const who = terr.ownerAt(x, y);
+        if (who === 0) continue;
+        const p = toWorld(x, y);
+        const top = [p.x, p.y - TILE_H / 2];
+        const right = [p.x + TILE_W / 2, p.y];
+        const bottom = [p.x, p.y + TILE_H / 2];
+        const left = [p.x - TILE_W / 2, p.y];
+        if (who === 1 && map.isGrass(x, y)) {
+          tint.moveTo(top[0], top[1]);
+          tint.lineTo(right[0], right[1]);
+          tint.lineTo(bottom[0], bottom[1]);
+          tint.lineTo(left[0], left[1]);
+          tint.closePath();
+        }
+        const edges = [[-1, 0, left, top], [0, -1, top, right], [1, 0, right, bottom], [0, 1, bottom, left]];
+        for (const [dx, dy, a, b] of edges) {
+          if (terr.ownerAt(x + dx, y + dy) === who) continue;
+          border.moveTo(a[0], a[1]);
+          border.lineTo(b[0], b[1]);
+          posts.push([(a[0] + b[0]) / 2, (a[1] + b[1]) / 2 + 1]);
+        }
+      }
+    }
+    posts.sort((a, b) => a[1] - b[1]);
+    this.tintPath = tint;
+    this.borderPath = border;
+    this.posts = posts;
+    this.territoryVersion = terr.version;
+  }
+
+  _drawTerritory(ctx, view) {
+    if (this.territoryVersion !== this.world.territory.version) this._buildTerritory();
+    ctx.fillStyle = 'rgba(255,244,200,0.07)';
+    ctx.fill(this.tintPath);
+    ctx.strokeStyle = art.css(BORDER_C, 0.5);
+    ctx.lineWidth = 2;
+    ctx.lineCap = 'round';
+    ctx.stroke(this.borderPath);
+    const spr = sprite('post', 10, 14, 5, postBody);
+    for (const [x, y] of this.posts) {
+      if (x < view.x0 || x > view.x1 || y < view.y0 || y > view.y1) continue;
+      stamp(ctx, spr, x, y);
     }
   }
 

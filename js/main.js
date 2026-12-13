@@ -1,4 +1,4 @@
-// Wires the simulation to the view (3D, or 2D as a fallback) and the HUD,
+// Wires the simulation to the view (2D by default, 3D with ?3d) and the HUD,
 // runs the simulation at a fixed tick rate independent of frame rate,
 // and saves progress.
 import { World, TICKS_PER_SECOND } from './sim/world.js';
@@ -31,11 +31,11 @@ const callbacks = {
   },
 };
 
-/** Uses the 3D view when the device supports it, otherwise the 2D one. */
+/** The flat 2D view by default. Add ?3d to the address to try the 3D view. */
 async function createView() {
   const canvas = document.getElementById('game');
-  const want2d = new URLSearchParams(location.search).has('2d');
-  if (!want2d) {
+  const want3d = new URLSearchParams(location.search).has('3d');
+  if (want3d) {
     try {
       const { View3D } = await import('./view3d/view3d.js');
       return new View3D(canvas, callbacks);
