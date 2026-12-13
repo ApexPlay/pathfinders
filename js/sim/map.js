@@ -356,6 +356,15 @@ export class GameMap {
     return [[0, 0], [1, 0], [0, 1], [1, 1]].some(([dx, dy]) => this.inBounds(x - dx, y - dy) && this.deposits[this.idx(x - dx, y - dy)]);
   }
 
+  _besideMountain(x, y) {
+    for (let dy = -1; dy <= 1; dy++) {
+      for (let dx = -1; dx <= 1; dx++) {
+        if (this.inBounds(x + dx, y + dy) && this.terrain[this.idx(x + dx, y + dy)] === MOUNTAIN) return true;
+      }
+    }
+    return false;
+  }
+
   /** Herds of deer on grass at the edges of the forests, with a few sure to be near the start. */
   placeGame(seed, starts) {
     const rng = new Rng(seed ^ 0x0dee7);
@@ -365,7 +374,8 @@ export class GameMap {
     for (let y = 1; y < this.height - 1; y++) {
       for (let x = 1; x < this.width - 1; x++) {
         const i = this.idx(x, y);
-        if (!this.isClear(i)) continue;
+        // not at the foot of a mountain, where they look as if they stand on it
+        if (!this.isClear(i) || this._besideMountain(x, y)) continue;
         let woods = 0;
         for (let dy = -2; dy <= 2; dy++) {
           for (let dx = -2; dx <= 2; dx++) if (this.inBounds(x + dx, y + dy) && this.trees[this.idx(x + dx, y + dy)]) woods++;
