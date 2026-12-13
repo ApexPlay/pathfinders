@@ -91,6 +91,11 @@ maps, text and interface. Never use or trace assets from the original games.
   land and buildings, and a box round what you are looking at. Tap or drag on it
   to go there.
 - Pause, and speeds of 1x, 2x and 4x.
+- **Build tabs:** one group of buildings shows at a time. A greyed button means
+  you don't have the materials in store yet; you can still place it.
+- **Goods:** the button at the top lists what is in store, what your building
+  sites still need, and how each kind of building is doing. Tap one to go there.
+- **Alerts:** tap one that ends in an arrow to go to the place it is about.
 - **Autosave:** close the tab and the town is still there next time, on the
   same device and browser.
 
@@ -106,7 +111,8 @@ all), then everything else, oldest first.
 | Move the map | Drag with one finger | Drag, or two-finger scroll on a trackpad |
 | Zoom | Pinch | Mouse wheel or trackpad pinch |
 | Place a building | Tap its button, then tap the map | Click the button, then click the map |
-| See what a button is | Press and hold it | Hover over it |
+| See what a button is and costs | Tap it, or press and hold it | Hover over it |
+| Change build group | Tap a tab; tap it again to close | Click a tab |
 | Stop placing | Tap the same button again | Click it again, or press Esc |
 | See what a building is doing | Tap it | Click it |
 
