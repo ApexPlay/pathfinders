@@ -718,31 +718,31 @@ const SIDE_COLORS = { 1: [0.72, 0.16, 0.14], 2: [0.22, 0.32, 0.76] };
 let viewer = 1; // whose screen this is: their settlers are coloured by trade, the others by side
 export const setViewer = (player) => { viewer = player; };
 export const ROLE_COLORS = {
-  weaponsmith: [0.4, 0.4, 0.46],
+  weaponsmith: [0.28, 0.3, 0.34],
   forager: [0.6, 0.3, 0.55],
   beekeeper: [0.95, 0.62, 0.12],
   mage: [0.4, 0.26, 0.7],
   healer: [0.62, 0.88, 0.74],
-  hunter: [0.55, 0.36, 0.2],
+  hunter: [0.46, 0.44, 0.22],
   pigfarmer: [0.9, 0.6, 0.66],
   butcher: [0.62, 0.14, 0.2],
-  trainer: [0.55, 0.2, 0.2],
-  woodcutter: [0.24, 0.48, 0.24],
+  trainer: [0.8, 0.36, 0.22],
+  woodcutter: [0.2, 0.4, 0.2],
   forester: [0.45, 0.66, 0.3],
   stonecutter: [0.48, 0.5, 0.56],
-  sawyer: [0.68, 0.46, 0.2],
+  sawyer: [0.8, 0.52, 0.36],
   soldier: [0.72, 0.16, 0.14],
-  archer: [0.3, 0.44, 0.24],
+  archer: [0.16, 0.5, 0.44],
   carrier: [0.86, 0.76, 0.5],
   fisher: [0.3, 0.5, 0.7],
   farmer: [0.78, 0.66, 0.3],
   miller: [0.7, 0.76, 0.86],
   baker: [0.95, 0.93, 0.9],
   miner: [0.38, 0.36, 0.42],
-  stablehand: [0.52, 0.38, 0.24],
-  wainwright: [0.66, 0.44, 0.22],
-  smelter: [0.62, 0.3, 0.2],
-  toolsmith: [0.3, 0.32, 0.5],
+  stablehand: [0.42, 0.36, 0.3],
+  wainwright: [0.45, 0.28, 0.2],
+  smelter: [0.8, 0.28, 0.14],
+  toolsmith: [0.2, 0.42, 0.55],
 };
 const roleColor = (role) => ROLE_COLORS[role] || ROLE_COLORS.carrier;
 const SKIN = css([0.94, 0.77, 0.6]);
@@ -795,6 +795,11 @@ export function drawSettler(ctx, x, y, s, t, mapWidth) {
   ellipse(ctx, x, bodyY, 4.8, 6.4, css(darken(col, 0.18)));
   ellipse(ctx, x - 0.6, bodyY - 0.4, 4.1, 5.9, css(col));
   rect(ctx, x - 4.2, bodyY + 1.6, 8.4, 1.3, css([0.3, 0.2, 0.12]));
+  if (s.role === 'weaponsmith') {
+    // a leather apron over the charcoal tunic
+    poly(ctx, [[x - 3.6, bodyY - 3], [x + 3.6, bodyY - 3], [x + 4.4, bodyY + 5.4], [x - 4.4, bodyY + 5.4]], css([0.6, 0.4, 0.2]));
+    rect(ctx, x - 3.8, bodyY - 3.4, 7.6, 1, css([0.4, 0.26, 0.12]));
+  }
   if (look.woman && standing) {
     // a skirt in the tunic's colour, swaying as she walks
     poly(ctx, [[x - 4.4, bodyY + 2.6], [x + 4.4, bodyY + 2.6], [x + 6.2 + swing * 0.35, y - 2.4], [x - 6.2 + swing * 0.35, y - 2.4]], css(darken(col, 0.1)));
@@ -851,7 +856,9 @@ function drawBow(ctx, x, bodyY) {
 function drawHat(ctx, x, y, role) {
   switch (role) {
     case 'archer':
-      poly(ctx, [[x - 5, y - 1], [x - 1, y - 8], [x + 6, y - 2.5]], css([0.2, 0.4, 0.22]));
+      // a rounded hood with a white feather
+      circle(ctx, x, y - 1.6, 4.6, css([0.1, 0.38, 0.34]));
+      poly(ctx, [[x + 1, y - 5], [x + 6, y - 9.5], [x + 3.4, y - 4.4]], 'rgb(246,246,238)');
       break;
     case 'carrier':
       ellipse(ctx, x, y - 2.6, 5.4, 2, css([0.5, 0.36, 0.2]));
@@ -867,8 +874,28 @@ function drawHat(ctx, x, y, role) {
       rect(ctx, x - 5, y - 1, 10, 1.5, css([0.45, 0.45, 0.5]));
       break;
     case 'sawyer':
+      // a light flat cap
+      rect(ctx, x - 4.4, y - 5, 8.8, 2.6, css([0.9, 0.82, 0.62]));
+      rect(ctx, x - 4.4, y - 2.8, 8.8, 0.8, css([0.7, 0.6, 0.4]));
+      break;
     case 'wainwright':
-      rect(ctx, x - 4.2, y - 5.4, 8.4, 3.2, css([0.4, 0.28, 0.16]));
+      // a wide dark hat
+      ellipse(ctx, x, y - 2.4, 6.6, 2, css([0.3, 0.2, 0.14]));
+      rect(ctx, x - 3.4, y - 6.4, 6.8, 4, css([0.36, 0.24, 0.16]));
+      break;
+    case 'stablehand':
+      circle(ctx, x, y - 2, 4.2, css([0.52, 0.38, 0.24]));
+      rect(ctx, x - 4.6, y - 1.2, 9.2, 1.3, css([0.34, 0.24, 0.15]));
+      break;
+    case 'trainer':
+      // a cap with a tall red plume
+      circle(ctx, x, y - 2, 4.2, css([0.24, 0.22, 0.3]));
+      line(ctx, x + 1, y - 5, x + 4.6, y - 11.5, 'rgb(214,40,36)', 2);
+      break;
+    case 'toolsmith':
+      // a red kerchief with a knot
+      rect(ctx, x - 4.2, y - 4.6, 8.4, 2.6, 'rgb(190,44,40)');
+      circle(ctx, x + 4.4, y - 3, 1.5, 'rgb(190,44,40)');
       break;
     case 'fisher':
       ellipse(ctx, x, y - 2.4, 6, 2, css([0.85, 0.78, 0.5]));
@@ -918,10 +945,12 @@ function drawHat(ctx, x, y, role) {
       circle(ctx, x + 1.5, y - 4, 1.2, '#fff6b0');
       break;
     case 'smelter':
-    case 'toolsmith':
       rect(ctx, x - 4, y - 5, 8, 3, css([0.22, 0.2, 0.22]));
       break;
     case 'miller':
+      // a soft grey-blue cap
+      circle(ctx, x, y - 2.2, 4.4, css([0.55, 0.63, 0.78]));
+      break;
     case 'baker':
       rect(ctx, x - 3.6, y - 7, 7.2, 4.4, css([0.97, 0.97, 0.95]));
       break;
