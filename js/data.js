@@ -210,3 +210,13 @@ export const troopOf = (def) => (def.kind === 'military' ? 'soldier' : def.kind 
 export const needsTool = (def) => !!def.worker && !troopOf(def);
 
 export const goodName = (good) => (GOODS[good] ? GOODS[good].name : good);
+
+/** Goods sorted into groups: the top bar lists them this way, and a Storage can be told which groups to take. */
+export const STORE_GROUPS = [
+  ['Materials', ['log', 'plank', 'stone']],
+  ['Food', ['fish', 'fruit', 'grain', 'flour', 'bread', 'pig', 'meat']],
+  ['Metal', ['coal', 'ore', 'iron', 'copper', 'copper_ingot', 'gold']],
+  ['Tools', ['iron_tool', 'copper_tool']],
+  ['Army', ['sword', 'soldier', 'archer']],
+  ['Transport', ['horse', 'camel', 'carriage']],
+];

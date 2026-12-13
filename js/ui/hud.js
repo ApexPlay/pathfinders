@@ -1,6 +1,6 @@
 // The HUD is plain HTML on top of the canvas: stock and controls along the top,
 // build buttons along the bottom, and what the tapped building is doing.
-import { BUILDINGS, GOODS, FOODS, goodName, recipesOf, troopOf } from '../data.js';
+import { STORE_GROUPS, BUILDINGS, GOODS, FOODS, goodName, recipesOf, troopOf } from '../data.js';
 import { OUTPUT_CAP, cnt, missingInputs } from '../sim/building.js';
 import { S } from '../sim/settler.js';
 import { canDemolish, doomedBy } from '../sim/demolish.js';
@@ -19,6 +19,14 @@ const GROUPS = [
   ['Transport', ['horse_stable', 'camel_stable', 'carriage_works']],
   ['Town', ['house', 'storage']],
 ];
+const STOCK_GROUPS = STORE_GROUPS;
+const ALWAYS_SHOWN = ['log', 'plank', 'stone', 'iron_tool', 'soldier'];
+// Why a building is waiting, in the order the list shows them.
+const WAIT_KINDS = [
+  ['materials', 'missing goods'],
+  ['worker', 'no worker'],
+  ['full', 'stock full'],
+];
 const FOLDED_KEY = 'settlers-folded-groups';
 const CONFIRM_SECONDS = 3; // how long a first demolish tap waits for the second
 const HOLD_MS = 450; // press this long on a touch screen to read a button instead of choosing it
@@ -26,7 +34,9 @@ const $ = (id) => document.getElementById(id);
 const costText = (def) => Object.entries(def.cost).map(([g, n]) => `${n} ${goodName(g).toLowerCase()}`).join(', ');
 
 export class Hud {
-  constructor({ onBuildMode, onSpeed, onNewGame, onCommand, onShowEnemy }) {
+  constructor({ onBuildMode, onSpeed, onNewGame, onCommand, onShowEnemy, onShowBuilding = () => {} }) {
+    this.onShowBuilding = onShowBuilding;
+    this.waiting = new Set();
     this.world = null;
     this.selected = null;
     this.mode = '';
@@ -51,6 +61,22 @@ export class Hud {
       if (this.selected) this.onCommand({ type: 'reinforce', id: this.selected.id });
     });
     this.stock = $('stock');
+    this.waitingBtn = $('waiting');
+    // one toggle per group of goods, for the Storage building that is selected
+    const filter = $('storefilter');
+    for (const [name] of STORE_GROUPS) {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.dataset.group = name;
+      btn.addEventListener('click', () => {
+        const sel = this.selected;
+        if (sel) this.onCommand({ type: 'storefilter', id: sel.id, group: name, on: btn.classList.contains('off') });
+      });
+      filter.appendChild(btn);
+    }
+    this.waitingIds = [];
+    this.waitingNext = 0;
+    this.waitingBtn.addEventListener('click', () => this.cycleWaiting());
     this.info = $('info');
     this.message = $('message');
     this.buttons = {};
@@ -280,13 +306,23 @@ export class Hud {
     if (b && !w.result && b.constructed && b.player !== me) kind = 'attack';
     else if (b && b.player === me && troopOf(b.def) && b.claimed) kind = 'reinforce';
     const removable = !!b && !w.result && b.player === me && b.id !== w.hqIds[me];
-    this.actions.hidden = kind === '' && !removable;
+    const stocking = !!b && b.player === me && b.isStorage && b.constructed && b.id !== w.hqIds[me];
+    $('storefilter').hidden = !stocking;
+    if (stocking) {
+      for (const btn of $('storefilter').children) {
+        const goods = STORE_GROUPS.find(([name]) => name === btn.dataset.group)[1];
+        const on = !goods.some((g) => b.refuses[g]);
+        btn.classList.toggle('off', !on);
+        btn.textContent = `${btn.dataset.group}: ${on ? 'stores' : 'refused'}`;
+      }
+    }
+    this.actions.hidden = kind === '' && !removable && !stocking;
     const button = $('demolish');
     button.hidden = !removable;
     const armed = removable && !!this.armed && this.armed.id === b.id;
     button.textContent = armed ? this.confirmText() : 'Demolish';
     button.classList.toggle('armed', armed);
-    if (kind !== this.shownActions) {
+    {
       this.shownActions = kind;
       $('send3').hidden = kind !== 'attack';
       $('sendall').hidden = kind !== 'attack';
@@ -333,14 +369,54 @@ export class Hud {
     this._updateActions();
     this._updateCounts();
     const me = this.me;
-    const shown = Object.keys(GOODS).filter((g) => w.stored(g, me) > 0 || (w.statsOf(me)[g] || 0) > 0 || ['log', 'plank', 'stone', 'iron_tool', 'soldier'].includes(g));
-    const goods = shown.map((g) => `<b>${goodName(g)}</b> ${w.stored(g, me)}`).join('&nbsp; ');
+    const known = new Set(STOCK_GROUPS.flatMap(([, ids]) => ids));
+    const groups = [...STOCK_GROUPS, ['Other', Object.keys(GOODS).filter((g) => !known.has(g))]];
+    const goods = groups.map(([title, ids]) => {
+      const shown = ids.filter((g) => g in GOODS && (w.stored(g, me) > 0 || (w.statsOf(me)[g] || 0) > 0 || ALWAYS_SHOWN.includes(g)));
+      if (shown.length === 0) return '';
+      return `<span class="grp"><i>${title}</i> ${shown.map((g) => `<b>${goodName(g)}</b> ${w.stored(g, me)}`).join('&nbsp; ')}</span>`;
+    }).join('');
+    this._updateWaiting();
     const secs = Math.floor(w.tick / TICKS_PER_SECOND);
     const clock = `${Math.floor(secs / 60)}:${String(secs % 60).padStart(2, '0')}`;
     const percent = this.forging();
     const forge = percent === null ? '' : `<span class="sep"></span><b>Forging a tool</b> ${percent}%`;
     this.stock.innerHTML = `${goods}${forge}<span class="sep"></span><b>Settlers</b> ${w.population(me)}/${w.maxSettlers(me)} (${w.idleCarriers(me).length} free)<span class="sep"></span>${clock}`;
     this.info.textContent = this.selected ? this.describe(this.selected) : this.hint();
+  }
+
+  /** Why a finished building of yours isn't producing, or '' when it is fine. */
+  waitingKind(b) {
+    if (b.player !== this.me || !b.constructed || b.demolished || b.razed || b.isStorage) return '';
+    if (b.kind === 'military' || b.kind === 'watch') return b.workerId === -1 ? 'worker' : '';
+    if (b.workerId < -1) return '';
+    const text = this.workerStatus(b);
+    if (text.startsWith('Needs a') || text.startsWith('Waiting for a free')) return 'worker';
+    if (text.startsWith('Waiting for')) return 'materials';
+    if (text.startsWith('Stock is full')) return 'full';
+    return '';
+  }
+
+  /** Lists the waiting buildings, grouped by reason, on the amber button and as rings on the map. */
+  _updateWaiting() {
+    const byKind = { materials: [], worker: [], full: [] };
+    for (const b of this.world.buildings) {
+      const k = this.waitingKind(b);
+      if (k) byKind[k].push(b);
+    }
+    this.waitingIds = WAIT_KINDS.flatMap(([k]) => byKind[k].map((b) => b.id));
+    this.waiting = new Set(this.waitingIds);
+    const parts = WAIT_KINDS.filter(([k]) => byKind[k].length > 0).map(([k, label]) => `${byKind[k].length} ${label}`);
+    this.waitingBtn.hidden = parts.length === 0;
+    this.waitingBtn.textContent = `Waiting: ${parts.join(', ')}`;
+  }
+
+  /** Each tap on the amber button selects the next waiting building and brings it into view. */
+  cycleWaiting() {
+    if (this.waitingIds.length === 0) return;
+    this.waitingNext %= this.waitingIds.length;
+    const b = this.world.buildings[this.waitingIds[this.waitingNext++]];
+    this.onShowBuilding(b);
   }
 
   /** How far your headquarters is with a spare tool, in percent, or null when it isn't making one. */

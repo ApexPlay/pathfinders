@@ -44,6 +44,7 @@ export class Building {
     this.claimed = false;
     this.noTool = false;   // finished, but waiting for a tool (or a soldier) from the headquarters
     this.needs = '';       // which one: 'tool' or 'soldier'
+    this.refuses = {};     // storage only: goods it won't take, set by the player
     this.garrison = [];    // defenders' hit points (military buildings and the headquarters)
   }
 

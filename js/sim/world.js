@@ -11,7 +11,7 @@
 //   5. settlers take a step and act when they arrive, wearing in the ground
 //   6. the headquarters occasionally adds a new carrier
 //   7. unused paths slowly grow over
-import { BUILDINGS, GOODS, FOODS, BREAD_DIG_TIME, TOOLS, COPPER_TOOL_TIME, needsTool, recipesOf, troopOf, staysAtHq, MOUNTS, MOUNT_PARTS } from '../data.js';
+import { BUILDINGS, STORE_GROUPS, GOODS, FOODS, BREAD_DIG_TIME, TOOLS, COPPER_TOOL_TIME, needsTool, recipesOf, troopOf, staysAtHq, MOUNTS, MOUNT_PARTS } from '../data.js';
 import { Rng } from './rng.js';
 import { GameMap, MOUNTAIN, APPLE } from './map.js';
 import { Pathfinder } from './pathfinding.js';
@@ -128,7 +128,7 @@ export class World {
     if (staysAtHq(good)) return best;
     let bestD = Infinity;
     for (const store of this.stores(b.player)) {
-      if (store.room() <= 0) continue;
+      if (store.room() <= 0 || store.refuses[good]) continue;
       const d = this.dist2(store.door, b.door);
       if (d < bestD) {
         bestD = d;
@@ -221,9 +221,22 @@ export class World {
       else if (c.type === 'attack') err = attack(this, c.target, c.count, player);
       else if (c.type === 'demolish') err = demolish(this, c.id, player);
       else if (c.type === 'reinforce') err = reinforce(this, c.id, player);
+      else if (c.type === 'storefilter') err = this.setStoreFilter(c.id, c.group, !!c.on, player);
       if (err) this.say(player, err);
     }
     this.commands.length = 0;
+  }
+
+  /** Tells a Storage to take, or stop taking, every good in one group (see STORE_GROUPS). */
+  setStoreFilter(id, group, on, player) {
+    const b = this.buildings[id];
+    const goods = (STORE_GROUPS.find(([name]) => name === group) || [, null])[1];
+    if (!b || !goods || b.player !== player || !b.isStorage || this.isHq(b) || !b.constructed) return "Can't change that";
+    for (const g of goods) {
+      if (on) delete b.refuses[g];
+      else b.refuses[g] = true;
+    }
+    return '';
   }
 
   /** Returns '' when the building fits there, otherwise the reason it doesn't. */

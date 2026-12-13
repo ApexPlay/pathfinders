@@ -182,7 +182,7 @@ button.on { background: #3f7a3a; border-color: #7bd06f; }
 }
 
 /* Military: action buttons for the selected building, and the end-of-game banner */
-#actions { display: flex; gap: 8px; justify-content: center; margin: 0 0 6px; pointer-events: auto; }
+#actions { display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; margin: 0 0 6px; pointer-events: auto; }
 #actions[hidden], #actions button[hidden], #result[hidden] { display: none; }
 #actions button {
   min-width: 130px; min-height: 44px; padding: 8px 14px; border: 0; border-radius: 10px;
@@ -230,3 +230,15 @@ button.on { background: #3f7a3a; border-color: #7bd06f; }
   border-radius: 9px; background: #ffe9a8; color: #1c2130;
   font: 700 12px/17px system-ui, sans-serif; text-align: center; pointer-events: none;
 }
+
+/* Top bar: stored goods in groups, and the amber list of buildings that are waiting */
+#stock .grp { display: inline-block; margin-right: 14px; white-space: nowrap; }
+#stock .grp i { font-style: normal; font-size: 0.78em; text-transform: uppercase; letter-spacing: 0.04em; color: #9fb0cc; margin-right: 4px; }
+#waiting { background: #8a5a12; border-color: #ffb020; color: #fff3d0; font-weight: 600; max-width: 260px; font-size: 14px; line-height: 1.2; padding: 4px 10px; }
+#waiting:active { background: #a8701a; }
+
+/* A Storage building: choose which groups of goods it takes */
+#storefilter { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; flex-basis: 100%; }
+#storefilter[hidden] { display: none; }
+#storefilter button { min-height: 40px; padding: 0 10px; font-size: 14px; background: #2f6b3a; border-color: #7bd06f; }
+#storefilter button.off { background: #5a2f2f; border-color: #c06060; opacity: 0.85; }

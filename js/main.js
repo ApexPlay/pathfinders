@@ -12,7 +12,7 @@ const SAVE_KEY = 'settlers-save-v1';
 const MAX_STEPS_PER_FRAME = 12;
 const DT = 1 / TICKS_PER_SECOND;
 
-const ui = { hoverCell: null, buildMode: '', selectedId: -1, marked: new Set() };
+const ui = { hoverCell: null, buildMode: '', selectedId: -1, marked: new Set(), waiting: new Set() };
 let world = null;
 let speed = 1;
 let acc = 0;
@@ -49,6 +49,11 @@ const hud = new Hud({
     if (typeId) ui.selectedId = -1;
   },
   onSpeed(s) { speed = s; },
+  onShowBuilding(b) {
+    if (view.centerOnCell) view.centerOnCell(b.x, b.y);
+    ui.selectedId = b.id;
+    hud.select(b);
+  },
   onCommand(c) { order(c); },
   onShowEnemy() {
     const e = world.hq(world.viewer === 1 ? 2 : 1);
@@ -202,6 +207,7 @@ function frame(now) {
   if (match && !match.host && now - heard > 3000) hud.showMessage('Waiting for your friend…');
   hud.update(dt);
   ui.marked = hud.marked;
+  ui.waiting = hud.waiting;
   if (ui.selectedId >= 0 && world.buildings[ui.selectedId].demolished) ui.selectedId = -1;
   view.frame(Math.min(1, acc / DT), time, ui);
 }

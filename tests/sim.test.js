@@ -916,6 +916,34 @@ section('Sorties');
   check(one.state === fight().state, 'and the fight goes the same way every time');
 }
 
+section('Storage filter');
+{
+  const w = new World(20261212);
+  const hq = w.hq();
+  let spot = null;
+  for (let y = 0; y < w.map.height && !spot; y++) {
+    for (let x = 0; x < w.map.width && !spot; x++) if (w.canPlace('storage', x, y) === '' && w.dist2(w.map.idx(x, y), hq.cell) < 100) spot = [x, y];
+  }
+  w.queue({ type: 'place', building: 'storage', x: spot[0], y: spot[1] });
+  for (let i = 0; i < 600 && !w.stores().length; i++) w.step();
+  const store = w.stores()[0];
+  check(!!store, 'a Storage got built');
+  const src = w.buildings.find((b) => b.typeId === 'headquarters' && b.player === 1);
+  check(w.storeFor(src, 'bread') === store || w.storeFor(src, 'bread') === hq, 'bread goes somewhere before filtering');
+  w.queue({ type: 'storefilter', id: store.id, group: 'Food', on: false });
+  w.step();
+  check(store.refuses.bread === true && store.refuses.log === undefined, 'refusing Food leaves other groups alone');
+  const woodcutter = { player: 1, door: store.door };
+  check(w.storeFor(woodcutter, 'bread') === hq, 'a Storage that refuses Food is skipped for bread');
+  check(w.storeFor(woodcutter, 'log') === store, 'it still takes logs');
+  w.queue({ type: 'storefilter', id: store.id, group: 'Food', on: true });
+  w.step();
+  check(w.storeFor(woodcutter, 'bread') === store, 'turning Food back on makes it take bread again');
+  w.queue({ type: 'storefilter', id: hq.id, group: 'Food', on: false });
+  w.step();
+  check(Object.keys(hq.refuses).length === 0, 'the headquarters cannot refuse goods');
+}
+
 section('Other seeds');
 for (const seed of [1, 42, 777, 123456, 99999]) {
   const w = buildTown(seed);

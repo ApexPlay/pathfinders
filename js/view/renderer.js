@@ -38,6 +38,13 @@ function markForDemolition(c, x, y) {
   art.outline(c, diamond(x, y, 1.15), 'rgba(255,60,50,1)', 2.5);
 }
 
+/** A pulsing amber ring under a building that is waiting for something. */
+function markWaiting(c, x, y, time) {
+  const a = 0.55 + 0.35 * Math.sin(time * 5);
+  art.poly(c, diamond(x, y, 1.1), `rgba(255,176,32,${0.16 * a})`);
+  art.outline(c, diamond(x, y, 1.1), `rgba(255,176,32,${a})`, 3);
+}
+
 export class Renderer {
   constructor(canvas) {
     this.canvas = canvas;
@@ -186,6 +193,7 @@ export class Renderer {
         case BUILDING:
           art.drawBuilding(ctx, it[3], it[4], it[2], time, it[2].id === ui.selectedId);
           if (ui.marked.has(it[2].id)) markForDemolition(ctx, it[3], it[4]);
+          else if (ui.waiting && ui.waiting.has(it[2].id)) markWaiting(ctx, it[3], it[4], time);
           break;
         default:
           art.drawSettler(ctx, it[3], it[4], it[2], time, map.width);
