@@ -1,7 +1,7 @@
 // The HUD is plain HTML on top of the canvas: stock and controls along the top,
 // build buttons along the bottom, and what the tapped building is doing.
-import { BUILDINGS, GOODS, goodName } from '../data.js';
-import { OUTPUT_CAP, cnt } from '../sim/building.js';
+import { BUILDINGS, GOODS, FOODS, goodName } from '../data.js';
+import { OUTPUT_CAP, cnt, missingInputs } from '../sim/building.js';
 import { S } from '../sim/settler.js';
 import { canDemolish, doomedBy } from '../sim/demolish.js';
 import { TICKS_PER_SECOND } from '../sim/world.js';
@@ -338,7 +338,11 @@ export class Hud {
     if (s.state === S.WORKING) return 'Working outside';
     if (s.state === S.INSIDE) {
       if (b.kind === 'military') return `Manned by ${b.garrison.length} of ${b.def.capacity} soldiers. The land around it is yours.`;
-      if (b.kind === 'convert') return b.workTimer > 0 ? 'Working' : (b.def.eats ? 'Waiting for food (bread, meat or fish)' : 'Waiting for materials');
+      if (b.kind === 'convert') {
+        if (b.workTimer > 0) return 'Working';
+        const short = missingInputs(b, FOODS).map((g) => (g === 'food' ? 'food (bread, meat or fish)' : goodName(g).toLowerCase()));
+        return short.length ? `Waiting for ${short.join(' and ')}` : 'Enough made for now, waiting until it is used';
+      }
       if (b.totalOut() >= OUTPUT_CAP) return 'Stock is full, waiting for carriers';
       return 'Resting';
     }

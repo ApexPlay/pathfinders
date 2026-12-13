@@ -1,5 +1,6 @@
 // Headless checks for the simulation. Run with:  node tests/sim.test.js
 // Exits with the number of failed checks (0 = all good).
+import { missingInputs } from '../js/sim/building.js';
 import { World, TICKS_PER_SECOND } from '../js/sim/world.js';
 import { makeSave, loadSave } from '../js/sim/save.js';
 import { demolish, canDemolish, doomedBy } from '../js/sim/demolish.js';
@@ -283,6 +284,17 @@ console.log('Hunter and gold');
   w.step();
   const hp = w.settlers.filter((s) => s.role === 'soldier' && s.player === 1).map((s) => s.hp).sort();
   check(hp.join() === '3,5' && w.hq().stockOut.gold === 0, 'one piece of gold makes one soldier tougher');
+}
+
+console.log('What a workshop is waiting for');
+{
+  const foods = ['bread', 'meat', 'fish'];
+  const smelter = { def: { input: { ore: 1, coal: 1 } }, stockIn: { ore: 1 } };
+  check(missingInputs(smelter, foods).join() === 'coal', 'a smelter with ore is short of coal');
+  const mine = { def: { input: {}, eats: true }, stockIn: {} };
+  check(missingInputs(mine, foods).join() === 'food', 'a mine with nothing to eat is short of food');
+  mine.stockIn.fish = 1;
+  check(missingInputs(mine, foods).length === 0, 'and fed, it is short of nothing');
 }
 
 console.log('Ore seams');

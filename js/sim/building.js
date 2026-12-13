@@ -9,6 +9,13 @@ export const cnt = (d, good) => d[good] || 0;
 export const add = (d, good, n) => { d[good] = (d[good] || 0) + n; };
 const sum = (d) => Object.values(d).reduce((a, b) => a + b, 0);
 
+/** The inputs a workshop is still short of, as goods ids; 'food' for a miner with nothing to eat. */
+export function missingInputs(b, foods) {
+  const short = Object.entries(b.def.input || {}).filter(([g, n]) => cnt(b.stockIn, g) < n).map(([g]) => g);
+  if (b.def.eats && !foods.some((g) => cnt(b.stockIn, g) > 0)) short.push('food');
+  return short;
+}
+
 export class Building {
   constructor(id, typeId, def, x, y, mapWidth) {
     this.id = id;
