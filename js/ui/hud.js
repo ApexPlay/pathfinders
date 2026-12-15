@@ -30,6 +30,9 @@ const WAIT_KINDS = [
   ['worker', 'no worker'],
   ['full', 'stock full'],
 ];
+const RATE_EVERY = 6;       // seconds between notes of what is in store
+const RATE_SAMPLES = 11;    // so a rate looks back about a minute
+const RATE_MIN_SECONDS = 30; // and says nothing until it has this much to go on
 const STUCK_SECONDS = 30; // a building is listed as waiting only after this long, game time
 const TAB_KEY = 'settlers-build-tab';
 const TAP_TIP_MS = 2500; // how long a tapped button keeps its cost on show
@@ -59,6 +62,8 @@ export class Hud {
     $('demolish').addEventListener('click', () => {
       if (this.selected) this.tapDemolish(this.selected);
     });
+    $('star').addEventListener('click', () => { if (this.selected) this.onCommand({ type: 'star', id: this.selected.id }); });
+    $('pausebtn').addEventListener('click', () => { if (this.selected) this.onCommand({ type: 'pause', id: this.selected.id }); });
     $('enemy').addEventListener('click', () => onShowEnemy());
     this.wanted = { soldier: 3, archer: 0 }; // who to send; ALL_OF_THEM means however many there are
     $('send').addEventListener('click', () => this.sendSelected());
@@ -377,7 +382,14 @@ export class Hud {
         btn.textContent = `${btn.dataset.group}: ${on ? 'stores' : 'refused'}`;
       }
     }
-    this.actions.hidden = kind === '' && !removable && !stocking;
+    const mineNow = !!b && !w.result && b.player === me && !b.demolished && b.id !== w.hqIds[me];
+    const pausable = mineNow && b.constructed && !!b.def.worker && !troopOf(b.def) && b.kind !== 'watch';
+    $('star').hidden = !mineNow;
+    $('star').textContent = mineNow && b.starred ? '\u2605 Priority' : '\u2606 Priority';
+    $('star').classList.toggle('on', mineNow && !!b.starred);
+    $('pausebtn').hidden = !pausable;
+    $('pausebtn').textContent = pausable && b.paused ? 'Resume' : 'Pause';
+    this.actions.hidden = kind === '' && !removable && !stocking && !mineNow;
     const button = $('demolish');
     button.hidden = !removable;
     const armed = removable && !!this.armed && this.armed.id === b.id;
@@ -547,13 +559,14 @@ export class Hud {
       if (content !== this.overviewHtml) { this.overviewHtml = content; $('overviewbody').innerHTML = content; }
     }
     const me = this.me;
+    this._sampleStock();
     const known = new Set(STOCK_GROUPS.flatMap(([, ids]) => ids));
     const groups = [...STOCK_GROUPS, ['Other', Object.keys(GOODS).filter((g) => !known.has(g))]];
     const goods = groups.map(([title, ids]) => {
       const shown = ids.filter((g) => g in GOODS && (w.stored(g, me) > 0 || (w.statsOf(me)[g] || 0) > 0 || ALWAYS_SHOWN.includes(g)));
       if (shown.length === 0) return '';
       const head = `<i>${title}</i>`;
-      const items = shown.map((g) => `<span class="it" data-tip="${goodName(g)}"><img src="${goodIcon(g)}" alt="${goodName(g)}">${w.stored(g, me)}</span>`);
+      const items = shown.map((g) => `<span class="it" data-tip="${goodName(g)}${this.rateText(g)}"><img src="${goodIcon(g)}" alt="${goodName(g)}">${w.stored(g, me)}</span>`);
       return `<span class="grp">${head}${items.join('')}</span>`;
     }).join('');
     this._updateWaiting();
@@ -563,7 +576,29 @@ export class Hud {
     const forge = percent === null ? '' : `<span class="sep"></span><span class="it" data-tip="Forging a tool"><img src="${pictureIcon('forge')}" alt="Forging a tool">${percent}%</span>`;
     const html = `${goods}${forge}<span class="sep"></span><span class="it" data-tip="Settlers: ${w.population(me)} of ${w.maxSettlers(me)}, ${w.idleCarriers(me).length} free"><img src="${pictureIcon('settler')}" alt="Settlers">${w.population(me)}/${w.maxSettlers(me)} <small>(${w.idleCarriers(me).length} free)</small></span><span class="sep"></span>${clock}`;
     if (html !== this.stockHtml) { this.stockHtml = html; this.stock.innerHTML = html; } // leave it alone when nothing changed, so a tip stays put
+    this.info.classList.toggle('card', !!this.selected);
     this.info.textContent = this.selected ? this.describe(this.selected) : this.hint();
+  }
+
+  /** Notes what is in store every few seconds, to tell how fast each good is rising or falling. */
+  _sampleStock() {
+    const w = this.world;
+    if (this.rateWorld !== w) { this.rateWorld = w; this.samples = []; }
+    const last = this.samples[this.samples.length - 1];
+    if (last && w.tick - last.tick < RATE_EVERY * TICKS_PER_SECOND) return;
+    const stored = {};
+    for (const g of Object.keys(GOODS)) stored[g] = w.stored(g, this.me);
+    this.samples.push({ tick: w.tick, stored });
+    if (this.samples.length > RATE_SAMPLES) this.samples.shift();
+  }
+
+  /** ', +3/min' or ', -2/min': the change in store over the last minute or so, once there is enough to go on. */
+  rateText(g) {
+    const first = this.samples[0];
+    const last = this.samples[this.samples.length - 1];
+    if (!first || !last || last.tick - first.tick < RATE_MIN_SECONDS * TICKS_PER_SECOND) return '';
+    const perMinute = Math.round(((last.stored[g] - first.stored[g]) * 60 * TICKS_PER_SECOND) / (last.tick - first.tick));
+    return `, ${perMinute > 0 ? '+' : ''}${perMinute}/min`;
   }
 
   /** Why a finished building of yours isn't producing, or '' when it is fine. */
@@ -679,10 +714,12 @@ export class Hud {
       if (list(b.stockIn)) lines.push(`Waiting to use: ${list(b.stockIn)}`);
       if (list(b.stockOut)) lines.push(`Ready for pickup: ${list(b.stockOut)}`);
     }
+    if (b.starred && b.player === this.me) lines.push('Marked as a priority: it gets materials, workers and tools first.');
     return lines.join('\n');
   }
 
   workerStatus(b) {
+    if (b.paused) return 'Paused. It takes nothing in and makes nothing. Tap Resume to start it again.';
     if (b.kind === 'housing') return `Room for ${b.def.housing} more settlers.`;
     if (b.workerId === -1 && b.noTool && b.needs === 'archer') return 'Needs a trained archer. Archers come from an Archery Range (2 planks + bread).';
     if (b.workerId === -1 && b.noTool && b.needs === 'soldier') return 'Needs a trained soldier. Soldiers come from a Barracks (sword + bread).';

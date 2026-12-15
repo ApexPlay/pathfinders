@@ -22,7 +22,7 @@ import { Settler, S } from './settler.js';
 import { runDispatcher } from './dispatcher.js';
 import { sitePriority } from './priority.js';
 import { Wear, FAINT } from './wear.js';
-import { demolish, claimsLand } from './demolish.js';
+import { demolish, claimsLand, cancelDeliveries, releaseWorker, returnTool } from './demolish.js';
 import { updateEnemyTown } from './enemy.js';
 import { placeEnemy, updateMilitary, heal, woundedNear, attack, reinforce, arrive, retire, returnToPost, DEFENDER_HP, ARCHER_HP, MILITIA } from './military.js';
 
@@ -268,10 +268,35 @@ export class World {
       else if (c.type === 'attack') err = attack(this, c.target, { soldier: c.soldiers ?? c.count, archer: c.archers }, player);
       else if (c.type === 'demolish') err = demolish(this, c.id, player);
       else if (c.type === 'reinforce') err = reinforce(this, c.id, player);
+      else if (c.type === 'pause') err = this.setPaused(c.id, player);
+      else if (c.type === 'star') err = this.toggleStar(c.id, player);
       else if (c.type === 'storefilter') err = this.setStoreFilter(c.id, c.group, !!c.on, player);
       if (err) this.say(player, err);
     }
     this.commands.length = 0;
+  }
+
+  /** Switches one of your workplaces off or on again. A paused one gives its worker and tool back. */
+  setPaused(id, player) {
+    const b = this.buildings[id];
+    if (!b || b.player !== player || b.demolished || b.razed || !b.constructed || !b.def.worker || troopOf(b.def) || b.kind === 'watch') return "Can't pause that";
+    if (!b.paused) {
+      cancelDeliveries(this, b);
+      returnTool(this, b);
+      releaseWorker(this, b);
+      b.noTool = false;
+    }
+    b.paused = !b.paused;
+    this.buildingsVersion++;
+    return '';
+  }
+
+  /** Marks one of your buildings as a priority, or takes the mark off. */
+  toggleStar(id, player) {
+    const b = this.buildings[id];
+    if (!b || b.player !== player || b.demolished || b.razed || this.isHq(b)) return "Can't mark that";
+    b.starred = !b.starred;
+    return '';
   }
 
   /** Tells a Storage to take, or stop taking, every good in one group (see STORE_GROUPS). */

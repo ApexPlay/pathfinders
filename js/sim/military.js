@@ -18,7 +18,7 @@ import { S } from './settler.js';
 import { add, cnt } from './building.js';
 import { troopOf } from '../data.js';
 import { FIRST_BUILD, stockEnemy, raidTarget, raidGap, levelOf } from './enemy.js';
-import { remove, cancelDeliveries, releaseWorker } from './demolish.js';
+import { remove, cancelDeliveries, releaseWorker, returnTool } from './demolish.js';
 
 export const DEFENDER_HP = 4;
 export const ATTACKER_HP = 3;
@@ -678,7 +678,10 @@ function takeOverLand(world, from, to, tower) {
     const cells = b.def.onMountain ? [b.door] : [b.cell, b.door];
     if (!cells.some((c) => world.territory.ownerAt(c % world.map.width, Math.floor(c / world.map.width)) === to)) continue;
     cancelDeliveries(world, b);
+    returnTool(world, b);
     releaseWorker(world, b);
+    b.starred = false;
+    b.paused = false;
     b.player = to;
     b.noTool = false;
     b.needs = '';

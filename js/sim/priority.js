@@ -10,6 +10,7 @@ import { FOODS, TOOLS, recipesOf, troopOf } from '../data.js';
 const TOWERS = 210;
 const ARMY = 200;
 const EXTRA = 10; // nothing is waiting for it
+export const STAR_BONUS = 100; // a building its owner has starred goes ahead of the rest
 
 const LOW_PLANKS = 6;
 const LOW_STONE = 10;
@@ -60,7 +61,7 @@ export function sitePriority(world, player, { working = false } = {}) {
     return EXTRA;
   };
 
-  return (b) => {
+  const base = (b) => {
     if (troopOf(b.def)) return TOWERS;
     const outputs = outputsOf(b.def);
     if (outputs.some((g) => ARMY_GOODS.includes(g))) return ARMY;
@@ -68,4 +69,5 @@ export function sitePriority(world, player, { working = false } = {}) {
     if (b.kind === 'plant') return staffed.some((d) => d.kind === 'plant') ? EXTRA : 55;
     return Math.max(EXTRA, ...outputs.map(wanted));
   };
+  return (b) => base(b) + (b.starred ? STAR_BONUS : 0);
 }

@@ -15,6 +15,7 @@ import { S, Settler, STEP_TICKS } from '../js/sim/settler.js';
 import { BUILDINGS, CAPACITY } from '../js/data.js';
 import { Wear, TREAD, MAX_WEAR, FADE_TICKS, FAINT, TRAIL, TRAIL_WEAR, FAINT_WEAR, SHADES } from '../js/sim/wear.js';
 
+import { sitePriority, STAR_BONUS } from '../js/sim/priority.js';
 import { attack, spareHorses, retire, ATTACKER_HP, ARCHER_HP, MOUNT_HP, BOW_RANGE } from '../js/sim/military.js';
 
 const ticks = (seconds) => seconds * TICKS_PER_SECOND;
@@ -1017,6 +1018,37 @@ section('Military');
       check(hut.player === 1 && !hut.demolished && hut.stockIn.plank === 2, 'a building on the captured land is yours, goods kept');
       check(c.buildings.filter((b) => b.player === 2 && b.kind === 'military').length === 1, 'the enemy keeps the other tower');
     }
+  }
+
+  // pausing and starring buildings
+  {
+    const t = new World(20261212);
+    const spot = findSpot(t, 'woodcutter');
+    t.place('woodcutter', spot[0], spot[1]);
+    const wc = t.buildings.find((b) => b.typeId === 'woodcutter');
+    for (let i = 0; i < ticks(180) && !(wc.constructed && wc.workerId >= 0); i++) t.step();
+    check(wc.constructed && wc.workerId >= 0, 'a woodcutter is built and staffed');
+    const tools = () => (t.hq().stockOut.iron_tool || 0) + (t.hq().stockOut.copper_tool || 0);
+    const before = tools();
+    t.queue({ type: 'pause', id: wc.id });
+    t.step();
+    check(wc.paused && wc.workerId === -1 && !wc.needsWorker(), 'pausing frees the worker and asks for no new one');
+    check(tools() === before + 1, 'the paused worker gave the tool back');
+    for (let i = 0; i < ticks(30); i++) t.step();
+    check(wc.workerId === -1, 'a paused building stays empty');
+    t.queue({ type: 'pause', id: wc.id });
+    for (let i = 0; i < ticks(60); i++) t.step();
+    check(!wc.paused && wc.workerId >= 0, 'resuming brings a worker back');
+    check(t.setPaused(t.hqIds[1], 1) === "Can't pause that", 'the headquarters cannot be paused');
+    check(t.setPaused(wc.id, 2) === "Can't pause that", 'you cannot pause the enemy\'s buildings');
+    const rank = sitePriority(t, 1);
+    const plain = rank(wc);
+    t.queue({ type: 'star', id: wc.id });
+    t.step();
+    check(wc.starred && sitePriority(t, 1)(wc) === plain + STAR_BONUS, 'a starred building ranks 100 higher');
+    t.queue({ type: 'star', id: wc.id });
+    t.step();
+    check(!wc.starred, 'the star comes off again');
   }
 
   // too few soldiers lose

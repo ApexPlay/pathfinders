@@ -149,6 +149,12 @@ export function cancelDeliveries(world, b) {
   }
 }
 
+/** The building's worker hands their tool back to the headquarters. */
+export function returnTool(world, b) {
+  const s = b.workerId >= 0 ? world.settlers[b.workerId] : null;
+  if (s && s.tool) { add(world.hq(b.player).stockOut, s.tool, 1); s.tool = ''; }
+}
+
 /** The building's worker goes back to being a carrier, where they stand. */
 export function releaseWorker(world, b) {
   if (b.workerId >= 0) {
