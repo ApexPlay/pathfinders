@@ -6,6 +6,7 @@ import { makeSave, loadSave, saveStatus } from './sim/save.js';
 import { Hud } from './ui/hud.js';
 import { Menu } from './ui/menu.js';
 import { startAwake } from './ui/awake.js';
+import { Threats } from './ui/threats.js';
 import { Match, SEND_EVERY } from './net/match.js';
 import { matchLog } from './net/log.js';
 import { View2D } from './view/view2d.js';
@@ -133,6 +134,7 @@ function endMatch(notice) {
 }
 
 let view = null;
+let threats = null;
 
 const randomSeed = () => crypto.getRandomValues(new Uint32Array(1))[0];
 const randomWorld = (hard = false) => new World(randomSeed(), { hard });
@@ -228,6 +230,7 @@ function frame(now) {
     else if (match.behind > 2 * TICKS_PER_SECOND) hud.showMessage('Catching up…');
   }
   hud.update(dt);
+  if (threats) threats.update(world, hud.me);
   ui.marked = hud.marked;
   ui.waiting = hud.waiting;
   if (ui.selectedId >= 0 && world.buildings[ui.selectedId].demolished) ui.selectedId = -1;
@@ -236,6 +239,7 @@ function frame(now) {
 
 async function boot() {
   view = new View2D(document.getElementById('game'), callbacks, document.getElementById('minimap'));
+  threats = new Threats(document.getElementById('threats'), view, (x, y) => view.centerOnCell(x, y));
   const solo = loadOrNew();
   saved = solo.saved;
   start(solo.world);

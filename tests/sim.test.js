@@ -16,6 +16,7 @@ import { BUILDINGS, CAPACITY } from '../js/data.js';
 import { Wear, TREAD, MAX_WEAR, FADE_TICKS, FAINT, TRAIL, TRAIL_WEAR, FAINT_WEAR, SHADES } from '../js/sim/wear.js';
 
 import { sitePriority, STAR_BONUS } from '../js/sim/priority.js';
+import { attackPoints, arrowFor } from '../js/ui/threats.js';
 import { attack, spareHorses, retire, ATTACKER_HP, ARCHER_HP, MOUNT_HP, BOW_RANGE } from '../js/sim/military.js';
 
 const ticks = (seconds) => seconds * TICKS_PER_SECOND;
@@ -1049,6 +1050,30 @@ section('Military');
     t.queue({ type: 'star', id: wc.id });
     t.step();
     check(!wc.starred, 'the star comes off again');
+  }
+
+  // arrows for attacks you can't see
+  {
+    const a = new World(20261212);
+    const hq = a.hq();
+    const mk = (player, state, target) => {
+      const s = a._spawn(hq.door, player);
+      s.role = 'soldier'; s.home = -1; s.state = state; s.target = target;
+      return s;
+    };
+    check(attackPoints(a, 1).length === 0, 'no attack, no arrow');
+    mk(2, S.ATTACKING, hq.id); mk(2, S.FIGHTING, hq.id);
+    const pts = attackPoints(a, 1);
+    check(pts.length === 1 && pts[0].n === 2 && pts[0].x === hq.x, 'two soldiers on one building make one arrow');
+    mk(1, S.ATTACKING, a.hqIds[2]);
+    check(attackPoints(a, 1).length === 1, 'your own soldiers marching out are not a threat');
+    check(attackPoints(a, 2).length === 1 && attackPoints(a, 2)[0].x === a.buildings[a.hqIds[2]].x, 'the enemy sees your attack on its stronghold');
+    const box = { l: 0, t: 60, r: 1000, b: 700 };
+    check(arrowFor(500, 300, box) === null, 'a fight on screen gets no arrow');
+    const east = arrowFor(3000, 380, box);
+    check(east && east.x < 1000 && east.x > 900 && Math.abs(east.angle) < 0.1, 'an attack to the east points east from the right edge');
+    const north = arrowFor(500, -2000, box);
+    check(north && north.y >= 60 && north.y < 120 && Math.abs(north.angle + Math.PI / 2) < 0.1, 'an attack to the north points up from the top edge');
   }
 
   // too few soldiers lose
