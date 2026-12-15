@@ -1076,6 +1076,41 @@ section('Military');
     check(north && north.y >= 60 && north.y < 120 && Math.abs(north.angle + Math.PI / 2) < 0.1, 'an attack to the north points up from the top edge');
   }
 
+  // placement says whether the building's spot or its doorway is the problem
+  {
+    const f = new World(20261212);
+    const hq = f.hq();
+    // a woodcutter right on the edge of your land: the spot is yours but the doorway is not
+    let edge = null;
+    for (let y = 0; y < f.map.height && !edge; y++) {
+      for (let x = 0; x < f.map.width && !edge; x++) {
+        const [a, d] = f.footprint('woodcutter', x, y, 1);
+        if (a.fails.length === 0 && d.fails.length === 1 && d.fails[0] === 'territory') edge = [x, y];
+      }
+    }
+    check(!!edge, 'found a spot whose doorway is outside the border');
+    if (edge) {
+      const [spot, door] = f.footprint('woodcutter', edge[0], edge[1], 1);
+      check(spot.fails.length === 0 && door.fails.includes('territory'), 'the footprint blames the doorway, not the spot');
+      check(f.canPlace('woodcutter', edge[0], edge[1], 1).startsWith('The doorway is outside your territory'), 'the message names the doorway');
+    }
+    const [s0, d0] = f.footprint('woodcutter', hq.x, hq.y, 1);
+    check(s0.fails.includes('occupied') && d0.fails.includes('occupied'), 'on the headquarters both cells are in the way');
+    check(f.canPlace('woodcutter', hq.x, hq.y, 1) === 'Something is in the way', 'one problem on both cells is said once, plainly');
+    // a mine: the mountain cell is fine, only the doorway is at fault
+    let mine = null;
+    for (let y = 0; y < f.map.height && !mine; y++) {
+      for (let x = 0; x < f.map.width && !mine; x++) {
+        const msg = f.canPlace('coal_mine', x, y, 1);
+        if (msg.includes('doorway')) mine = [x, y, msg];
+      }
+    }
+    if (mine) {
+      const [ms, md] = f.footprint('coal_mine', mine[0], mine[1], 1);
+      check(ms.fails.length === 0 && md.fails.length > 0, 'a mine refused for its doorway has a clear mountain cell');
+    }
+  }
+
   // too few soldiers lose
   const l = new World(20261212);
   const lt = l.buildings.filter((b) => b.player === 2 && b.kind === 'military')[0];

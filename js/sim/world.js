@@ -37,6 +37,20 @@ export const WATERED_GROWTH = 0.7; // of the usual time, for a field near water
 export const COOP_SIZE = 81; // three towns need a bigger island
 export const SPARE_TOOL_TICKS = 1200; // with no tool anywhere, the headquarters forges one in 2 minutes
 
+// what is wrong with a cell, said of the building's own spot and of its doorway
+const FIT_TEXT = {
+  terrain: 'Needs flat, dry land',
+  occupied: 'Something is in the way',
+  blocked: 'Trees, rocks or fields are in the way',
+  territory: 'Outside your territory',
+};
+const DOOR_TEXT = {
+  terrain: 'The doorway needs flat, dry land',
+  occupied: 'Something is in front of the doorway',
+  blocked: 'Trees, rocks or fields are blocking the doorway',
+  territory: 'The doorway is outside your territory',
+};
+
 export class World {
   /**
    * Three ways to play: you against the computer (player 2); `versus`, two people (1 and 2)
@@ -311,6 +325,32 @@ export class World {
     return '';
   }
 
+  /**
+   * How each of the two cells a building takes holds up: the one you tap and its doorway, diagonally
+   * down and right. A cell lists what is wrong with it: 'terrain', 'occupied', 'blocked' (trees,
+   * rocks or fields) and 'territory', or for a mine's mountain cell 'mountain' and 'seam'.
+   */
+  footprint(typeId, x, y, player = 1) {
+    const def = BUILDINGS[typeId];
+    const m = this.map;
+    const cells = [{ x, y, door: false, fails: [] }, { x: x + 1, y: y + 1, door: true, fails: [] }];
+    if (!def) return cells;
+    for (const c of cells) {
+      if (def.onMountain && !c.door) {
+        // a mine sits on the mountain itself, so this cell is judged by what it stands on
+        if (!(m.inBounds(c.x, c.y) && m.terrain[m.idx(c.x, c.y)] === MOUNTAIN)) c.fails.push('mountain');
+        else if (def.deposit && m.deposits[m.idx(c.x, c.y)] !== def.deposit) c.fails.push('seam');
+        continue;
+      }
+      if (!m.inBounds(c.x, c.y) || !m.isGrass(c.x, c.y)) { c.fails.push('terrain'); continue; }
+      const i = m.idx(c.x, c.y);
+      if (this.occupancy.has(i) || this.reserved.has(i)) c.fails.push('occupied');
+      if (m.trees[i] > 0 || m.rocks[i] > 0 || m.fields[i] > 0 || m.plants[i] === APPLE) c.fails.push('blocked');
+      if (this.territory.ownerAt(c.x, c.y) !== player) c.fails.push('territory');
+    }
+    return cells;
+  }
+
   /** Returns '' when the building fits there, otherwise the reason it doesn't. */
   canPlace(typeId, x, y, player = 1) {
     const def = BUILDINGS[typeId];
@@ -318,14 +358,14 @@ export class World {
     const m = this.map;
     if (def.onMountain && !(m.inBounds(x, y) && m.terrain[m.idx(x, y)] === MOUNTAIN)) return 'Mines go on the mountainside';
     if (def.deposit && m.deposits[m.idx(x, y)] !== def.deposit) return `Build on ${def.seam}`;
-    for (const [cx, cy] of [[x, y], [x + 1, y + 1]]) {
-      if (def.onMountain && cx === x) continue;
-      if (!m.isGrass(cx, cy)) return 'Needs flat, dry land';
-      const i = m.idx(cx, cy);
-      if (this.occupancy.has(i) || this.reserved.has(i)) return 'Something is in the way';
-      if (m.trees[i] > 0 || m.rocks[i] > 0 || m.fields[i] > 0 || m.plants[i] === APPLE) return 'Trees, rocks or fields are in the way';
-      if (this.territory.ownerAt(cx, cy) !== player) return 'Outside your territory';
+    const [spot, door] = this.footprint(typeId, x, y, player);
+    const said = [];
+    for (const code of ['terrain', 'occupied', 'blocked', 'territory']) {
+      // a problem with the doorway alone says so, so it isn't taken for one with the building
+      if (spot.fails.includes(code)) said.push(FIT_TEXT[code]);
+      else if (door.fails.includes(code)) said.push(DOOR_TEXT[code]);
     }
+    if (said.length) return said.join('. ');
     if (def.onRiver && !this._riverBy(x, y).length) return 'Goes on a river bank';
     const cell = m.idx(x, y);
     for (const s of this.settlers) {

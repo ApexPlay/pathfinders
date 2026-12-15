@@ -361,10 +361,18 @@ export class Renderer {
     const p = toWorld(c.x, c.y);
     let color = ui.buildMode === 'demolish' ? 'rgba(255,90,77,0.9)' : 'rgba(255,255,255,0.5)';
     if (BUILDINGS[ui.buildMode]) {
-      const ok = this.world.canPlace(ui.buildMode, c.x, c.y, this.world.viewer) === '';
-      color = ok ? 'rgba(102,255,102,0.9)' : 'rgba(255,90,77,0.9)';
-      const door = toWorld(c.x + 1, c.y + 1);
-      art.poly(ctx, diamond(door.x, door.y, 0.6), ok ? 'rgba(102,255,102,0.25)' : 'rgba(255,90,77,0.25)');
+      // the two cells a building takes are judged on their own: the spot you tap and its doorway
+      const [spot, door] = this.world.footprint(ui.buildMode, c.x, c.y, this.world.viewer);
+      const other = this.world.canPlace(ui.buildMode, c.x, c.y, this.world.viewer) !== ''; // something besides the cells
+      const spotOk = spot.fails.length === 0 && !(other && door.fails.length === 0);
+      const doorOk = door.fails.length === 0;
+      const GOOD = 'rgba(102,255,102,0.9)';
+      const BAD = 'rgba(255,90,77,0.9)';
+      color = spotOk ? GOOD : BAD;
+      art.poly(ctx, diamond(p.x, p.y, 0.6), spotOk ? 'rgba(102,255,102,0.18)' : 'rgba(255,90,77,0.22)');
+      const dp = toWorld(c.x + 1, c.y + 1);
+      art.poly(ctx, diamond(dp.x, dp.y, 0.6), doorOk ? 'rgba(102,255,102,0.3)' : 'rgba(255,90,77,0.35)');
+      art.outline(ctx, diamond(dp.x, dp.y, 0.6), doorOk ? GOOD : BAD, 1.5);
       const radius = BUILDINGS[ui.buildMode].radius || BUILDINGS[ui.buildMode].range || 0;
       if (radius > 0) {
         ctx.strokeStyle = 'rgba(255,255,255,0.35)';
