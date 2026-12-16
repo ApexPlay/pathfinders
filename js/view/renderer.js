@@ -136,6 +136,7 @@ export class Renderer {
     const W = map.width;
     this._drawFields(ctx, view, time);
     this._drawCursor(ctx, ui);
+    this._drawOrdered(ctx);
 
     const items = [];
     // trees and stones shudder as the blows land
@@ -353,6 +354,18 @@ export class Renderer {
       const p = toWorld(x, y);
       if (p.x < view.x0 || p.x > view.x1 || p.y < view.y0 || p.y > view.y1) continue;
       art.drawField(this.ctx, p.x, p.y, map.fields[i], x, y, time);
+    }
+  }
+
+  /** Buildings ordered while the game is paused: they go up when it runs again. */
+  _drawOrdered(ctx) {
+    for (const o of this.world.commands) {
+      if (o.type !== 'place' || (o.player || 1) !== this.world.viewer) continue;
+      for (const [x, y, size] of [[o.x, o.y, 1], [o.x + 1, o.y + 1, 0.6]]) {
+        const p = toWorld(x, y);
+        art.poly(ctx, diamond(p.x, p.y, size), 'rgba(255,255,255,0.22)');
+        art.outline(ctx, diamond(p.x, p.y, size), 'rgba(255,255,255,0.9)', 2);
+      }
     }
   }
 

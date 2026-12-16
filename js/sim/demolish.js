@@ -110,10 +110,26 @@ export function demolish(world, id, player = 1) {
   return '';
 }
 
+/** Removes the fields round a farm that is going, except those another farm still works. */
+function clearFields(world, farm) {
+  const m = world.map;
+  const within = (f, x, y) => (x - f.x) ** 2 + (y - f.y) ** 2 <= f.def.radius ** 2;
+  const others = world.buildings.filter((f) => f !== farm && f.kind === 'farm' && !f.demolished && !f.razed);
+  for (let i = 0; i < m.fields.length; i++) {
+    const x = i % m.width;
+    const y = (i / m.width) | 0;
+    if (!m.fields[i] || !within(farm, x, y) || others.some((f) => within(f, x, y))) continue;
+    m.fields[i] = 0;
+    world.fieldTimers.delete(i);
+  }
+  m.version++;
+}
+
 /** Takes a building out of the game. It keeps its slot, since ids are array positions. */
 export function remove(world, b) {
   cancelDeliveries(world, b);
   releaseWorker(world, b);
+  if (b.kind === 'farm') clearFields(world, b);
   b.demolished = true;
   b.constructed = false;
   b.claimed = false;

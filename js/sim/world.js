@@ -27,6 +27,7 @@ import { updateEnemyTown } from './enemy.js';
 import { placeEnemy, updateMilitary, heal, woundedNear, attack, reinforce, arrive, retire, returnToPost, DEFENDER_HP, ARCHER_HP, MILITIA } from './military.js';
 
 export const TICKS_PER_SECOND = 10;
+const CUT_OFF_TICKS = 300; // how long carriers leave a building alone after one could not get there
 const START_CARRIERS = 10;
 const BASE_SETTLERS = 40; // the cap before any House is built; each finished House adds its `housing`
 const FREE_SETTLERS = 14; // beyond this, every new settler eats one food
@@ -787,6 +788,7 @@ export class World {
 
   _sendWorkerOut(b) {
     const found = this._findWorkTarget(b);
+    b.empty = !found && ['tree', 'rock', 'game', 'fish'].includes(b.def.resource);
     if (!found) {
       b.cooldown = 30;
       return;
@@ -949,6 +951,11 @@ export class World {
     const src = this.buildings[s.jobFrom];
     const dst = this.buildings[s.jobTo];
     const p = this.paths.find(s.cell, dst.door);
+    if (p === null) {
+      const hq = this.hq(s.player);
+      const stuck = dst !== hq && this.paths.find(hq.door, dst.door) === null ? dst : src;
+      if (stuck !== hq) stuck.cutOff = this.tick + CUT_OFF_TICKS;
+    }
     const load = [];
     for (const good of s.jobGoods) {
       add(src.reservedOut, good, -1);

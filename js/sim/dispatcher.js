@@ -24,7 +24,7 @@ function dispatch(world, player) {
   if (idle.length === 0) return;
   const turn = (b) => (b.constructed ? b.served : -1);
   const priority = sitePriority(world, player);
-  const open = world.buildings.filter((b) => b.player === player && !b.demolished && !(b.isStorage && b.constructed));
+  const open = world.buildings.filter((b) => b.player === player && !b.demolished && b.cutOff <= world.tick && !(b.isStorage && b.constructed));
   const rank = new Map(open.filter((b) => !b.constructed).map((b) => [b, priority(b)]));
   let asking = open
     .sort((p, q) => turn(p) - turn(q) || (rank.get(q) || 0) - (rank.get(p) || 0))
@@ -42,7 +42,7 @@ function dispatch(world, player) {
     });
   }
   if (idle.length === 0) return;
-  const sources = world.buildings.filter((b) => b.player === player && !b.isStorage);
+  const sources = world.buildings.filter((b) => b.player === player && !b.isStorage && b.cutOff <= world.tick);
   // with animals free, the biggest piles go first, so their room gets used
   if (idle.some((s) => s.mount)) sources.sort((p, q) => waiting(q) - waiting(p));
   for (const b of sources) {
@@ -140,7 +140,7 @@ function nearestSource(world, good, dest, fromStorage) {
   let best = null;
   let bestD = Infinity;
   for (const b of world.buildings) {
-    if (b === dest || b.player !== dest.player || b.availableOut(good) <= 0) continue;
+    if (b === dest || b.player !== dest.player || b.availableOut(good) <= 0 || b.cutOff > world.tick) continue;
     if ((b.isStorage && !world.isHq(b)) !== fromStorage) continue;
     const d = world.dist2(b.door, dest.door);
     if (d < bestD) {

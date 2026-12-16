@@ -1729,6 +1729,38 @@ section('Bug fixes');
   check(loaded.buildings.length === w.buildings.length, 'an order given while paused survives a reload');
 }
 
+section('Farms, gatherers and cut-off buildings');
+{
+  const w = new World(1);
+  const b = w._addBuilding('farm', w.hq().cell + 3);
+  b.constructed = true;
+  const field = w.map.idx(b.x, b.y + 3);
+  w.map.fields[field] = 1;
+  w.fieldTimers.set(field, 100);
+  demolish(w, b.id);
+  check(w.map.fields[field] === 0 && !w.fieldTimers.has(field), 'a demolished farm takes its fields with it');
+}
+{
+  const w = new World(1);
+  w.map.trees.fill(0);
+  const b = w._addBuilding('woodcutter', w.hq().cell + 3);
+  b.constructed = true;
+  b.workerId = w._spawn(b.door).id;
+  w._sendWorkerOut(b);
+  check(b.empty, 'a woodcutter with no trees in reach knows it has run out');
+}
+{
+  const w = new World(1);
+  const b = w._addBuilding('sawmill', w.hq().cell + 3);
+  b.constructed = true;
+  const s = w._spawn(w.hq().door);
+  Object.assign(s, { jobFrom: w.hqId, jobTo: b.id, jobGoods: ['log'], state: S.TO_PICKUP });
+  const find = w.paths.find.bind(w.paths);
+  w.paths.find = (from, to) => (to === b.door ? null : find(from, to));
+  w._pickUp(s);
+  check(b.cutOff > w.tick, 'a building a carrier cannot reach is flagged');
+}
+
 section('Horses and camels');
 {
   const walk = (mount) => {

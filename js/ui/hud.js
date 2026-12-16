@@ -29,6 +29,8 @@ const WAIT_KINDS = [
   ['tool', 'no tool'],
   ['worker', 'no worker'],
   ['full', 'stock full'],
+  ['empty', 'nothing left nearby'],
+  ['cutoff', "can't be reached"],
 ];
 const RATE_EVERY = 6;       // seconds between notes of what is in store
 const RATE_SAMPLES = 11;    // so a rate looks back about a minute
@@ -39,6 +41,8 @@ const TAP_TIP_MS = 2500; // how long a tapped button keeps its cost on show
 const CONFIRM_SECONDS = 3; // how long a first demolish tap waits for the second
 const HOLD_MS = 450; // press this long on a touch screen to read a button instead of choosing it
 const $ = (id) => document.getElementById(id);
+const foodNames = FOODS.map((g) => goodName(g).toLowerCase());
+const foodText = `food (${foodNames.slice(0, -1).join(', ')} or ${foodNames.at(-1)})`;
 const costText = (def) => Object.entries(def.cost).map(([g, n]) => `${n} ${goodName(g).toLowerCase()}`).join(', ');
 
 export class Hud {
@@ -611,12 +615,14 @@ export class Hud {
     if (text.startsWith('Needs a') || text.startsWith('Waiting for a free')) return 'worker';
     if (text.startsWith('Waiting for')) return 'materials';
     if (text.startsWith('Stock is full')) return 'full';
+    if (text.endsWith('left nearby')) return 'empty';
+    if (text.startsWith("Carriers can't")) return 'cutoff';
     return '';
   }
 
   /** Lists the waiting buildings, grouped by reason, on the amber button and as rings on the map. */
   _updateWaiting() {
-    const byKind = { materials: [], tool: [], worker: [], full: [] };
+    const byKind = { materials: [], tool: [], worker: [], full: [], empty: [], cutoff: [] };
     const w = this.world;
     // when each building started waiting; it starts again from zero once the wait ends
     if (this.waitWorld !== w) { this.waitWorld = w; this.waitSince = new Map(); }
@@ -720,6 +726,7 @@ export class Hud {
 
   workerStatus(b) {
     if (b.paused) return 'Paused. It takes nothing in and makes nothing. Tap Resume to start it again.';
+    if (b.cutOff > this.world.tick) return "Carriers can't reach this. Clear a way to its door.";
     if (b.kind === 'housing') return `Room for ${b.def.housing} more settlers.`;
     if (b.workerId === -1 && b.noTool && b.needs === 'archer') return 'Needs a trained archer. Archers come from an Archery Range (2 planks + bread).';
     if (b.workerId === -1 && b.noTool && b.needs === 'soldier') return 'Needs a trained soldier. Soldiers come from a Barracks (sword + bread).';
@@ -738,12 +745,13 @@ export class Hud {
       if (b.kind === 'convert') {
         if (b.workTimer > 0) return 'Working';
         const wanted = recipesOf(b.def).map((r) => missingInputs(b, FOODS, r.input)
-          .map((g) => (g === 'food' ? 'food (bread, meat, fish or fruit)' : goodName(g).toLowerCase())).join(' and '));
+          .map((g) => (g === 'food' ? foodText : goodName(g).toLowerCase())).join(' and '));
         // an empty entry is a recipe with everything in, so it is the limit holding it back
         if (b.def.effect === 'heal' && wanted.every((x) => !x)) return 'Nobody nearby is wounded';
         return wanted.every(Boolean) ? `Waiting for ${wanted.join(', or ')}` : 'Enough made for now, waiting until it is used';
       }
       if (b.totalOut() >= OUTPUT_CAP) return 'Stock is full, waiting for carriers';
+      if (b.empty) return `No ${{ tree: 'trees', rock: 'rocks', game: 'animals', fish: 'fish' }[b.def.resource]} left nearby`;
       return 'Resting';
     }
     return 'Worker is out';

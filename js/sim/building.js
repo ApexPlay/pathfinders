@@ -43,6 +43,8 @@ export class Building {
     this.served = 0;       // tick a delivery was last sent here; workshops take turns
     this.targetCell = -1;
     this.claimed = false;
+    this.empty = false;    // a gatherer that found nothing in reach last time it looked
+    this.cutOff = 0;       // until this tick, carriers leave it alone: one could not get there
     this.claimSeq = 0;     // when it claimed its land; 0 for what stood there from the start
     this.noTool = false;   // finished, but waiting for a tool (or a soldier) from the headquarters
     this.needs = '';       // which one: 'tool' or 'soldier'
