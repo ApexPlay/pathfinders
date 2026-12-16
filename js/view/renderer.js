@@ -12,7 +12,7 @@ import { TILE_W, TILE_H, toWorld, diamond } from './iso.js';
 import { Paths } from './paths.js';
 import { Ground, DEEP_WATER } from './ground.js';
 import * as art from './art.js';
-import { sprite, stamp } from './sprites.js';
+import { sprite, stamp, setFar } from './sprites.js';
 import { drawDaylight } from './daylight.js';
 
 const BORDER_C = [0.86, 0.18, 0.14];
@@ -34,6 +34,7 @@ function postBody(c, color = BORDER_C) {
   art.outline(c, [[-3.4, 0], [-3, -7.6], [0, -9.8], [3, -7.6], [3.4, 0], [0, 1.4]], 'rgba(40,36,30,0.6)', 0.8);
 }
 
+const FAR = 0.7;     // zoomed out past this, what is too small to see is left out or held still
 const PEOPLE = 0.85; // about 24 tall, half the height of a small building
 const ANIMALS = 0.72;
 const DUST_SECONDS = 0.9;
@@ -128,6 +129,9 @@ export class Renderer {
     const halfH = this.canvas.height / 2 / s;
     const view = { x0: cam.x - halfW - 90, x1: cam.x + halfW + 90, y0: cam.y - halfH - 90, y1: cam.y + halfH + 90 };
 
+    const far = cam.zoom < FAR;
+    setFar(s < 0.95);
+    this.ground.still = far;
     this.ground.scale = s > 1.3 ? 2 : 1; // sharp chunks only when zoomed in enough to need them
     this.ground.draw(ctx, view, time);
     this.paths.draw(ctx);
@@ -155,7 +159,7 @@ export class Renderer {
       items.push([x + y, map.trees[i] > 0 ? TREE : ROCK, i, p.x, p.y]);
     }
     for (let i = 0; i < map.plants.length; i++) {
-      if (!map.plants[i] && !map.decor[i]) continue;
+      if (!map.plants[i] && (far || !map.decor[i])) continue;
       const x = i % W;
       const y = (i / W) | 0;
       const p = toWorld(x, y);
@@ -194,8 +198,8 @@ export class Renderer {
     for (const it of items) {
       switch (it[1]) {
         case TREE:
-          art.drawTree(ctx, it[3] + (struck.has(it[2]) ? Math.sin(time * 55) * 2.4 : 0), it[4], map.trees[it[2]], it[2] % W, (it[2] / W) | 0, time);
-          leafy.push(it);
+          art.drawTree(ctx, it[3] + (struck.has(it[2]) ? Math.sin(time * 55) * 2.4 : 0), it[4], map.trees[it[2]], it[2] % W, (it[2] / W) | 0, far ? 0 : time);
+          if (!far) leafy.push(it);
           break;
         case ROCK:
           art.drawRock(ctx, it[3] + (struck.has(it[2]) ? Math.sin(time * 55) * 1.2 : 0), it[4], map.rocks[it[2]], it[2] % W, (it[2] / W) | 0);
@@ -211,7 +215,7 @@ export class Renderer {
           ctx.save();
           ctx.translate(it[3], it[4]);
           ctx.scale(ANIMALS, ANIMALS);
-          art.drawGrazingAnimal(ctx, 0, 0, it[2], time);
+          art.drawGrazingAnimal(ctx, 0, 0, it[2], time, far);
           ctx.restore();
           break;
         case BUILDING:

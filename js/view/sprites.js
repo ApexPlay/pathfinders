@@ -26,6 +26,20 @@ export function sprite(key, halfW, top, bottom, draw) {
   return s;
 }
 
+let far = false;
+/** Zoomed well out, sprites are stamped from a half-size copy: a quarter of the pixels to sample. */
+export function setFar(on) { far = on; }
+
+function half(s) {
+  const c = document.createElement('canvas');
+  c.width = Math.ceil(s.canvas.width / 2);
+  c.height = Math.ceil(s.canvas.height / 2);
+  const x = c.getContext('2d');
+  x.imageSmoothingQuality = 'high';
+  x.drawImage(s.canvas, 0, 0, c.width, c.height);
+  return c;
+}
+
 export function stamp(ctx, s, x, y) {
-  ctx.drawImage(s.canvas, x - s.ox, y - s.oy, s.w, s.h);
+  ctx.drawImage(far ? (s.small ||= half(s)) : s.canvas, x - s.ox, y - s.oy, s.w, s.h);
 }

@@ -478,8 +478,12 @@ function speciesAt(seed) {
 }
 
 /** A wild animal at `time` seconds: it feeds, looks up, and ambles a little. */
-export function drawGrazingAnimal(c, x, y, seed, time) {
+export function drawGrazingAnimal(c, x, y, seed, time, still = false) {
   const draw = speciesAt(seed);
+  if (still) { // too small to see it move: one ready-made picture
+    stamp(c, sprite(`animal${draw.name}`, 22, 30, 8, (g) => draw(g, 0, 0, 1)), x, y);
+    return;
+  }
   const t = time + hash01(seed, 3, 7) * 40; // each one on its own clock
   const ease = (v) => v * v * (3 - 2 * v);
   const clamp = (v) => Math.min(1, Math.max(0, v));

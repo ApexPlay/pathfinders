@@ -215,9 +215,9 @@ export class Ground {
     // would throw away chunks it still needs and repaint them every frame.
     const keep = Math.max(MIN_KEPT, (cx1 - cx0 + 3) * (cy1 - cy0 + 3) + 4);
     if (this.chunks.size > keep) this._evict(keep);
-    this._drawShore(ctx, view, time);
+    if (!this.still) this._drawShore(ctx, view, time);
     this._drawShoals(ctx, view, time);
-    this._drawSparkles(ctx, view, time);
+    if (!this.still) this._drawSparkles(ctx, view, time);
   }
 
   /** Fish are drawn every frame, not into the cached ground, so they can swim. */
