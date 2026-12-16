@@ -13,6 +13,7 @@ import { Paths } from './paths.js';
 import { Ground, DEEP_WATER } from './ground.js';
 import * as art from './art.js';
 import { sprite, stamp } from './sprites.js';
+import { drawDaylight } from './daylight.js';
 
 const BORDER_C = [0.86, 0.18, 0.14];
 const ENEMY_BORDER_C = [0.24, 0.36, 0.9];
@@ -228,6 +229,7 @@ export class Renderer {
     }
     for (const it of leafy) art.drawLeaves(ctx, it[3], it[4], it[2] % W, (it[2] / W) | 0, time);
     for (const [x, y, st] of chips) art.drawChips(ctx, x, y, st, time);
+    drawDaylight(ctx, world, alpha, view);
     this._drawArrows(ctx, time);
     this._drawDust(ctx, time);
   }
