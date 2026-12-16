@@ -141,7 +141,8 @@ A good start:
 
 1. Put two woodcutters next to a forest.
 2. Add a sawmill.
-3. Put a stonecutter near the grey rocks by the mountains.
+3. Put a stonecutter near the grey rocks by the mountains. Rocks run out; a Quarry on a
+   mountainside without ore digs stone for good, more slowly.
 4. Add a forester so the woods grow back.
 5. Build a guard tower near your border to claim more land.
 

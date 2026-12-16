@@ -384,7 +384,7 @@ export class World {
       if (def.onMountain && !c.door) {
         // a mine sits on the mountain itself, so this cell is judged by what it stands on
         if (!(m.inBounds(c.x, c.y) && m.terrain[m.idx(c.x, c.y)] === MOUNTAIN)) c.fails.push('mountain');
-        else if (def.deposit && m.deposits[m.idx(c.x, c.y)] !== def.deposit) c.fails.push('seam');
+        else if (def.deposit ? m.deposits[m.idx(c.x, c.y)] !== def.deposit : m.deposits[m.idx(c.x, c.y)]) c.fails.push('seam');
         continue;
       }
       if (!m.inBounds(c.x, c.y) || !m.isGrass(c.x, c.y)) { c.fails.push('terrain'); continue; }
@@ -401,8 +401,9 @@ export class World {
     const def = BUILDINGS[typeId];
     if (!def || def.placeable === false) return "Can't build that";
     const m = this.map;
-    if (def.onMountain && !(m.inBounds(x, y) && m.terrain[m.idx(x, y)] === MOUNTAIN)) return 'Mines go on the mountainside';
+    if (def.onMountain && !(m.inBounds(x, y) && m.terrain[m.idx(x, y)] === MOUNTAIN)) return def.deposit ? 'Mines go on the mountainside' : 'A quarry goes on the mountainside';
     if (def.deposit && m.deposits[m.idx(x, y)] !== def.deposit) return `Build on ${def.seam}`;
+    if (def.onMountain && !def.deposit && m.deposits[m.idx(x, y)]) return 'That is ore: leave it for a mine';
     const [spot, door] = this.footprint(typeId, x, y, player);
     const said = [];
     for (const code of ['terrain', 'occupied', 'blocked', 'territory']) {

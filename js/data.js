@@ -37,6 +37,11 @@ export const BUILDINGS = {
     name: 'Stonecutter', kind: 'gather', cost: { plank: 2 }, worker: 'stonecutter',
     resource: 'rock', output: 'stone', radius: 7, workTicks: 40, restTicks: 10,
   },
+  // Rocks run out; the mountain doesn't. Slower than a stonecutter, but it never stops.
+  quarry: {
+    name: 'Quarry', kind: 'convert', cost: { plank: 4 }, worker: 'stonecutter',
+    onMountain: true, input: {}, output: 'stone', workTicks: 90, hqLimit: 40,
+  },
   sawmill: {
     name: 'Sawmill', kind: 'convert', cost: { plank: 2, stone: 2 }, worker: 'sawyer',
     input: { log: 1 }, output: 'plank', workTicks: 40,

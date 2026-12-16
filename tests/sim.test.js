@@ -781,6 +781,29 @@ section('Relay packets');
   check(whole.found.length === 1 && whole.found[0].body.length === 300 && whole.rest.length === 0, 'and finished when the rest arrives');
 }
 
+section('Quarry');
+{
+  let w = null;
+  let spot = null;
+  for (let seed = 1; seed <= 100 && !spot; seed++) {
+    w = new World(seed);
+    w.enemy.nextRaid = Infinity;
+    for (let y = 0; y < w.map.height && !spot; y++) {
+      for (let x = 0; x < w.map.width && !spot; x++) if (!w.canPlace('quarry', x, y)) spot = [x, y];
+    }
+  }
+  check(spot, 'a quarry can be built on a mountainside');
+  const seam = w.map.idx(spot[0], spot[1]);
+  w.map.deposits[seam] = COAL;
+  check(w.canPlace('quarry', spot[0], spot[1]) === 'That is ore: leave it for a mine', 'but not on top of ore');
+  w.map.deposits[seam] = 0;
+  w.map.rocks.fill(0);
+  w.place('quarry', spot[0], spot[1]);
+  const stone = w.stats.stone || 0;
+  for (let i = 0; i < ticks(300); i++) w.step();
+  check((w.stats.stone || 0) > stone + 5, 'and it digs stone with no rocks left on the map');
+}
+
 section('Ore seams');
 {
   let copper = 0;

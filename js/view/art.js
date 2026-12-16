@@ -1160,6 +1160,7 @@ export const STYLES = {
   butcher: { hw: 21, h: 15, roof: 14, wall: [0.82, 0.76, 0.68], roofCol: [0.56, 0.16, 0.16], tex: 'plaster' },
   gold_mine: { hw: 19, h: 12, roof: 9, wall: [0.5, 0.44, 0.36], roofCol: [0.82, 0.66, 0.18], tex: 'stone' },
   hunter: { hw: 19, h: 13, roof: 14, wall: [0.5, 0.36, 0.24], roofCol: [0.34, 0.38, 0.2], tex: 'log' },
+  quarry: { hw: 19, h: 12, roof: 9, wall: [0.66, 0.66, 0.64], roofCol: [0.44, 0.48, 0.54], tex: 'stone' },
   coal_mine: { hw: 19, h: 12, roof: 9, wall: [0.38, 0.35, 0.33], roofCol: [0.27, 0.22, 0.2], tex: 'stone' },
   iron_mine: { hw: 19, h: 12, roof: 9, wall: [0.46, 0.4, 0.36], roofCol: [0.52, 0.28, 0.2], tex: 'stone' },
   copper_mine: { hw: 19, h: 12, roof: 9, wall: [0.5, 0.42, 0.34], roofCol: [0.24, 0.48, 0.42], tex: 'stone' },
@@ -1579,8 +1580,8 @@ function buildingBody(c, typeId, cast) {
     }
   }
   if (typeId === 'hunter') drawDeer(c, hw + 9, 8, 1);
-  if (typeId === 'coal_mine' || typeId === 'iron_mine' || typeId === 'copper_mine' || typeId === 'gold_mine') {
-    const g = { coal_mine: 'coal', iron_mine: 'ore', copper_mine: 'copper', gold_mine: 'gold' }[typeId];
+  if (typeId === 'quarry' || typeId === 'coal_mine' || typeId === 'iron_mine' || typeId === 'copper_mine' || typeId === 'gold_mine') {
+    const g = { quarry: 'stone', coal_mine: 'coal', iron_mine: 'ore', copper_mine: 'copper', gold_mine: 'gold' }[typeId];
     drawGood(c, -hw - 4, 6, g);
     drawGood(c, -hw + 4, 9, g);
     // timber frame around a dark tunnel mouth, and a cart
