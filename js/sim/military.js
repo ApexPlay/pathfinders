@@ -17,7 +17,7 @@
 import { S } from './settler.js';
 import { add, cnt } from './building.js';
 import { troopOf } from '../data.js';
-import { FIRST_BUILD, RAID_JITTER, stockEnemy, raidTarget, raidGap, levelOf } from './enemy.js';
+import { FIRST_BUILD, FIRST_RAID_SPREAD, RAID_JITTER, stockEnemy, raidTarget, raidGap, levelOf } from './enemy.js';
 import { remove, cancelDeliveries, releaseWorker, returnTool } from './demolish.js';
 
 export const DEFENDER_HP = 4;
@@ -94,7 +94,7 @@ export function placeEnemy(world) {
   }
   m.version++;
   world.enemy = {
-    hqId: hq.id, raids: 0, nextRaid: level.firstRaid, nextBuild: FIRST_BUILD,
+    hqId: hq.id, raids: 0, nextRaid: level.firstRaid + Math.floor(world.rng.next() * FIRST_RAID_SPREAD), nextBuild: FIRST_BUILD,
     wary: false, towers: 2, nextExpand: level.firstExpand, defenderHp: DEFENDER_HP, archerHp: ARCHER_HP,
   };
   world.recomputeTerritory();

@@ -2,7 +2,7 @@
 // Exits with the number of failed checks (0 = all good).
 import { check, finish, note, section } from './report.js';
 import { Building, missingInputs, cnt } from '../js/sim/building.js';
-import { LEVELS, threatened, raidGap, raidTarget, RAID_GAP_WEAK, RAID_GAP_STRONG } from '../js/sim/enemy.js';
+import { LEVELS, FIRST_RAID_SPREAD, threatened, raidGap, raidTarget, RAID_GAP_WEAK, RAID_GAP_STRONG } from '../js/sim/enemy.js';
 import { World, TICKS_PER_SECOND, REGROW_TICKS } from '../js/sim/world.js';
 import { makeSave, loadSave } from '../js/sim/save.js';
 import { Match, checksum, MAX_LEAD } from '../js/net/match.js';
@@ -1132,9 +1132,12 @@ section('Military');
   r.hq(2).stockOut.soldier = 8;
   check(LEVELS.normal.firstRaid === ticks(30 * 60), 'on normal the first raid is 30 minutes in');
   check(LEVELS.hard.firstRaid < LEVELS.normal.firstRaid && LEVELS.hard.firstRaid > ticks(20 * 60), 'hard comes sooner, but not before 20 minutes');
+  check(r.enemy.nextRaid >= LEVELS.normal.firstRaid && r.enemy.nextRaid < LEVELS.normal.firstRaid + FIRST_RAID_SPREAD, 'the first raid is 30 to 35 minutes in');
+  const seen = new Set([777, 778, 779, 780].map((sd) => new World(sd).enemy.nextRaid));
+  check(seen.size > 1, 'and it differs from game to game');
   for (let i = 0; i < LEVELS.normal.firstRaid - 100; i++) r.step();
   check((r.stats.raids || 0) === 0, 'no raid in the first 30 minutes');
-  for (let i = 0; i < 100 + ticks(60); i++) r.step();
+  for (let i = 0; i < 100 + FIRST_RAID_SPREAD + ticks(60); i++) r.step();
   check((r.stats.raids || 0) >= 1, 'the enemy launched a raid');
   check(rt && r.settlers.some((s) => s.player === 2), 'enemy soldiers are on the map');
   {

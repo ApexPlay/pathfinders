@@ -28,6 +28,7 @@ export const FIRST_EXPAND = 4800;   // 8 minutes in, over and above the towers i
 export const EXPAND_EVERY = 1800;   // then another tower every 3 minutes
 export const MAX_EXPANSIONS = 9;    // towers it will add in all
 export const FIRST_RAID = 18000;    // 30 minutes in: a long, quiet start to build up in
+export const FIRST_RAID_SPREAD = 3000; // the first raid comes up to 5 minutes after the quiet start ends, at random
 export const RAID_JITTER = 0.4;     // after the first raid each gap is its usual length times 0.6 to 1.4, so you cannot set a clock by it
 const STRONGHOLD_GUARD = 8;          // the stronghold starts with this many, and is refilled to it, no further
 
