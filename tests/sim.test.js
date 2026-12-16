@@ -376,6 +376,28 @@ section('Hunter and gold');
   }
   check(herds, 'every island has deer inside the starting land');
   check(gold, 'every island has gold, all outside the starting land');
+  let near = true;
+  for (const opts of [{}, { versus: true }, { coop: true }]) {
+    for (let seed = 1; seed <= 40; seed++) {
+      let w;
+      try { w = new World(seed, opts); } catch { continue; }
+      const m = w.map;
+      for (const p of w.humans) {
+        const reach = [...w._startReach(p)];
+        const has = {
+          trees: reach.some((i) => m.trees[i]),
+          rock: reach.some((i) => m.rocks[i]),
+          deer: reach.some((i) => m.game[i]),
+          fruit: reach.some((i) => m.plants[i]),
+          fish: reach.some((i) => m.nextToFish(i % m.width, (i / m.width) | 0)),
+        };
+        for (const [name, kind] of Object.entries({ COAL, IRON, COPPER, GOLD })) has[name] = reach.some((i) => m.deposits[i - m.width - 1] === kind);
+        const missing = Object.keys(has).filter((k) => !has[k]);
+        if (missing.length) { near = false; note(`    seed ${seed} ${JSON.stringify(opts)} player ${p}: no ${missing.join(', ')}`); }
+      }
+    }
+  }
+  check(near, 'every starting town has each natural resource inside its border or one guard tower away');
   const w = new World(20261212);
   w.enemy.nextRaid = Infinity;
   const spot = findSpot(w, 'hunter');

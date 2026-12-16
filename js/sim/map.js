@@ -272,6 +272,46 @@ export class GameMap {
   }
 
   /**
+   * Makes sure a fisher can work inside each starting land or one guard tower out (`reach`):
+   * a shoal in the water there, or where there is no water at all, a small pond with one.
+   */
+  ensureFish(seed, starts) {
+    const rng = new Rng(seed ^ 0x0f0d);
+    for (const { center, owned, reach } of starts) {
+      const cells = [...reach];
+      if (cells.some((i) => this.isGrass(i % this.width, (i / this.width) | 0) && this.nextToFish(i % this.width, (i / this.width) | 0))) continue;
+      let water = -1;
+      for (const i of cells) {
+        const x = i % this.width;
+        const y = (i / this.width) | 0;
+        const n = NEIGHBORS.map(([dx, dy]) => [x + dx, y + dy]).find(([a, b]) => this.inBounds(a, b) && this.terrain[this.idx(a, b)] === WATER);
+        if (n) { water = this.idx(...n); break; }
+      }
+      if (water < 0) {
+        const cx = center % this.width;
+        const cy = (center / this.width) | 0;
+        const spots = cells.filter((i) => {
+          const x = i % this.width;
+          const y = (i / this.width) | 0;
+          if (!this.isClear(i) || this.nearSeam(x, y) || this.occupied?.(i) || dist(x - cx, y - cy) < 6) return false;
+          // open ground all round, so the pond cuts nobody off
+          for (let dy = -1; dy <= 1; dy++) {
+            for (let dx = -1; dx <= 1; dx++) if (!this.isGrass(x + dx, y + dy) || this.occupied?.(this.idx(x + dx, y + dy))) return false;
+          }
+          return true;
+        }).map((i) => [(owned(i % this.width, (i / this.width) | 0) ? 0 : 1) + rng.next(), i]);
+        if (!spots.length) continue;
+        spots.sort((a, b) => a[0] - b[0]);
+        water = spots[0][1];
+        this.terrain[water] = WATER;
+        this.plants[water] = this.ripe[water] = this.decor[water] = this.game[water] = 0;
+      }
+      this.fish[water] = 1;
+    }
+    this.version++;
+  }
+
+  /**
    * Makes sure the enemy's starting land offers a seam of coal, iron and copper
    * too, so that it can run the same supply chains you do.
    */
@@ -306,9 +346,13 @@ export class GameMap {
     this.version++;
   }
 
-  /** A few rich-looking yellow seams, well away from the starting land: worth expanding for. */
-  placeGold(seed, centers) {
+  /**
+   * A few rich-looking yellow seams, outside the starting land: worth expanding for. Each
+   * start gets one a single guard tower away (`reach`), and the rest lie well away.
+   */
+  placeGold(seed, starts) {
     const rng = new Rng(seed ^ 0x601d);
+    const centers = starts.map((s) => s.center);
     const dists = (x, y) => centers.map((c) => dist(x - (c % this.width), y - ((c / this.width) | 0)));
     const far = (x, y) => Math.min(...dists(x, y));
     // with two players, gold lies as evenly between them as it can
@@ -326,13 +370,12 @@ export class GameMap {
     mountains.sort((a, b) => a[0] - b[0]);
     meadows.sort((a, b) => a[0] - b[0]);
     let n = 0;
-    for (const [, x, y] of [...mountains, ...meadows]) {
-      if (n >= GOLD_SEAMS) break;
+    const lay = (x, y) => {
       const i = this.idx(x, y);
       // do not bury a door, or a seam that is already someone's only one
-      if (!this.isGrass(x + 1, y + 1) || this.deposits[i]) continue;
+      if (!this.isGrass(x + 1, y + 1) || this.deposits[i] || this.occupied?.(i)) return false;
       if (this.terrain[i] !== MOUNTAIN) {
-        if (!this.isGrass(x, y) || (this.inBounds(x - 1, y - 1) && this.deposits[this.idx(x - 1, y - 1)])) continue;
+        if (!this.isGrass(x, y) || (this.inBounds(x - 1, y - 1) && this.deposits[this.idx(x - 1, y - 1)])) return false;
         this.terrain[i] = MOUNTAIN;
         this.trees[i] = this.rocks[i] = 0;
       }
@@ -340,6 +383,28 @@ export class GameMap {
       this.deposits[i] = GOLD;
       this.rich[i] = rng.next() < 0.5 ? 1 : 0;
       n++;
+      return true;
+    };
+    for (const { owned, reach } of starts) {
+      const has = [...reach].some((door) => {
+        const i = door - this.width - 1;
+        return i >= 0 && this.deposits[i] === GOLD && this.isGrass(door % this.width, (door / this.width) | 0);
+      });
+      if (has) continue;
+      const spots = [];
+      for (const door of reach) {
+        const x = (door % this.width) - 1;
+        const y = ((door / this.width) | 0) - 1;
+        if (x < 0 || y < 0 || owned(x, y) || owned(x + 1, y + 1)) continue;
+        // well out if it can be, and on a mountainside before a new outcrop
+        spots.push([(far(x, y) < 12 ? 4 : 0) + (this.mineable(x, y) ? 0 : 2) + rng.next(), x, y]);
+      }
+      spots.sort((a, b) => a[0] - b[0]);
+      spots.some(([, x, y]) => lay(x, y));
+    }
+    for (const [, x, y] of [...mountains, ...meadows]) {
+      if (n >= GOLD_SEAMS) break;
+      lay(x, y);
     }
     this.version++;
   }

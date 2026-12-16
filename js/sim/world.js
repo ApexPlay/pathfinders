@@ -13,7 +13,7 @@
 //   7. unused paths slowly grow over
 import { BUILDINGS, STORE_GROUPS, GOODS, FOODS, BREAD_DIG_TIME, TOOLS, COPPER_TOOL_TIME, needsTool, recipesOf, troopOf, staysAtHq, MOUNTS, MOUNT_PARTS } from '../data.js';
 import { Rng } from './rng.js';
-import { GameMap, GRASS, MOUNTAIN, APPLE } from './map.js';
+import { GameMap, GRASS, MOUNTAIN, APPLE, GOLD } from './map.js';
 import { Pathfinder } from './pathfinding.js';
 import { Territory } from './territory.js';
 import { carveRivers, HOME_CLEAR } from './river.js';
@@ -130,8 +130,15 @@ export class World {
       this.map.occupied = (i) => this.occupancy.has(i);
       this.map.addSeams(this.seed, theirs.cell, (x, y) => this.territory.ownerAt(x, y) === 2);
     }
+    this.map.occupied = (i) => this.occupancy.has(i);
     this.map.placeFish(this.seed, starts);
-    this.map.placeGold(this.seed, starts.map((s) => s.center));
+    this.humans.forEach((p, k) => { starts[k].reach = this._startReach(p); });
+    this.map.ensureFish(this.seed, starts);
+    this.map.placeGold(this.seed, starts);
+    // ponds and gold outcrops are new obstacles
+    for (let i = 0; i < this.map.terrain.length; i++) {
+      if (this.map.fish[i] || this.map.deposits[i] === GOLD) this.paths.setBlocked(i, true);
+    }
     this.map.clearSeams();
     this.map.placeGame(this.seed, starts);
     this.map.occupied = (i) => this.occupancy.has(i);
@@ -140,6 +147,43 @@ export class World {
       if (hq) this.map.ensureRocks(this.seed, hq.cell, (x, y) => this.territory.ownerAt(x, y) === hq.player);
     }
     this.map.placePlants(this.seed, starts);
+  }
+
+  /**
+   * The ground a player can walk on inside their starting land, or could after raising
+   * one guard tower in it.
+   */
+  _startReach(player) {
+    const m = this.map;
+    const W = m.width;
+    const walk = new Set([this.hq(player).door]);
+    for (const i of walk) {
+      const x = i % W;
+      const y = (i / W) | 0;
+      for (const [nx, ny] of [[x + 1, y], [x - 1, y], [x, y + 1], [x, y - 1]]) {
+        if (!m.inBounds(nx, ny)) continue;
+        const j = m.idx(nx, ny);
+        if (m.terrain[j] === GRASS && !this.isHq(this.buildingAt(j) || { id: -2 })) walk.add(j);
+      }
+    }
+    const owners = this.territory.owners;
+    const claimed = new Uint8Array(owners.length);
+    const r = BUILDINGS.guard_tower.territory;
+    for (const i of walk) {
+      if (owners[i] !== player) continue;
+      claimed[i] = 1;
+      const x = i % W;
+      const y = (i / W) | 0;
+      if (!m.isGrass(x + 1, y + 1) || this.territory.ownerAt(x + 1, y + 1) !== player || this.occupancy.has(i)) continue;
+      for (let dy = -r; dy <= r; dy++) {
+        for (let dx = -r; dx <= r; dx++) {
+          if (dx * dx + dy * dy > r * r || !m.inBounds(x + dx, y + dy)) continue;
+          const j = m.idx(x + dx, y + dy);
+          if (!owners[j] || owners[j] === player) claimed[j] = 1;
+        }
+      }
+    }
+    return new Set([...walk].filter((i) => claimed[i] && !m.ford[i] && !this.occupancy.has(i)));
   }
 
   /** Rivers come once the towns are settled, so they keep well clear of all of them. */
