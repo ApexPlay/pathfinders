@@ -118,6 +118,7 @@ export class World {
     }
     this.map.placeFish(this.seed, starts);
     this.map.placeGold(this.seed, starts.map((s) => s.center));
+    this.map.clearSeams();
     this.map.placeGame(this.seed, starts);
     this.map.occupied = (i) => this.occupancy.has(i);
     for (const id of this.hqIds) {
@@ -728,14 +729,14 @@ export class World {
     if (b.def.resource === 'game') return this.map.game[i] > 0 && this.map.isClear(i);
     if (b.def.resource === 'fish') return this.map.isClear(i) && this.map.nextToFish(i % this.map.width, (i / this.map.width) | 0);
     if (b.kind === 'farm') return this._isFarmTarget(b, i);
-    if (b.kind === 'plant') return this.map.isClear(i) && this.wear.level(i) < FAINT && this.dist2(i, b.cell) >= 4 && !this._nextToBuilding(i);
+    if (b.kind === 'plant') return this.map.isClear(i) && !this.map.nearSeam(i % this.map.width, (i / this.map.width) | 0) && this.wear.level(i) < FAINT && this.dist2(i, b.cell) >= 4 && !this._nextToBuilding(i);
     return false;
   }
 
   _isFarmTarget(b, i) {
     const m = this.map;
     if (m.fields[i] === 2 || m.ripe[i]) return true;
-    if (m.fields[i] === 1 || !m.isClear(i) || this.wear.level(i) >= FAINT || this.dist2(i, b.cell) < 4 || this._nextToBuilding(i)) return false;
+    if (m.fields[i] === 1 || !m.isClear(i) || m.deposits[i - m.width - 1] || this.wear.level(i) >= FAINT || this.dist2(i, b.cell) < 4 || this._nextToBuilding(i)) return false;
     // sow a new field only while this farm has room for more
     const r = b.def.radius;
     let n = 0;

@@ -769,6 +769,16 @@ section('Ore seams');
   check(ratio > 1.17 && ratio < 1.23, 'there is 20% more copper than iron');
 }
 {
+  let blocked = 0;
+  for (let seed = 1; seed <= 50; seed++) {
+    const m = new World(seed).map;
+    for (let i = 0; i < m.terrain.length; i++) {
+      if (m.nearSeam(i % m.width, (i / m.width) | 0) && (m.trees[i] || m.rocks[i] || m.plants[i] === 1)) blocked++;
+    }
+  }
+  check(blocked === 0, 'no trees, rocks or apple trees around an ore seam (50 seeds)');
+}
+{
   let enough = true;
   for (let seed = 1; seed <= 200; seed++) {
     const w = new World(seed);

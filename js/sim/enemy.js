@@ -239,11 +239,29 @@ function townSpots(world, type, tight) {
       const door = i + m.width + 1;
       if (!tight && !def.onMountain && (world._nextToBuilding(i) || world._nextToBuilding(door))) continue;
       if (def.resource && !hasResource(world, def, x, y)) continue;
+      if (!tight && def.kind === 'farm' && !roomToSow(world, def, x, y)) continue;
       spots.push([far(x, y), i]);
     }
   }
   spots.sort((a, b) => a[0] - b[0] || a[1] - b[1]);
   return spots;
+}
+
+/** A farm wants open ground round it, or it never grows anything. */
+function roomToSow(world, def, cx, cy) {
+  const m = world.map;
+  const r = def.radius;
+  let n = 0;
+  for (let dy = -r; dy <= r; dy++) {
+    for (let dx = -r; dx <= r; dx++) {
+      const x = cx + dx;
+      const y = cy + dy;
+      if (dx * dx + dy * dy < 4 || dx * dx + dy * dy > r * r || !m.inBounds(x, y) || world.territory.ownerAt(x, y) !== 2) continue;
+      const i = m.idx(x, y);
+      if (m.isClear(i) && !world.occupancy.has(i) && !world._nextToBuilding(i)) n++;
+    }
+  }
+  return n >= 14;
 }
 
 /** A gatherer is no use out of reach of what it gathers. */

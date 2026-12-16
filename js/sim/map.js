@@ -359,7 +359,7 @@ export class GameMap {
         if (!owned(x, y)) continue;
         const i = this.idx(x, y);
         if (this.rocks[i]) have++;
-        else if (this.isGrass(x, y) && this.isClear(i) && !this._atMine(x, y) && !this.game[i]
+        else if (this.isGrass(x, y) && this.isClear(i) && !this.nearSeam(x, y) && !this.game[i]
           && !this.occupied?.(i) && Math.abs(x - cx) + Math.abs(y - cy) > 5) spots.push([rng.next(), i]);
       }
     }
@@ -368,9 +368,20 @@ export class GameMap {
     this.version++;
   }
 
-  /** True on a seam's ground or at its mine's door. */
-  _atMine(x, y) {
-    return [[0, 0], [1, 0], [0, 1], [1, 1]].some(([dx, dy]) => this.inBounds(x - dx, y - dy) && this.deposits[this.idx(x - dx, y - dy)]);
+  /** True on or right around a seam and its mine's door: kept free of anything that blocks building. */
+  nearSeam(x, y) {
+    for (let sy = y - 2; sy <= y + 1; sy++) {
+      for (let sx = x - 2; sx <= x + 1; sx++) if (this.inBounds(sx, sy) && this.deposits[this.idx(sx, sy)]) return true;
+    }
+    return false;
+  }
+
+  /** Takes the trees and rocks away from around every seam. */
+  clearSeams() {
+    for (let i = 0; i < this.terrain.length; i++) {
+      if (this.nearSeam(i % this.width, (i / this.width) | 0)) this.trees[i] = this.rocks[i] = 0;
+    }
+    this.version++;
   }
 
   _besideMountain(x, y) {
@@ -428,9 +439,8 @@ export class GameMap {
       const i = this.idx(x, y);
       return this.isClear(i) && !this.plants[i] && !this.decor[i] && !this.game[i] && !this.occupied?.(i);
     };
-    const appleFits = (x, y) => !this.nextToFish(x, y)
-      && centers.every(([cx, cy]) => Math.max(Math.abs(x - cx), Math.abs(y - cy)) > 5)
-      && ![[0, 0], [1, 0], [0, 1], [1, 1], [2, 1], [1, 2], [2, 2]].some(([dx, dy]) => this.inBounds(x - dx, y - dy) && this.deposits[this.idx(x - dx, y - dy)]);
+    const appleFits = (x, y) => !this.nextToFish(x, y) && !this.nearSeam(x, y)
+      && centers.every(([cx, cy]) => Math.max(Math.abs(x - cx), Math.abs(y - cy)) > 5);
     const patch = (cx, cy, kind, layer) => {
       let n = 0;
       for (let dy = -2; dy <= 2; dy++) {
