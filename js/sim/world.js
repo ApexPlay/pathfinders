@@ -13,7 +13,7 @@
 //   7. unused paths slowly grow over
 import { BUILDINGS, STORE_GROUPS, GOODS, FOODS, BREAD_DIG_TIME, TOOLS, COPPER_TOOL_TIME, needsTool, recipesOf, troopOf, staysAtHq, MOUNTS, MOUNT_PARTS } from '../data.js';
 import { Rng } from './rng.js';
-import { GameMap, GRASS, MOUNTAIN, APPLE, GOLD } from './map.js';
+import { GameMap, GRASS, MOUNTAIN, APPLE } from './map.js';
 import { Pathfinder } from './pathfinding.js';
 import { Territory } from './territory.js';
 import { carveRivers, HOME_CLEAR } from './river.js';
@@ -124,6 +124,7 @@ export class World {
       };
     };
     const starts = this.humans.map(startOf);
+    this._syncPaths(); // ground was cleared for the later headquarters
     this.map.placeDeposits(this.seed, starts);
     if (this.enemy) {
       const theirs = this.buildings[this.enemy.hqId];
@@ -131,14 +132,12 @@ export class World {
       this.map.addSeams(this.seed, theirs.cell, (x, y) => this.territory.ownerAt(x, y) === 2);
     }
     this.map.occupied = (i) => this.occupancy.has(i);
+    this._syncPaths(); // seams may have raised outcrops
     this.map.placeFish(this.seed, starts);
     this.humans.forEach((p, k) => { starts[k].reach = this._startReach(p); });
     this.map.ensureFish(this.seed, starts);
     this.map.placeGold(this.seed, starts);
-    // ponds and gold outcrops are new obstacles
-    for (let i = 0; i < this.map.terrain.length; i++) {
-      if (this.map.fish[i] || this.map.deposits[i] === GOLD) this.paths.setBlocked(i, true);
-    }
+    this._syncPaths(); // ponds and gold outcrops
     this.map.clearSeams();
     this.map.placeGame(this.seed, starts);
     this.map.occupied = (i) => this.occupancy.has(i);
@@ -147,6 +146,12 @@ export class World {
       if (hq) this.map.ensureRocks(this.seed, hq.cell, (x, y) => this.territory.ownerAt(x, y) === hq.player);
     }
     this.map.placePlants(this.seed, starts);
+  }
+
+  /** Map generation changes terrain as it goes: makes what blocks walking match it again. */
+  _syncPaths() {
+    const t = this.map.terrain;
+    for (let i = 0; i < t.length; i++) this.paths.setBlocked(i, t[i] !== GRASS || this.buildingAt(i)?.cell === i);
   }
 
   /**
