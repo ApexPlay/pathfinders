@@ -22,7 +22,7 @@ import { Settler, S } from './settler.js';
 import { runDispatcher } from './dispatcher.js';
 import { sitePriority } from './priority.js';
 import { Wear, FAINT } from './wear.js';
-import { demolish, claimsLand, cancelDeliveries, releaseWorker, returnTool } from './demolish.js';
+import { demolish, claimsLand, cancelDeliveries, releaseWorker, returnTool, claimOrder, returnCarried } from './demolish.js';
 import { updateEnemyTown } from './enemy.js';
 import { placeEnemy, updateMilitary, heal, woundedNear, attack, reinforce, arrive, retire, returnToPost, DEFENDER_HP, ARCHER_HP, MILITIA } from './military.js';
 
@@ -79,6 +79,7 @@ export class World {
     this.occupancy = new Map(); // cell -> building id (building cells and their doors)
     this.reserved = new Map();  // cell -> building id (trees, rocks, plots a worker is heading to)
     this.commands = [];
+    this.claimSeq = 0;          // counts land claims, so they can be replayed in order
     this.history = [];          // every command applied, with its tick (used for saving)
     this.messages = [];
     this.dust = [];             // where buildings just came down, for the view to draw
@@ -311,7 +312,7 @@ export class World {
   /** Rebuilds who owns what from the headquarters and manned towers (after a capture). */
   recomputeTerritory() {
     this.territory.clear();
-    for (const b of this.buildings) {
+    for (const b of claimOrder(this.buildings)) {
       if (!claimsLand(b)) continue;
       this.territory.claim(b.x, b.y, b.def.territory, b.player);
     }
@@ -347,6 +348,7 @@ export class World {
     if (!b.paused) {
       cancelDeliveries(this, b);
       returnTool(this, b);
+      returnCarried(this, b);
       releaseWorker(this, b);
       b.noTool = false;
     }
@@ -420,6 +422,7 @@ export class World {
     if (def.onRiver && !this._riverBy(x, y).length) return 'Goes on a river bank';
     const cell = m.idx(x, y);
     for (const s of this.settlers) {
+      if (s.retired) continue;
       if (s.cell === cell || s.toCell === cell) return 'Someone is standing there';
     }
     if (this.paths.find(this.hq(player).door, m.idx(x + 1, y + 1)) === null) return "Settlers can't reach that spot";
@@ -625,6 +628,7 @@ export class World {
         case 'military':
           if (b.workerInside && !b.claimed) {
             b.claimed = true;
+            b.claimSeq = ++this.claimSeq;
             b.garrison = [DEFENDER_HP];
             this.territory.claim(b.x, b.y, b.def.territory, b.player);
             this.say(b.player, `${b.name} is manned, your land grows`);

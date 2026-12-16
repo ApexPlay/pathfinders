@@ -1667,6 +1667,68 @@ section('Demolishing');
     && JSON.stringify(loaded.hq().stockOut) === JSON.stringify(a.hq().stockOut), 'a save with a demolition loads the same game');
 }
 
+section('Bug fixes');
+{
+  // a win stays a win, whoever is still swinging at your door
+  const w = new World(1);
+  const hq = w.hq();
+  hq.garrison = [];
+  hq.stockOut.soldier = 0;
+  for (let k = 0; k < 6; k++) {
+    const s = w._spawn(hq.door, 2);
+    s.role = 'soldier';
+    s.hp = 99;
+    s.state = S.FIGHTING;
+    s.target = hq.id;
+  }
+  w.result = 'won';
+  for (let i = 0; i < 5000; i++) w.step();
+  check(w.result === 'won', 'raiders at your door cannot turn a win into a defeat');
+}
+{
+  const w = new World(1);
+  const [x, y] = findSpot(w, 'woodcutter');
+  const s = w._spawn(w.map.idx(x, y));
+  check(w.canPlace('woodcutter', x, y) === 'Someone is standing there', 'someone alive is in the way');
+  retire(w, s, false);
+  s.cell = w.map.idx(x, y);
+  check(w.canPlace('woodcutter', x, y) === '', 'someone who died is not');
+}
+{
+  // land two towers both reach stays with the one manned first, however they were placed
+  const w = new World(1);
+  const far = w.map.idx(3, 3);
+  const later = w._addBuilding('guard_tower', far);
+  const first = w._addBuilding('guard_tower', far + 6);
+  Object.assign(later, { player: 2, constructed: true, claimed: true, claimSeq: 2 });
+  Object.assign(first, { player: 1, constructed: true, claimed: true, claimSeq: 1 });
+  w.recomputeTerritory();
+  check(w.territory.ownerAt(6, 3) === 1, 'the tower manned first keeps the shared land');
+}
+{
+  const w = new World(1);
+  const [x, y] = findSpot(w, 'woodcutter');
+  w.place('woodcutter', x, y);
+  const b = w.buildings[w.buildings.length - 1];
+  b.constructed = true;
+  const s = w._spawn(b.door);
+  s.carrying = 'log';
+  b.workerId = s.id;
+  const logs = w.hq().stockOut.log || 0;
+  w.setPaused(b.id, 1);
+  check((w.hq().stockOut.log || 0) === logs + 1, 'pausing keeps the log the worker was bringing home');
+}
+{
+  const w = new World(1);
+  w.step();
+  const [x, y] = findSpot(w, 'woodcutter');
+  w.queue({ type: 'place', building: 'woodcutter', x, y });
+  const loaded = loadSave(JSON.parse(JSON.stringify(makeSave(w))));
+  w.step();
+  loaded.step();
+  check(loaded.buildings.length === w.buildings.length, 'an order given while paused survives a reload');
+}
+
 section('Horses and camels');
 {
   const walk = (mount) => {

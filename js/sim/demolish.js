@@ -28,7 +28,7 @@ export function canDemolish(world, id, player = 1) {
 /** Who would own each cell if the buildings in `gone` were not there. */
 function territoryWithout(world, gone) {
   const t = new Territory(world.territory.width, world.territory.height);
-  for (const b of world.buildings) {
+  for (const b of claimOrder(world.buildings)) {
     if (gone.has(b.id) || !claimsLand(b)) continue;
     t.claim(b.x, b.y, b.def.territory, b.player);
   }
@@ -36,6 +36,9 @@ function territoryWithout(world, gone) {
 }
 
 export const claimsLand = (b) => !b.demolished && b.constructed && !!b.def.territory && (b.kind !== 'military' || b.claimed);
+
+/** Buildings in the order they claimed their land: where two reach the same cell, the first keeps it. */
+export const claimOrder = (buildings) => [...buildings].sort((a, b) => a.claimSeq - b.claimSeq || a.id - b.id);
 
 /** Your other buildings that would be left outside your land if `id` were demolished. */
 export function doomedBy(world, id) {
@@ -153,6 +156,12 @@ export function cancelDeliveries(world, b) {
 export function returnTool(world, b) {
   const s = b.workerId >= 0 ? world.settlers[b.workerId] : null;
   if (s && s.tool) { add(world.hq(b.player).stockOut, s.tool, 1); s.tool = ''; }
+}
+
+/** What the building's worker is bringing home goes to the headquarters instead. */
+export function returnCarried(world, b) {
+  const s = b.workerId >= 0 ? world.settlers[b.workerId] : null;
+  if (s && s.carrying) add(world.hq(b.player).stockOut, s.carrying, s.carrying === b.def.output ? b.def.yield || 1 : 1);
 }
 
 /** The building's worker goes back to being a carrier, where they stand. */

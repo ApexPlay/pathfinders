@@ -3,10 +3,10 @@
 // Loading replays those commands on a fresh world. This keeps saves tiny.
 import { World } from './world.js';
 
-export const SAVE_VERSION = 28 // bump when game rules change, since saves are replayed;
+export const SAVE_VERSION = 29 // bump when game rules change, since saves are replayed;
 
 export function makeSave(world) {
-  const save = { v: SAVE_VERSION, seed: world.seed, tick: world.tick, history: world.history };
+  const save = { v: SAVE_VERSION, seed: world.seed, tick: world.tick, history: [...world.history, ...world.commands.map((c) => ({ t: world.tick + 1, c }))] };
   if (world.hard) save.hard = true; // a save from before there were levels is Normal
   return save;
 }
@@ -26,6 +26,7 @@ export function loadSave(save) {
     while (k < h.length && h[k].t === w.tick + 1) w.queue(h[k++].c);
     w.step();
   }
+  while (k < h.length && h[k].t === w.tick + 1) w.queue(h[k++].c); // given while paused
   w.messages.length = 0;
   w.dust.length = 0;
   w.shots.length = 0;

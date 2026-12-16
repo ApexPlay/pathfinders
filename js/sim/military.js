@@ -18,7 +18,7 @@ import { S } from './settler.js';
 import { add, cnt } from './building.js';
 import { troopOf } from '../data.js';
 import { FIRST_BUILD, FIRST_RAID_SPREAD, RAID_JITTER, stockEnemy, raidTarget, raidGap, levelOf } from './enemy.js';
-import { remove, cancelDeliveries, releaseWorker, returnTool } from './demolish.js';
+import { remove, cancelDeliveries, releaseWorker, returnTool, returnCarried } from './demolish.js';
 
 export const DEFENDER_HP = 4;
 export const ATTACKER_HP = 3;
@@ -555,7 +555,7 @@ function runFights(world) {
   }
   for (const [targetId, att] of groups) {
     const b = world.buildings[targetId];
-    if (b.razed || b.demolished) { for (const a of att) goHome(world, a); continue; }
+    if (world.result || b.razed || b.demolished) { for (const a of att) goHome(world, a); continue; }
     const defs = defendersOf(world, b);
     const n = Math.min(att.length, defs.length);
     for (let i = 0; i < n; i++) {
@@ -594,6 +594,7 @@ function capture(world, b, winners) {
   }
   if (b.typeId === 'stronghold') {
     b.player = player;
+    b.claimSeq = ++world.claimSeq;
     world.result = world.teamOf(player) === 1 ? 'won' : 'lost';
     if (world.teamOf(player) === 1) {
       world.say(player, 'You captured the enemy stronghold. Victory!');
@@ -626,6 +627,7 @@ function capture(world, b, winners) {
   const owner = b.player;
   b.player = player;
   b.claimed = true;
+  b.claimSeq = ++world.claimSeq;
   b.garrison = [];
   winners.forEach((w, k) => {
     if (k < b.def.capacity) {
@@ -680,6 +682,7 @@ function takeOverLand(world, from, to, tower) {
     if (!cells.some((c) => world.territory.ownerAt(c % world.map.width, Math.floor(c / world.map.width)) === to)) continue;
     cancelDeliveries(world, b);
     returnTool(world, b);
+    returnCarried(world, b);
     releaseWorker(world, b);
     b.starred = false;
     b.paused = false;
