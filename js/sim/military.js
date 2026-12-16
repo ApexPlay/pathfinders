@@ -17,7 +17,7 @@
 import { S } from './settler.js';
 import { add, cnt } from './building.js';
 import { troopOf } from '../data.js';
-import { FIRST_BUILD, stockEnemy, raidTarget, raidGap, levelOf } from './enemy.js';
+import { FIRST_BUILD, RAID_JITTER, stockEnemy, raidTarget, raidGap, levelOf } from './enemy.js';
 import { remove, cancelDeliveries, releaseWorker, returnTool } from './demolish.js';
 
 export const DEFENDER_HP = 4;
@@ -192,7 +192,8 @@ function launchRaid(world) {
   if (soldiers < 2) { e.nextRaid = world.tick + 600; return; }
   const target = raidTarget(world);
   if (march(world, 2, target, { soldier: soldiers, archer: archers }).length === 0) { e.nextRaid = world.tick + 600; return; }
-  e.nextRaid = world.tick + raidGap(world);
+  // the seeded generator, so a saved or shared game still replays the same raids
+  e.nextRaid = world.tick + Math.round(raidGap(world) * (1 - RAID_JITTER + 2 * RAID_JITTER * world.rng.next()));
   e.raids++;
   e.lastOn = target.player;
   world.stats.raids = (world.stats.raids || 0) + 1;

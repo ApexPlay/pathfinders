@@ -1130,9 +1130,27 @@ section('Military');
   const rt = r.buildings.find((b) => b.id === r.enemy.hqId);
   r.hq().stockOut.soldier = 0;
   r.hq(2).stockOut.soldier = 8;
-  for (let i = 0; i < 7300 + ticks(60); i++) r.step();
+  check(LEVELS.normal.firstRaid === ticks(30 * 60), 'on normal the first raid is 30 minutes in');
+  check(LEVELS.hard.firstRaid < LEVELS.normal.firstRaid && LEVELS.hard.firstRaid > ticks(20 * 60), 'hard comes sooner, but not before 20 minutes');
+  for (let i = 0; i < LEVELS.normal.firstRaid - 100; i++) r.step();
+  check((r.stats.raids || 0) === 0, 'no raid in the first 30 minutes');
+  for (let i = 0; i < 100 + ticks(60); i++) r.step();
   check((r.stats.raids || 0) >= 1, 'the enemy launched a raid');
   check(rt && r.settlers.some((s) => s.player === 2), 'enemy soldiers are on the map');
+  {
+    // after the first raid the wait to the next is random, but the same for the same seed
+    const gapAfterFirst = (seed) => {
+      const g = new World(seed);
+      g.hq(2).stockOut.soldier = 12;
+      let at = -1;
+      while (g.enemy.raids === 0 && g.tick < LEVELS.normal.firstRaid + 3000) { g.step(); if (g.enemy.raids === 1) at = g.tick; }
+      return at < 0 ? null : g.enemy.nextRaid - at;
+    };
+    const gaps = [777, 778, 779, 780, 781].map(gapAfterFirst);
+    check(gaps.every((x) => x !== null && x >= Math.round(RAID_GAP_WEAK * 0.6) - 1 && x <= Math.round(RAID_GAP_STRONG * 1.4) + 1), `gaps stay within bounds (${gaps})`);
+    check(new Set(gaps).size > 1, 'the gap to the next raid is not always the same');
+    check(gapAfterFirst(777) === gaps[0], 'the same seed gives the same gap');
+  }
   check(r.population() === r.settlers.filter((s) => !s.retired && s.player === 1).length, 'enemy soldiers do not count as your settlers');
   for (let i = 0; i < ticks(120); i++) r.step();
   note(`    raid result: ${r.result || 'not decided'}, militia ${JSON.stringify(r.hq().garrison)}, stats ${JSON.stringify(r.stats)}`);

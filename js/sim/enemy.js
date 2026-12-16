@@ -27,11 +27,12 @@ export const PLAN = [
 export const FIRST_EXPAND = 4800;   // 8 minutes in, over and above the towers in the plan
 export const EXPAND_EVERY = 1800;   // then another tower every 3 minutes
 export const MAX_EXPANSIONS = 9;    // towers it will add in all
-export const FIRST_RAID = 7200;     // 12 minutes in
+export const FIRST_RAID = 18000;    // 30 minutes in: a long, quiet start to build up in
+export const RAID_JITTER = 0.4;     // after the first raid each gap is its usual length times 0.6 to 1.4, so you cannot set a clock by it
 const STRONGHOLD_GUARD = 8;          // the stronghold starts with this many, and is refilled to it, no further
 
 // How strong the computer is. Normal is what it always was; Hard starts richer, builds and
-// expands faster, raids sooner and bigger, and keeps its stronghold better manned.
+// expands faster, raids sooner (22 minutes in, against 30) and bigger, and keeps its stronghold better manned.
 export const LEVELS = {
   normal: {
     // what the stronghold starts with: a little more than you, since it cannot plan ahead
@@ -43,7 +44,7 @@ export const LEVELS = {
   hard: {
     stock: { plank: 65, stone: 95, iron_tool: 32, bread: 14, soldier: 10 },
     carriers: 14, buildEvery: 330, maxSites: 3, guard: 11,
-    firstRaid: 5400, raidSize: 3, raidGap: 0.8,
+    firstRaid: 13500, raidSize: 3, raidGap: 0.8,
     firstExpand: 3300, expandEvery: 1200, maxExpansions: 12,
   },
 };
