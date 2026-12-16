@@ -350,3 +350,23 @@ button.on { background: #3f7a3a; border-color: #7bd06f; }
 }
 #threats button.threat b { position: relative; font-size: 15px; }
 @keyframes threat-pulse { 50% { box-shadow: 0 0 0 8px rgba(212, 40, 30, 0.35); } }
+
+/* details of the resource under the pointer */
+#inspect {
+  position: fixed;
+  left: 0;
+  top: 0;
+  z-index: 5;
+  padding: 6px 10px;
+  border: 1px solid #8c97ad;
+  border-radius: 8px;
+  background: #141820;
+  box-shadow: 0 3px 10px rgba(0, 0, 0, 0.5);
+  color: #fff;
+  font-size: 15px;
+  line-height: 1.3;
+  pointer-events: none;
+}
+#inspect b, #inspect small { display: block; }
+#inspect small { font-size: 13px; color: #ffe9a8; }
+#inspect[hidden] { display: none; }
