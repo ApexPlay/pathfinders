@@ -63,6 +63,35 @@ export function carveRivers(map, seed, keep) {
   return courses;
 }
 
+/**
+ * Runs a brook from the nearest water to a town that has no river bank. `blocked(i)` keeps it
+ * off buildings and their yards; `reach()` is the ground the town can use, measured again
+ * after each try; `done(cells)` says whether those cells give it a bank. Returns true if they do.
+ */
+export function carveBrook(map, blocked, reach, done) {
+  const near = reach();
+  const from = new Int32Array(map.terrain.length).fill(-2);
+  const queue = [];
+  for (let i = 0; i < from.length; i++) if (map.terrain[i] === WATER) { from[i] = -1; queue.push(i); }
+  const keep = ['terrain', 'river', 'ford', 'trees', 'rocks'].map((k) => [map[k], map[k].slice()]);
+  const wasLand = Uint8Array.from(map.terrain, (t) => (t === GRASS ? 1 : 0));
+  for (let q = 0; q < queue.length; q++) {
+    const cur = queue[q];
+    if (from[cur] >= 0 && near.has(cur)) {
+      for (let c = cur; from[c] >= 0; c = from[c]) flood(map, c);
+      reconnect(map, wasLand);
+      if (done(reach())) { map.version++; return true; }
+      for (const [layer, was] of keep) layer.set(was);
+    }
+    for (const j of around(map, cur)) {
+      if (from[j] !== -2 || map.terrain[j] !== GRASS || map.ford[j] || blocked(j)) continue;
+      from[j] = cur;
+      queue.push(j);
+    }
+  }
+  return false;
+}
+
 function flood(map, i) {
   map.terrain[i] = WATER;
   map.river[i] = 1;

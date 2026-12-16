@@ -16,7 +16,7 @@ import { Rng } from './rng.js';
 import { GameMap, GRASS, MOUNTAIN, APPLE } from './map.js';
 import { Pathfinder } from './pathfinding.js';
 import { Territory } from './territory.js';
-import { carveRivers, HOME_CLEAR } from './river.js';
+import { carveRivers, carveBrook, HOME_CLEAR } from './river.js';
 import { Building, BUILD_TICKS, OUTPUT_CAP, cnt, add } from './building.js';
 import { Settler, S } from './settler.js';
 import { runDispatcher } from './dispatcher.js';
@@ -117,6 +117,8 @@ export class World {
     if (this.coop) this._addHeadquarters(3, rival);
     if (!versus) placeEnemy(this);
     this._carveRivers();
+    this._syncPaths();
+    for (const p of this.humans) this._ensureRiverBank(p);
     const startOf = (player) => {
       const hq = this.hq(player);
       return {
@@ -131,7 +133,10 @@ export class World {
     if (this.enemy) {
       const theirs = this.buildings[this.enemy.hqId];
       this.map.occupied = (i) => this.occupancy.has(i);
-      this.map.addSeams(this.seed, theirs.cell, (x, y) => this.territory.ownerAt(x, y) === 2);
+      this.map.addSeams(this.seed, theirs.cell, (x, y) => this.territory.ownerAt(x, y) === 2, (cell, changed) => {
+        if (changed) this._syncPaths();
+        return this.paths.find(theirs.door, cell) !== null;
+      });
     }
     this.map.occupied = (i) => this.occupancy.has(i);
     this._syncPaths(); // seams may have raised outcrops
@@ -191,6 +196,23 @@ export class World {
       }
     }
     return new Set([...walk].filter((i) => claimed[i] && !m.ford[i] && !this.occupancy.has(i)));
+  }
+
+  /** A Water Mill needs a bank in the starting land or one guard tower out: brings a brook there if not. */
+  _ensureRiverBank(player) {
+    const m = this.map;
+    const W = m.width;
+    const bank = (reach) => [...reach].some((door) => {
+      const i = door - W - 1;
+      return reach.has(i) && !this.occupancy.has(i) && this._riverBy(i % W, (i / W) | 0).length > 0;
+    });
+    if (bank(this._startReach(player))) return;
+    const blocked = (i) => this.buildings.some((b) => {
+      const r = this.hqIds.includes(b.id) ? 10 : 3;
+      return (b.x - i % W) ** 2 + (b.y - ((i / W) | 0)) ** 2 <= r * r;
+    });
+    carveBrook(m, blocked, () => this._startReach(player), bank);
+    this._syncPaths();
   }
 
   /** Rivers come once the towns are settled, so they keep well clear of all of them. */

@@ -338,16 +338,17 @@ export class GameMap {
    * Makes sure the enemy's starting land offers a seam of coal, iron and copper
    * too, so that it can run the same supply chains you do.
    */
-  addSeams(seed, center, owned) {
+  addSeams(seed, center, owned, reachable) {
     const rng = new Rng(seed ^ 0x0e4e);
     const cx = center % this.width;
     const cy = (center / this.width) | 0;
     const spots = [];
     for (let y = cy - 9; y <= cy + 9; y++) {
       for (let x = cx - 9; x <= cx + 9; x++) {
-        if (!this.isGrass(x + 1, y + 1) || !owned(x + 1, y + 1)) continue;
+        if (!this.isGrass(x + 1, y + 1) || !owned(x + 1, y + 1) || !reachable(this.idx(x + 1, y + 1))) continue;
         if (this.mineable(x, y)) spots.push([rng.next(), x, y]);
-        else if (this.isGrass(x, y) && dist(x - cx, y - cy) >= 4) spots.push([1 + rng.next(), x, y]);
+        // closer in only where nothing further out will do
+        else if (this.isGrass(x, y)) spots.push([(dist(x - cx, y - cy) >= 4 ? 1 : 2) + rng.next(), x, y]);
       }
     }
     spots.sort((a, b) => a[0] - b[0]);
@@ -364,6 +365,8 @@ export class GameMap {
         this.trees[i] = this.rocks[i] = 0;
         this.trees[this.idx(x + 1, y + 1)] = this.rocks[this.idx(x + 1, y + 1)] = 0;
         this.deposits[i] = kind;
+        // a new outcrop may have closed the way to its own door or an earlier seam's
+        if (!reachable(this.idx(x + 1, y + 1), true)) continue;
         break;
       }
     }

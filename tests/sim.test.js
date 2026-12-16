@@ -390,6 +390,10 @@ section('Hunter and gold');
           deer: reach.some((i) => m.game[i]),
           fruit: reach.some((i) => m.plants[i]),
           fish: reach.some((i) => m.nextToFish(i % m.width, (i / m.width) | 0)),
+          'river bank': reach.some((door) => {
+            const i = door - m.width - 1;
+            return reach.includes(i) && w._riverBy(i % m.width, (i / m.width) | 0).length > 0;
+          }),
         };
         for (const [name, kind] of Object.entries({ COAL, IRON, COPPER, GOLD })) has[name] = reach.some((i) => m.deposits[i - m.width - 1] === kind);
         const missing = Object.keys(has).filter((k) => !has[k]);
@@ -398,6 +402,19 @@ section('Hunter and gold');
     }
   }
   check(near, 'every starting town has each natural resource inside its border or one guard tower away');
+  let theirs = true;
+  for (const [opts, seeds] of [[{}, [2, 15, 67]], [{ coop: true }, [73]], [{}, [1, 3, 4, 5]]]) {
+    for (const seed of seeds) {
+      let w;
+      try { w = new World(seed, opts); } catch { continue; }
+      const m = w.map;
+      for (const kind of [COAL, IRON, COPPER]) {
+        const ok = [...m.deposits.keys()].some((i) => m.deposits[i] === kind && w.territory.owners[i + m.width + 1] === 2 && w.paths.find(w.hq(2).door, i + m.width + 1));
+        if (!ok) { theirs = false; note(`    seed ${seed} ${JSON.stringify(opts)}: no seam of kind ${kind}`); }
+      }
+    }
+  }
+  check(theirs, 'the computer can reach coal, iron and copper from the start');
   let synced = true;
   for (const opts of [{}, { versus: true }, { coop: true }]) {
     for (let seed = 1; seed <= 20; seed++) {
