@@ -47,7 +47,6 @@ export function drawDaylight(ctx, world, alpha, view) {
   if (dark <= 0) return;
   const spr = sprite('lamplight', 60, 60, 60, lamp);
   ctx.save();
-  ctx.globalCompositeOperation = 'lighter';
   ctx.globalAlpha = dark;
   for (const h of world.buildings) {
     if (h.razed || h.demolished || !h.constructed) continue;
