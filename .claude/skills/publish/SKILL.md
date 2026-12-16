@@ -15,5 +15,5 @@ It fetches and merges `origin/main` (the collaborator pushes often), runs `npm t
 - GitHub Pages sometimes fails to deploy ("try again later"), and a newer push cancels a running deploy. The script retries a failed deploy once with an empty commit.
 - Only one publish at a time: a second push cancels the first deploy.
 - Say it is live only when it prints `LIVE`.
-- A change to game rules needs a higher `SAVE_VERSION` in `js/sim/save.js`, which discards saved towns. Tell the user when that happens.
+- A change to game rules needs a higher `SAVE_VERSION` in `js/sim/save.js`, . Saved towns still open, from the snapshot in the save (`js/sim/snapshot.js`): a new field on the World needs a default there.
 - If the site has moved again, check "Publishing" in README.md and update `SITE` and `REPO` in the script.

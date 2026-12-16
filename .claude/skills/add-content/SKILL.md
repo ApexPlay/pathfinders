@@ -13,7 +13,7 @@ Work in a git worktree (see CLAUDE.md). Copy the nearest existing building (a ch
 | `js/ui/icons.js` | nothing, usually: the button badge is the building's `output` |
 | `js/sim/enemy.js` | only if the computer should build it. Otherwise tell the user that it won't |
 | `js/sim/priority.js` | check that the site and worker order still makes sense |
-| `js/sim/save.js` | raise `SAVE_VERSION`: rules changed, so saved towns are discarded |
+| `js/sim/save.js` | raise `SAVE_VERSION`: rules changed. Saved towns still open from their snapshot |
 | `tests/sim.test.js` | a section that runs the chain and checks what it made |
 | `README.md` | the building's line, and food lists if edible |
 

@@ -1546,6 +1546,7 @@ section('Saved games from other versions');
   check(saveStatus(null) === 'none', 'no save is reported as none');
   check(saveStatus(mine) === 'ok' && loadSave(mine) !== null, 'a save from this version opens');
   const older = { ...mine, v: V - 1 };
+  delete older.snap; // from before saves held a snapshot of the town
   check(saveStatus(older) === 'old' && loadSave(older) === null, 'a save from an older version is reported as old and not opened');
 }
 
@@ -1952,7 +1953,7 @@ section('Determinism and saving');
   check(loaded.tick === a.tick && JSON.stringify(loaded.stats) === JSON.stringify(a.stats)
     && loaded.map.trees.join() === a.map.trees.join() && loaded.settlers.length === a.settlers.length,
     'saving and loading restores the exact game');
-  check(JSON.stringify(save).length < 5000, `save is small (${JSON.stringify(save).length} bytes)`);
+  check(JSON.stringify({ ...save, snap: undefined }).length < 5000, `save is small (${JSON.stringify(save).length} bytes)`);
 }
 
 section('Saving with paths, mid-walk');
@@ -1974,7 +1975,7 @@ section('Saving with paths, mid-walk');
   check(state(a) === state(b), 'loading restores wear and every walker exactly');
   for (let i = 0; i < ticks(60); i++) { a.step(); b.step(); }
   check(state(a) === state(b), 'and both games carry on identically');
-  check(loadSave({ ...makeSave(a), v: 3 }) === null, 'saves from the road version are not replayed');
+  check(loadSave({ ...makeSave(a), v: 3, snap: undefined }) === null, 'saves from the road version are not replayed');
 }
 
 section('Wild food');
@@ -2180,6 +2181,28 @@ section('Knights and attacking archers');
   g.hq().stockOut.soldier = 3;
   attack(g, enemyTower(g).id, { soldier: -2, archer: 'many' }, 1);
   check(g.hq().stockOut.soldier === 3 && army(g).length === 0, 'nonsense counts send nobody');
+}
+
+section('A saved town survives an update');
+{
+  const w = new World(7);
+  const spot = findSpot(w, 'woodcutter');
+  w.queue({ type: 'place', building: 'woodcutter', x: spot[0], y: spot[1] });
+  for (let i = 0; i < 6000; i++) w.step();
+  const stored = JSON.parse(JSON.stringify(makeSave(w)));
+  stored.v -= 1; // as if the rules have changed since
+  const back = loadSave(stored);
+  check(!!back && back.tick === w.tick, 'a town from an older version of the rules opens where it was left');
+  const state = (x) => JSON.stringify([x.tick, x.buildings, x.settlers, x.enemy, x.stats, x.rng, [...x.map.trees], [...x.map.fields], [...x.territory.owners], [...x.occupancy]]);
+  check(back && state(back) === state(w), 'with every building, settler and tree as it was');
+  for (let i = 0; back && i < 3000; i++) { w.step(); back.step(); }
+  check(back && state(back) === state(w), 'and it plays on exactly as if it had never been closed');
+  const again = back && JSON.parse(JSON.stringify(makeSave(back)));
+  again.v += 5;
+  check(loadSave(again)?.tick === w.tick, 'and can be saved and opened again');
+  check(loadSave({ v: -1, seed: 7, tick: 10, history: [] }) === null, 'a save from before snapshots still needs its own version');
+  stored.snap.nodes = [['Nonsense', {}]];
+  check(loadSave(stored) === null, 'a snapshot that cannot be read is refused');
 }
 
 section('Rivers');
