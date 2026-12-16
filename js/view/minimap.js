@@ -3,6 +3,7 @@
 // Tap or drag on it to go there.
 import { GRASS, WATER } from '../sim/map.js';
 import { TILE_W, TILE_H } from './iso.js';
+import { S } from '../sim/settler.js';
 
 const REDRAW_MS = 500; // how often the island itself is repainted
 const SIDES = { 1: ['#c4372f', '#ff6a5c'], 2: ['#3a56c8', '#7f9bff'], 3: ['#338f3c', '#6fd47a'] }; // land, buildings
@@ -46,6 +47,7 @@ export class Minimap {
     ctx.setTransform(sx, sy, -sx, sy, H * sx, 0);
     ctx.imageSmoothingEnabled = false;
     ctx.drawImage(this.cells, -0.5, -0.5);
+    this._armies(ctx);
 
     const k = this._scale();
     const vw = (gameCanvas.clientWidth / this.cam.zoom) * k.x;
@@ -56,6 +58,23 @@ export class Minimap {
     ctx.strokeStyle = '#fff';
     ctx.lineWidth = 1.5;
     ctx.strokeRect(x / dpr - vw / dpr / 2, y / dpr - vh / dpr / 2, vw / dpr, vh / dpr);
+  }
+
+  /** Soldiers and archers on the move, as dots; the ones fighting get a pulsing white mark. */
+  _armies(ctx) {
+    const { settlers, map } = this.world;
+    const pulse = 0.55 + 0.45 * Math.sin(performance.now() / 160);
+    for (const s of settlers) {
+      if (s.retired || (s.role !== 'soldier' && s.role !== 'archer') || s.home >= 0) continue;
+      const x = s.cell % map.width;
+      const y = Math.floor(s.cell / map.width);
+      if (s.state === S.FIGHTING || s.state === S.SKIRMISH || s.state === S.SHOOTING) {
+        ctx.fillStyle = `rgba(255,255,255,${pulse})`;
+        ctx.fillRect(x - 2, y - 2, 6, 6);
+      }
+      ctx.fillStyle = SIDES[s.player][1];
+      ctx.fillRect(x - 0.5, y - 0.5, 3, 3);
+    }
   }
 
   /** Canvas pixels per world unit. */

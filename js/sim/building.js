@@ -47,6 +47,8 @@ export class Building {
     this.needs = '';       // which one: 'tool' or 'soldier'
     this.refuses = {};     // storage only: goods it won't take, set by the player
     this.garrison = [];    // defenders' hit points (military buildings and the headquarters)
+    this.paused = false;   // switched off by its owner: no worker, no deliveries
+    this.starred = false;  // marked as a priority: it is served before the rest
   }
 
   get kind() { return this.def.kind; }
@@ -73,5 +75,5 @@ export class Building {
   totalOut() { return sum(this.stockOut); }
   /** Space left in a store, counting goods already on their way. No capacity means no limit. */
   room() { return (this.def.capacity ?? Infinity) - this.totalOut() - sum(this.incoming); }
-  needsWorker() { return !this.demolished && this.constructed && !!this.def.worker && this.workerId === -1; }
+  needsWorker() { return !this.demolished && this.constructed && !this.paused && !!this.def.worker && this.workerId === -1; }
 }

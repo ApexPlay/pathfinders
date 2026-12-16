@@ -4,11 +4,12 @@ import { STORE_GROUPS, BUILDINGS, GOODS, FOODS, goodName, recipesOf, troopOf } f
 import { OUTPUT_CAP, cnt, missingInputs } from '../sim/building.js';
 import { S } from '../sim/settler.js';
 import { canDemolish, doomedBy } from '../sim/demolish.js';
-import { awayFrom } from '../sim/military.js';
+import { awayFrom, spareHorses } from '../sim/military.js';
 import { TICKS_PER_SECOND, SPARE_TOOL_TICKS } from '../sim/world.js';
 import { buildIcon, goodIcon, pictureIcon } from './icons.js';
 
 const SPEEDS = [1, 2, 4];
+const ALL_OF_THEM = 999;
 // The build bar, in the order a town usually grows. Within a group, buildings
 // follow their supply chain. Anything not listed here lands in "Other".
 const GROUPS = [
@@ -29,6 +30,9 @@ const WAIT_KINDS = [
   ['worker', 'no worker'],
   ['full', 'stock full'],
 ];
+const RATE_EVERY = 6;       // seconds between notes of what is in store
+const RATE_SAMPLES = 11;    // so a rate looks back about a minute
+const RATE_MIN_SECONDS = 30; // and says nothing until it has this much to go on
 const STUCK_SECONDS = 30; // a building is listed as waiting only after this long, game time
 const TAB_KEY = 'settlers-build-tab';
 const TAP_TIP_MS = 2500; // how long a tapped button keeps its cost on show
@@ -58,9 +62,15 @@ export class Hud {
     $('demolish').addEventListener('click', () => {
       if (this.selected) this.tapDemolish(this.selected);
     });
+    $('star').addEventListener('click', () => { if (this.selected) this.onCommand({ type: 'star', id: this.selected.id }); });
+    $('pausebtn').addEventListener('click', () => { if (this.selected) this.onCommand({ type: 'pause', id: this.selected.id }); });
     $('enemy').addEventListener('click', () => onShowEnemy());
-    $('send3').addEventListener('click', () => this.sendSelected(3));
-    $('sendall').addEventListener('click', () => this.sendSelected(99));
+    this.wanted = { soldier: 3, archer: 0 }; // who to send; ALL_OF_THEM means however many there are
+    $('send').addEventListener('click', () => this.sendSelected());
+    $('army').addEventListener('click', (e) => {
+      const btn = e.target.closest('button');
+      if (btn) this.stepArmy(btn.closest('.troop').dataset.troop, btn.dataset.step);
+    });
     $('addsoldier').addEventListener('click', () => {
       if (this.selected) this.onCommand({ type: 'reinforce', id: this.selected.id });
     });
@@ -337,8 +347,19 @@ export class Hud {
     return others > 0 ? `Confirm: also destroys ${others} building${others > 1 ? 's' : ''}` : 'Confirm demolish?';
   }
 
-  sendSelected(count) {
-    if (this.selected) this.onCommand({ type: 'attack', target: this.selected.id, count });
+  /** How many of this troop would go if Send were pressed now. */
+  chosen(troop) {
+    return Math.min(this.wanted[troop], cnt(this.world.hq(this.me).stockOut, troop));
+  }
+
+  stepArmy(troop, step) {
+    this.wanted[troop] = step === 'all' ? ALL_OF_THEM : Math.max(0, this.chosen(troop) + Number(step));
+    this.refreshLeft = 0;
+    this._updateActions();
+  }
+
+  sendSelected() {
+    if (this.selected) this.onCommand({ type: 'attack', target: this.selected.id, soldiers: this.chosen('soldier'), archers: this.chosen('archer') });
   }
 
   /** Shows the right action buttons for the selected building. The buttons stay in the page, so taps are never lost to a rebuild. */
@@ -361,7 +382,14 @@ export class Hud {
         btn.textContent = `${btn.dataset.group}: ${on ? 'stores' : 'refused'}`;
       }
     }
-    this.actions.hidden = kind === '' && !removable && !stocking;
+    const mineNow = !!b && !w.result && b.player === me && !b.demolished && b.id !== w.hqIds[me];
+    const pausable = mineNow && b.constructed && !!b.def.worker && !troopOf(b.def) && b.kind !== 'watch';
+    $('star').hidden = !mineNow;
+    $('star').textContent = mineNow && b.starred ? '\u2605 Priority' : '\u2606 Priority';
+    $('star').classList.toggle('on', mineNow && !!b.starred);
+    $('pausebtn').hidden = !pausable;
+    $('pausebtn').textContent = pausable && b.paused ? 'Resume' : 'Pause';
+    this.actions.hidden = kind === '' && !removable && !stocking && !mineNow;
     const button = $('demolish');
     button.hidden = !removable;
     const armed = removable && !!this.armed && this.armed.id === b.id;
@@ -369,14 +397,24 @@ export class Hud {
     button.classList.toggle('armed', armed);
     {
       this.shownActions = kind;
-      $('send3').hidden = kind !== 'attack';
-      $('sendall').hidden = kind !== 'attack';
+      $('send').hidden = kind !== 'attack';
+      $('army').hidden = kind !== 'attack';
       $('addsoldier').hidden = kind !== 'reinforce';
     }
-    const have = cnt(w.hq(me).stockOut, 'soldier');
     if (kind === 'attack') {
-      $('send3').textContent = `Send 3 (${have} ready)`;
-      $('sendall').textContent = `Send all (${have})`;
+      let total = 0;
+      for (const row of $('army').querySelectorAll('.troop')) {
+        const { troop } = row.dataset;
+        const n = this.chosen(troop);
+        total += n;
+        row.querySelector('span').textContent = `${goodName(troop)} ${n}/${cnt(w.hq(me).stockOut, troop)}`;
+      }
+      const horses = spareHorses(w, me);
+      $('horses').textContent = horses
+        ? `${horses} spare horse${horses > 1 ? 's' : ''}: ${Math.min(horses, total)} of ${total} will ride`
+        : 'No spare horses: everyone walks';
+      $('send').textContent = `Send ${total}`;
+      $('send').disabled = total === 0;
     }
     if (kind === 'reinforce') $('addsoldier').textContent = `Add ${troopOf(b.def)} (${b.garrison.length + awayFrom(w, b)}/${b.def.capacity})`;
   }
@@ -407,7 +445,7 @@ export class Hud {
     if (text.includes('fortifying')) return w.hq(2);
     if (text.includes('spare tool')) return w.hq(me);
     if (text.includes('marching on')) {
-      const army = w.settlers.filter((s) => !s.retired && s.state === S.ATTACKING && w.foes(s.player, me));
+      const army = w.settlers.filter((s) => !s.retired && (s.state === S.ATTACKING || s.state === S.SHOOTING) && w.foes(s.player, me));
       const at = army.map((s) => w.buildings[s.target]).filter((b) => b && !b.demolished && text.includes(b.name));
       return at.pop() || null;
     }
@@ -521,13 +559,14 @@ export class Hud {
       if (content !== this.overviewHtml) { this.overviewHtml = content; $('overviewbody').innerHTML = content; }
     }
     const me = this.me;
+    this._sampleStock();
     const known = new Set(STOCK_GROUPS.flatMap(([, ids]) => ids));
     const groups = [...STOCK_GROUPS, ['Other', Object.keys(GOODS).filter((g) => !known.has(g))]];
     const goods = groups.map(([title, ids]) => {
       const shown = ids.filter((g) => g in GOODS && (w.stored(g, me) > 0 || (w.statsOf(me)[g] || 0) > 0 || ALWAYS_SHOWN.includes(g)));
       if (shown.length === 0) return '';
       const head = `<i>${title}</i>`;
-      const items = shown.map((g) => `<span class="it" data-tip="${goodName(g)}"><img src="${goodIcon(g)}" alt="${goodName(g)}">${w.stored(g, me)}</span>`);
+      const items = shown.map((g) => `<span class="it" data-tip="${goodName(g)}${this.rateText(g)}"><img src="${goodIcon(g)}" alt="${goodName(g)}">${w.stored(g, me)}</span>`);
       return `<span class="grp">${head}${items.join('')}</span>`;
     }).join('');
     this._updateWaiting();
@@ -537,7 +576,29 @@ export class Hud {
     const forge = percent === null ? '' : `<span class="sep"></span><span class="it" data-tip="Forging a tool"><img src="${pictureIcon('forge')}" alt="Forging a tool">${percent}%</span>`;
     const html = `${goods}${forge}<span class="sep"></span><span class="it" data-tip="Settlers: ${w.population(me)} of ${w.maxSettlers(me)}, ${w.idleCarriers(me).length} free"><img src="${pictureIcon('settler')}" alt="Settlers">${w.population(me)}/${w.maxSettlers(me)} <small>(${w.idleCarriers(me).length} free)</small></span><span class="sep"></span>${clock}`;
     if (html !== this.stockHtml) { this.stockHtml = html; this.stock.innerHTML = html; } // leave it alone when nothing changed, so a tip stays put
+    this.info.classList.toggle('card', !!this.selected);
     this.info.textContent = this.selected ? this.describe(this.selected) : this.hint();
+  }
+
+  /** Notes what is in store every few seconds, to tell how fast each good is rising or falling. */
+  _sampleStock() {
+    const w = this.world;
+    if (this.rateWorld !== w) { this.rateWorld = w; this.samples = []; }
+    const last = this.samples[this.samples.length - 1];
+    if (last && w.tick - last.tick < RATE_EVERY * TICKS_PER_SECOND) return;
+    const stored = {};
+    for (const g of Object.keys(GOODS)) stored[g] = w.stored(g, this.me);
+    this.samples.push({ tick: w.tick, stored });
+    if (this.samples.length > RATE_SAMPLES) this.samples.shift();
+  }
+
+  /** ', +3/min' or ', -2/min': the change in store over the last minute or so, once there is enough to go on. */
+  rateText(g) {
+    const first = this.samples[0];
+    const last = this.samples[this.samples.length - 1];
+    if (!first || !last || last.tick - first.tick < RATE_MIN_SECONDS * TICKS_PER_SECOND) return '';
+    const perMinute = Math.round(((last.stored[g] - first.stored[g]) * 60 * TICKS_PER_SECOND) / (last.tick - first.tick));
+    return `, ${perMinute > 0 ? '+' : ''}${perMinute}/min`;
   }
 
   /** Why a finished building of yours isn't producing, or '' when it is fine. */
@@ -615,7 +676,7 @@ export class Hud {
       else if (b.kind === 'military' || b.typeId === 'stronghold') {
         lines.push(`Defenders: ${this.world.enemyDefenders(b)}. Capture it to take its land.`);
       } else {
-        lines.push(`Defenders: ${this.world.enemyDefenders(b)}. Send soldiers to destroy it.`);
+        lines.push(`Defenders: ${this.world.enemyDefenders(b)}. Send soldiers or archers to destroy it.`);
         if (b.typeId === 'barracks') lines.push('Without it the enemy cannot train soldiers.');
       }
       return lines.join('\n');
@@ -627,7 +688,7 @@ export class Hud {
       lines.push('Storehouse. New carriers come from here.');
       const ticks = this.world.spareTool[this.world.viewer];
       if (ticks > 0) lines.push(`No tools left: forging a spare one (${Math.floor((ticks * 100) / SPARE_TOOL_TICKS)}%)`);
-      lines.push('With gold in store, each soldier you send out is paid 1 and fights tougher.');
+      lines.push('With gold in store, each soldier or archer you send out is paid 1 and fights tougher.');
       lines.push(`Defenders: ${b.garrison.length} militia + ${cnt(b.stockOut, 'soldier')} soldiers`);
       const riding = (kind) => this.world.settlers.filter((s) => !s.retired && s.player === this.world.viewer && s.mount === kind).length;
       if (riding('horse') || riding('camel') || riding('carriage')) {
@@ -643,7 +704,7 @@ export class Hud {
       if (b.typeId === 'cattle_farm') lines.push('Milk goes to the Dairy and cows to the Butcher.');
       if (b.typeId === 'dairy') lines.push('Churns milk into butter, which miners eat.');
       if (b.typeId === 'beekeeper') lines.push('Honey goes to the Mage Hut and the Healer.');
-      if (b.typeId === 'mage_hut') lines.push('Brews gold and honey into spells. Each spell shields 3 soldiers you send to attack.');
+      if (b.typeId === 'mage_hut') lines.push('Brews gold and honey into spells. Each spell shields 3 soldiers or archers you send to attack.');
       if (b.typeId === 'healer') lines.push('Spends honey to mend wounded defenders in towers within 12 tiles.');
       const tool = b.workerId >= 0 ? this.world.settlers[b.workerId].tool : '';
       if (tool) lines.push(tool === 'copper_tool' ? 'Using a copper tool: works slower' : 'Using an iron tool');
@@ -653,10 +714,12 @@ export class Hud {
       if (list(b.stockIn)) lines.push(`Waiting to use: ${list(b.stockIn)}`);
       if (list(b.stockOut)) lines.push(`Ready for pickup: ${list(b.stockOut)}`);
     }
+    if (b.starred && b.player === this.me) lines.push('Marked as a priority: it gets materials, workers and tools first.');
     return lines.join('\n');
   }
 
   workerStatus(b) {
+    if (b.paused) return 'Paused. It takes nothing in and makes nothing. Tap Resume to start it again.';
     if (b.kind === 'housing') return `Room for ${b.def.housing} more settlers.`;
     if (b.workerId === -1 && b.noTool && b.needs === 'archer') return 'Needs a trained archer. Archers come from an Archery Range (2 planks + bread).';
     if (b.workerId === -1 && b.noTool && b.needs === 'soldier') return 'Needs a trained soldier. Soldiers come from a Barracks (sword + bread).';

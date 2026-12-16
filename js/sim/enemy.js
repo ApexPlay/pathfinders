@@ -27,11 +27,13 @@ export const PLAN = [
 export const FIRST_EXPAND = 4800;   // 8 minutes in, over and above the towers in the plan
 export const EXPAND_EVERY = 1800;   // then another tower every 3 minutes
 export const MAX_EXPANSIONS = 9;    // towers it will add in all
-export const FIRST_RAID = 7200;     // 12 minutes in
+export const FIRST_RAID = 18000;    // 30 minutes in: a long, quiet start to build up in
+export const FIRST_RAID_SPREAD = 3000; // the first raid comes up to 5 minutes after the quiet start ends, at random
+export const RAID_JITTER = 0.4;     // after the first raid each gap is its usual length times 0.6 to 1.4, so you cannot set a clock by it
 const STRONGHOLD_GUARD = 8;          // the stronghold starts with this many, and is refilled to it, no further
 
 // How strong the computer is. Normal is what it always was; Hard starts richer, builds and
-// expands faster, raids sooner and bigger, and keeps its stronghold better manned.
+// expands faster, raids sooner (22 minutes in, against 30) and bigger, and keeps its stronghold better manned.
 export const LEVELS = {
   normal: {
     // what the stronghold starts with: a little more than you, since it cannot plan ahead
@@ -43,7 +45,7 @@ export const LEVELS = {
   hard: {
     stock: { plank: 65, stone: 95, iron_tool: 32, bread: 14, soldier: 10 },
     carriers: 14, buildEvery: 330, maxSites: 3, guard: 11,
-    firstRaid: 5400, raidSize: 3, raidGap: 0.8,
+    firstRaid: 13500, raidSize: 3, raidGap: 0.8,
     firstExpand: 3300, expandEvery: 1200, maxExpansions: 12,
   },
 };
@@ -59,6 +61,7 @@ export function stockEnemy(world) {
 
 export const enemyBuildings = (world, typeId) => world.buildings.filter((b) => b.player === 2 && !b.demolished && b.typeId === typeId);
 
+const ARCHERS_BY = 0.75;           // this far towards its first raid it starts on archers
 const RAID_KEEP = 3;                // soldiers held back from the towers, so raids still go out
 const THREAT_RANGE = 22;   // your tower this close to one of theirs counts as pressure
 const BIG_ARMY = 8;        // soldiers at home that count as a threat
@@ -79,19 +82,21 @@ const homes = (world) => people(world).map((p) => world.hq(p));
 /** How far a cell is from the nearest of your headquarters, squared. */
 const toNearestHome = (world, cell) => Math.min(...homes(world).map((h) => world.dist2(cell, h.cell)));
 
-/** Your fighting strength as the enemy sees it: soldiers at home and in towers, allies together. */
+const army = (hq) => cnt(hq.stockOut, 'soldier') + cnt(hq.stockOut, 'archer');
+
+/** Your fighting strength as the enemy sees it: soldiers and archers at home, soldiers in towers, allies together. */
 export function yourStrength(world) {
-  const pools = homes(world).reduce((n, h) => n + cnt(h.stockOut, 'soldier'), 0);
+  const pools = homes(world).reduce((n, h) => n + army(h), 0);
   return peoplesBuildings(world).filter((b) => b.kind === 'military').reduce((n, b) => n + b.garrison.length, pools);
 }
 
 const attackedTargets = (world) => new Set(world.settlers
-  .filter((s) => !s.retired && world.foes(s.player, 2) && s.role === 'soldier' && s.post < 0 && s.target >= 0)
+  .filter((s) => !s.retired && world.foes(s.player, 2) && (s.role === 'soldier' || s.role === 'archer') && s.post < 0 && s.target >= 0)
   .map((s) => s.target));
 
 /** Is the enemy on its guard: under attack, facing a big army, or with your towers close by? */
 export function threatened(world) {
-  if (homes(world).some((h) => cnt(h.stockOut, 'soldier') >= BIG_ARMY)) return true;
+  if (homes(world).some((h) => army(h) >= BIG_ARMY)) return true;
   const theirs = standing(world, 2).filter((b) => b.def.territory);
   if ([...attackedTargets(world)].some((id) => world.buildings[id].player === 2)) return true;
   return peoplesBuildings(world).some((b) => b.kind === 'military' && theirs.some((t) => world.dist2(b.cell, t.cell) <= THREAT_RANGE ** 2));
@@ -122,7 +127,7 @@ export function raidTarget(world) {
 
 export function raidGap(world) {
   const strength = yourStrength(world);
-  const theirs = spare(world, 2);
+  const theirs = spare(world, 2) + spare(world, 2, 'archer');
   const gap = strength < theirs ? RAID_GAP_WEAK : strength >= theirs + BIG_ARMY ? RAID_GAP_STRONG : RAID_GAP;
   return Math.round(gap * levelOf(world).raidGap);
 }
@@ -172,6 +177,8 @@ export function needs(world) {
     want('archery_range', 1);
     if (built('archery_range')) want('watchtower', 2);
   }
+  // archers to raid with, ready before the first raid
+  if (built('bakery') && built('barracks') && world.tick >= levelOf(world).firstRaid * ARCHERS_BY) want('archery_range', 1);
   // expansion, while there are soldiers to man the tower and still raid with
   if (world.tick >= world.enemy.nextExpand && spare(world, 2) >= RAID_KEEP + 3 && addedTowers(world) < levelOf(world).maxExpansions) wanted.push('guard_tower');
   return wanted;

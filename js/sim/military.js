@@ -7,14 +7,18 @@
 // buildings. Capturing the stronghold wins the game; losing your headquarters
 // loses it. Fights are decided by deterministic dice, so saves still replay.
 //
+// Attacks are made by soldiers and archers together. Each takes a horse if there is one
+// to spare: from the headquarters, or from a carrier standing idle on one. Archers stop a
+// few tiles short and shoot; only soldiers can take a tower or a headquarters.
+//
 // Defense: Watchtower archers shoot enemy soldiers in range, and a guard tower
 // (yours or theirs) holding more than one soldier sends the rest out to meet
 // enemies who come near.
 import { S } from './settler.js';
 import { add, cnt } from './building.js';
 import { troopOf } from '../data.js';
-import { FIRST_BUILD, stockEnemy, raidTarget, raidGap, levelOf } from './enemy.js';
-import { remove, cancelDeliveries, releaseWorker } from './demolish.js';
+import { FIRST_BUILD, FIRST_RAID_SPREAD, RAID_JITTER, stockEnemy, raidTarget, raidGap, levelOf } from './enemy.js';
+import { remove, cancelDeliveries, releaseWorker, returnTool } from './demolish.js';
 
 export const DEFENDER_HP = 4;
 export const ATTACKER_HP = 3;
@@ -23,10 +27,14 @@ const ROUND_TICKS = 5;      // fights advance every 5 ticks (half a second)
 const HIT_CHANCE = 0.5;
 export const ARCHER_HP = 2;  // archers are weak up close
 export const SHOOT_TICKS = 20;   // every archer looses an arrow this often, for 1 damage
+export const BOW_RANGE = 4;      // how far an attacking archer shoots: less than a watchtower
+export const MOUNT_HP = { soldier: 2, archer: 1 }; // what a horse adds (a mounted soldier is a knight)
+const ATTACK_HP = { soldier: ATTACKER_HP, archer: ARCHER_HP };
 export const SORTIE_RANGE = 5;   // an enemy this close to a guard tower brings its soldiers out
 export const LEASH = 8;          // how far from their tower they will chase
 export const MILITIA = 3;   // the headquarters always has a few militia
 const RAID_RESERVE = 1;     // soldiers the enemy keeps home for its towers
+const RAID_ARCHER_RESERVE = 1; // ... and archers
 
 export function placeEnemy(world) {
   const m = world.map;
@@ -86,7 +94,7 @@ export function placeEnemy(world) {
   }
   m.version++;
   world.enemy = {
-    hqId: hq.id, raids: 0, nextRaid: level.firstRaid, nextBuild: FIRST_BUILD,
+    hqId: hq.id, raids: 0, nextRaid: level.firstRaid + Math.floor(world.rng.next() * FIRST_RAID_SPREAD), nextBuild: FIRST_BUILD,
     wary: false, towers: 2, nextExpand: level.firstExpand, defenderHp: DEFENDER_HP, archerHp: ARCHER_HP,
   };
   world.recomputeTerritory();
@@ -126,37 +134,66 @@ export function updateMilitary(world) {
     runSkirmishes(world);
     runFights(world);
   }
+  archery(world);
 }
 
-// --- Sending soldiers ---------------------------------------------------------------
-function spawnSoldier(world, player, from, target) {
-  const s = world._spawn(from.door);
-  s.role = 'soldier';
-  s.player = player;
-  s.hp = ATTACKER_HP;
-  s.target = target.id;
-  const p = world.paths.find(s.cell, target.door);
-  if (p === null) return null;
-  s.state = S.ATTACKING;
-  s.setPath(p);
-  return s;
+// --- Sending troops ---------------------------------------------------------------
+/** Carriers standing idle on a horse, who will give it up to the army. */
+const idleRiders = (world, player) => world.idleCarriers(player).filter((s) => s.mount === 'horse');
+
+/** How many horses an army sent now could ride. */
+export const spareHorses = (world, player) => world.hq(player).availableOut('horse') + idleRiders(world, player).length;
+
+/** Takes one spare horse, those waiting at the headquarters first. False when there is none. */
+function takeHorse(world, player) {
+  const hq = world.hq(player);
+  if (hq.availableOut('horse') > 0) { add(hq.stockOut, 'horse', -1); return true; }
+  const rider = idleRiders(world, player)[0];
+  if (!rider) return false;
+  rider.mount = '';
+  return true;
+}
+
+/**
+ * Sends soldiers and archers from the headquarters against `target`, mounting as many as
+ * there are horses for, soldiers first. Returns those who set out: none if there is no way.
+ */
+function march(world, player, target, counts) {
+  const hq = world.hq(player);
+  const path = world.paths.find(hq.door, target.door);
+  if (path === null) return [];
+  const out = [];
+  for (const role of ['soldier', 'archer']) {
+    for (let k = 0; k < counts[role]; k++) {
+      const s = world._spawn(hq.door, player);
+      s.role = role;
+      s.hp = ATTACK_HP[role];
+      s.target = target.id;
+      s.state = S.ATTACKING;
+      if (takeHorse(world, player)) {
+        s.mount = 'horse';
+        s.hp += MOUNT_HP[role];
+      }
+      s.setPath(path.slice());
+      add(hq.stockOut, role, -1);
+      out.push(s);
+    }
+  }
+  return out;
 }
 
 function launchRaid(world) {
   const e = world.enemy;
   const from = world.buildings[e.hqId];
-  const size = Math.min(from.availableOut('soldier') - RAID_RESERVE, levelOf(world).raidSize + e.raids);
-  if (size < 2) { e.nextRaid = world.tick + 600; return; }
+  const size = levelOf(world).raidSize + e.raids;
+  // up to a third of a raid are archers, keeping one at home for its watchtowers
+  const archers = Math.max(0, Math.min(from.availableOut('archer') - RAID_ARCHER_RESERVE, Math.floor(size / 3)));
+  const soldiers = Math.min(from.availableOut('soldier') - RAID_RESERVE, size - archers);
+  if (soldiers < 2) { e.nextRaid = world.tick + 600; return; }
   const target = raidTarget(world);
-  let sent = 0;
-  for (let k = 0; k < size; k++) {
-    const s = spawnSoldier(world, 2, from, target);
-    if (s) sent++;
-    else { world.settlers[world.settlers.length - 1].retired = true; }
-  }
-  if (sent === 0) { e.nextRaid = world.tick + 600; return; }
-  add(from.stockOut, 'soldier', -sent);
-  e.nextRaid = world.tick + raidGap(world);
+  if (march(world, 2, target, { soldier: soldiers, archer: archers }).length === 0) { e.nextRaid = world.tick + 600; return; }
+  // the seeded generator, so a saved or shared game still replays the same raids
+  e.nextRaid = world.tick + Math.round(raidGap(world) * (1 - RAID_JITTER + 2 * RAID_JITTER * world.rng.next()));
   e.raids++;
   e.lastOn = target.player;
   world.stats.raids = (world.stats.raids || 0) + 1;
@@ -208,24 +245,24 @@ function pay(world, player) {
   return GOLD_HP;
 }
 
-/** Player command: send up to `count` soldiers from the headquarters to attack `targetId`. */
-export function attack(world, targetId, count, player = 1) {
+/** Player command: send up to this many soldiers and archers from the headquarters against `targetId`. */
+export function attack(world, targetId, wanted, player = 1) {
   const t = world.buildings[targetId];
   if (!t || !world.foes(t.player, player) || !t.constructed || world.result) return 'Nothing to attack there';
   const hq = world.hq(player);
-  const n = Math.min(count, hq.availableOut('soldier'));
-  if (n <= 0) return 'No soldiers in the headquarters. Build a Barracks.';
-  let sent = 0;
-  const out = [];
-  for (let k = 0; k < n; k++) {
-    const s = spawnSoldier(world, player, hq, t);
-    if (s) { sent++; s.hp += pay(world, player); out.push(s); }
-    else { world.settlers[world.settlers.length - 1].retired = true; }
-  }
+  // (a guest's order arrives over the wire, so take nothing on trust)
+  const count = (role) => Math.max(0, Math.min(Math.floor(wanted[role]) || 0, hq.availableOut(role)));
+  const counts = { soldier: count('soldier'), archer: count('archer') };
+  if (counts.soldier + counts.archer === 0) return 'Nobody to send. Train soldiers in a Barracks or archers in an Archery Range.';
+  const out = march(world, player, t, counts);
+  if (out.length === 0) return "Your army can't reach it";
+  for (const s of out) s.hp += pay(world, player);
   shield(world, player, out);
-  if (sent === 0) return "Your soldiers can't reach it";
-  add(hq.stockOut, 'soldier', -sent);
-  world.say(player, `${sent} soldier${sent > 1 ? 's' : ''} sent to attack the ${t.name}`);
+  const named = ['soldier', 'archer']
+    .map((role) => [role, out.filter((s) => s.role === role).length])
+    .filter(([, n]) => n > 0)
+    .map(([role, n]) => `${n} ${role}${n > 1 ? 's' : ''}`).join(' and ');
+  world.say(player, `${named} sent to attack the ${t.name}`);
   if (world.humans.includes(t.player)) world.say(t.player, `Enemy soldiers are marching on your ${t.name}!`);
   return '';
 }
@@ -250,7 +287,7 @@ export function reinforce(world, id, player = 1) {
 export function arrive(world, s) {
   const b = world.buildings[s.target];
   if (!b || b.razed || b.demolished || !world.foes(b.player, s.player) || world.result) goHome(world, s);
-  else s.state = S.FIGHTING;
+  else s.state = s.role === 'archer' ? S.SHOOTING : S.FIGHTING;
 }
 
 export function goHome(world, s) {
@@ -262,18 +299,87 @@ export function goHome(world, s) {
   s.setPath(p);
 }
 
-/** A soldier reaches home (or has nowhere to go): back into the pool. */
+/** A soldier or archer reaches home (or has nowhere to go): back into the pool, horse and all. */
 export function retire(world, s, survived) {
   s.retired = true;
   s.state = S.INSIDE;
   s.path = [];
   s.pathPos = 0;
   if (!survived || world.out[s.player]) return;
-  add(world.hq(s.player).stockOut, 'soldier', 1);
+  add(world.hq(s.player).stockOut, s.role, 1);
+  returnHorse(world, s);
+}
+
+function returnHorse(world, s) {
+  if (s.mount && !world.out[s.player]) add(world.hq(s.player).stockOut, 'horse', 1);
+  s.mount = '';
+}
+
+// --- Attacking archers ------------------------------------------------------------
+/** Archers halt once their target is in bowshot, then shoot until it falls or nobody can take it. */
+function archery(world) {
+  const loose = world.tick % SHOOT_TICKS === 0;
+  for (const s of world.settlers) {
+    if (s.retired || s.role !== 'archer' || s.home >= 0) continue;
+    if (s.state !== S.ATTACKING && s.state !== S.SHOOTING) continue;
+    const b = world.buildings[s.target];
+    const gone = b.razed || b.demolished || !world.foes(b.player, s.player) || world.result;
+    if (s.state === S.ATTACKING) {
+      if (!gone && world.dist2(s.cell, b.door) <= BOW_RANGE ** 2) s.halt(); // arrive() takes it from here
+      continue;
+    }
+    if (gone) goHome(world, s);
+    else if (loose) volley(world, s, b);
+  }
+}
+
+/** One arrow: at the nearest enemy in the open, or else at whoever holds the target. */
+function volley(world, s, b) {
+  let foe = null;
+  let best = BOW_RANGE ** 2 + 1;
+  for (const e of world.settlers) {
+    if (!isTroopOut(e) || !world.foes(e.player, s.player)) continue;
+    const d = world.dist2(e.cell, s.cell);
+    if (d < best) { best = d; foe = e; }
+  }
+  const height = s.mount ? 30 : 18;
+  if (foe) {
+    world.shots.push({ from: s.cell, to: foe.cell, height });
+    if (--foe.hp <= 0) fall(world, foe);
+    return;
+  }
+  const defs = defendersOf(world, b);
+  const hit = defs.filter((d) => d.hp > 0).pop();
+  if (hit) {
+    world.shots.push({ from: s.cell, to: b.door, height });
+    if (--hit.hp <= 0) {
+      const stat = world.teamOf(s.player) === 1 ? 'enemyKilled' : 'yourKilled';
+      world.stats[stat] = (world.stats[stat] || 0) + 1;
+    }
+    writeBack(world, b, defs);
+    if (defs.some((d) => d.hp > 0)) return;
+  }
+  overrun(world, s, b);
+}
+
+/** Nobody is left defending `b`: archers can wreck a plain building, but cannot take a tower or a headquarters. */
+function overrun(world, s, b) {
+  const with_ = (role) => world.settlers.filter((o) => !o.retired && o.role === role && o.player === s.player
+    && o.post < 0 && o.home < 0 && o.target === b.id && INCOMING.includes(o.state));
+  if (b.kind !== 'military' && b.typeId !== 'stronghold' && !holdsPool(world, b)) {
+    capture(world, b, with_('archer'));
+    return;
+  }
+  // a soldier on the way will take it: wait for them
+  if (world.settlers.some((o) => !o.retired && o.role === 'soldier' && !world.foes(o.player, s.player)
+    && o.post < 0 && o.target === b.id && INCOMING.includes(o.state))) return;
+  for (const a of with_('archer')) goHome(world, a);
+  world.say(s.player, `Your archers cannot take the ${b.name} without soldiers`);
 }
 
 // --- Watchtowers ------------------------------------------------------------------
-const isSoldier = (s) => s.role === 'soldier' && !s.retired && s.state !== S.INSIDE;
+// (an archer with a home is a watchtower's own, not one of an army)
+export const isTroopOut = (s) => (s.role === 'soldier' || (s.role === 'archer' && s.home < 0)) && !s.retired && s.state !== S.INSIDE;
 
 function fall(world, s) {
   retire(world, s, false);
@@ -288,7 +394,7 @@ function shoot(world) {
       let best = null;
       let bestD = b.def.range ** 2 + 1;
       for (const s of world.settlers) {
-        if (!isSoldier(s) || !world.foes(s.player, b.player)) continue;
+        if (!isTroopOut(s) || !world.foes(s.player, b.player)) continue;
         const d = world.dist2(s.cell, b.cell);
         if (d < bestD) { bestD = d; best = s; }
       }
@@ -300,9 +406,9 @@ function shoot(world) {
 }
 
 // --- Sorties ----------------------------------------------------------------------
-const INCOMING = [S.ATTACKING, S.FIGHTING, S.SKIRMISH];
+const INCOMING = [S.ATTACKING, S.FIGHTING, S.SHOOTING, S.SKIRMISH];
 /** An enemy soldier on the attack (not one of another tower's defenders, nor one going home). */
-const isIntruder = (world, s, player) => isSoldier(s) && world.foes(s.player, player) && s.post < 0 && INCOMING.includes(s.state);
+const isIntruder = (world, s, player) => isTroopOut(s) && world.foes(s.player, player) && s.post < 0 && INCOMING.includes(s.state);
 
 function sendSorties(world) {
   for (const b of world.buildings) {
@@ -444,7 +550,8 @@ function runFights(world) {
   // with nobody fighting at its door, a headquarters' soldiers rest and are well again
   for (const p of world.humans) {
     const hq = world.hq(p);
-    if (hq.poolHp.length && !groups.has(hq.id)) hq.poolHp = [];
+    const shotAt = world.settlers.some((s) => !s.retired && s.state === S.SHOOTING && s.target === hq.id);
+    if (hq.poolHp.length && !groups.has(hq.id) && !shotAt) hq.poolHp = [];
   }
   for (const [targetId, att] of groups) {
     const b = world.buildings[targetId];
@@ -521,7 +628,12 @@ function capture(world, b, winners) {
   b.claimed = true;
   b.garrison = [];
   winners.forEach((w, k) => {
-    if (k < b.def.capacity) { b.garrison.push(Math.max(1, w.hp)); retire(world, w, false); }
+    if (k < b.def.capacity) {
+      // the horse goes home; the soldier stays, as tough as they are on foot
+      b.garrison.push(Math.max(1, w.hp - (w.mount ? MOUNT_HP.soldier : 0)));
+      returnHorse(world, w);
+      retire(world, w, false);
+    }
     else goHome(world, w);
   });
   world.recomputeTerritory();
@@ -567,7 +679,10 @@ function takeOverLand(world, from, to, tower) {
     const cells = b.def.onMountain ? [b.door] : [b.cell, b.door];
     if (!cells.some((c) => world.territory.ownerAt(c % world.map.width, Math.floor(c / world.map.width)) === to)) continue;
     cancelDeliveries(world, b);
+    returnTool(world, b);
     releaseWorker(world, b);
+    b.starred = false;
+    b.paused = false;
     b.player = to;
     b.noTool = false;
     b.needs = '';

@@ -22,7 +22,7 @@ import { Settler, S } from './settler.js';
 import { runDispatcher } from './dispatcher.js';
 import { sitePriority } from './priority.js';
 import { Wear, FAINT } from './wear.js';
-import { demolish, claimsLand } from './demolish.js';
+import { demolish, claimsLand, cancelDeliveries, releaseWorker, returnTool } from './demolish.js';
 import { updateEnemyTown } from './enemy.js';
 import { placeEnemy, updateMilitary, heal, woundedNear, attack, reinforce, arrive, retire, returnToPost, DEFENDER_HP, ARCHER_HP, MILITIA } from './military.js';
 
@@ -36,6 +36,20 @@ export const MAP_SIZE = 72;
 export const WATERED_GROWTH = 0.7; // of the usual time, for a field near water
 export const COOP_SIZE = 81; // three towns need a bigger island
 export const SPARE_TOOL_TICKS = 1200; // with no tool anywhere, the headquarters forges one in 2 minutes
+
+// what is wrong with a cell, said of the building's own spot and of its doorway
+const FIT_TEXT = {
+  terrain: 'Needs flat, dry land',
+  occupied: 'Something is in the way',
+  blocked: 'Trees, rocks or fields are in the way',
+  territory: 'Outside your territory',
+};
+const DOOR_TEXT = {
+  terrain: 'The doorway needs flat, dry land',
+  occupied: 'Something is in front of the doorway',
+  blocked: 'Trees, rocks or fields are blocking the doorway',
+  territory: 'The doorway is outside your territory',
+};
 
 export class World {
   /**
@@ -266,13 +280,38 @@ export class World {
       let err = '';
       if (this.out[player]) err = 'Your headquarters has fallen. You can only watch now.';
       else if (c.type === 'place') err = this.place(c.building, c.x, c.y, player);
-      else if (c.type === 'attack') err = attack(this, c.target, c.count, player);
+      else if (c.type === 'attack') err = attack(this, c.target, { soldier: c.soldiers ?? c.count, archer: c.archers }, player);
       else if (c.type === 'demolish') err = demolish(this, c.id, player);
       else if (c.type === 'reinforce') err = reinforce(this, c.id, player);
+      else if (c.type === 'pause') err = this.setPaused(c.id, player);
+      else if (c.type === 'star') err = this.toggleStar(c.id, player);
       else if (c.type === 'storefilter') err = this.setStoreFilter(c.id, c.group, !!c.on, player);
       if (err) this.say(player, err);
     }
     this.commands.length = 0;
+  }
+
+  /** Switches one of your workplaces off or on again. A paused one gives its worker and tool back. */
+  setPaused(id, player) {
+    const b = this.buildings[id];
+    if (!b || b.player !== player || b.demolished || b.razed || !b.constructed || !b.def.worker || troopOf(b.def) || b.kind === 'watch') return "Can't pause that";
+    if (!b.paused) {
+      cancelDeliveries(this, b);
+      returnTool(this, b);
+      releaseWorker(this, b);
+      b.noTool = false;
+    }
+    b.paused = !b.paused;
+    this.buildingsVersion++;
+    return '';
+  }
+
+  /** Marks one of your buildings as a priority, or takes the mark off. */
+  toggleStar(id, player) {
+    const b = this.buildings[id];
+    if (!b || b.player !== player || b.demolished || b.razed || this.isHq(b)) return "Can't mark that";
+    b.starred = !b.starred;
+    return '';
   }
 
   /** Tells a Storage to take, or stop taking, every good in one group (see STORE_GROUPS). */
@@ -287,6 +326,32 @@ export class World {
     return '';
   }
 
+  /**
+   * How each of the two cells a building takes holds up: the one you tap and its doorway, diagonally
+   * down and right. A cell lists what is wrong with it: 'terrain', 'occupied', 'blocked' (trees,
+   * rocks or fields) and 'territory', or for a mine's mountain cell 'mountain' and 'seam'.
+   */
+  footprint(typeId, x, y, player = 1) {
+    const def = BUILDINGS[typeId];
+    const m = this.map;
+    const cells = [{ x, y, door: false, fails: [] }, { x: x + 1, y: y + 1, door: true, fails: [] }];
+    if (!def) return cells;
+    for (const c of cells) {
+      if (def.onMountain && !c.door) {
+        // a mine sits on the mountain itself, so this cell is judged by what it stands on
+        if (!(m.inBounds(c.x, c.y) && m.terrain[m.idx(c.x, c.y)] === MOUNTAIN)) c.fails.push('mountain');
+        else if (def.deposit && m.deposits[m.idx(c.x, c.y)] !== def.deposit) c.fails.push('seam');
+        continue;
+      }
+      if (!m.inBounds(c.x, c.y) || !m.isGrass(c.x, c.y)) { c.fails.push('terrain'); continue; }
+      const i = m.idx(c.x, c.y);
+      if (this.occupancy.has(i) || this.reserved.has(i)) c.fails.push('occupied');
+      if (m.trees[i] > 0 || m.rocks[i] > 0 || m.fields[i] > 0 || m.plants[i] === APPLE) c.fails.push('blocked');
+      if (this.territory.ownerAt(c.x, c.y) !== player) c.fails.push('territory');
+    }
+    return cells;
+  }
+
   /** Returns '' when the building fits there, otherwise the reason it doesn't. */
   canPlace(typeId, x, y, player = 1) {
     const def = BUILDINGS[typeId];
@@ -294,14 +359,14 @@ export class World {
     const m = this.map;
     if (def.onMountain && !(m.inBounds(x, y) && m.terrain[m.idx(x, y)] === MOUNTAIN)) return 'Mines go on the mountainside';
     if (def.deposit && m.deposits[m.idx(x, y)] !== def.deposit) return `Build on ${def.seam}`;
-    for (const [cx, cy] of [[x, y], [x + 1, y + 1]]) {
-      if (def.onMountain && cx === x) continue;
-      if (!m.isGrass(cx, cy)) return 'Needs flat, dry land';
-      const i = m.idx(cx, cy);
-      if (this.occupancy.has(i) || this.reserved.has(i)) return 'Something is in the way';
-      if (m.trees[i] > 0 || m.rocks[i] > 0 || m.fields[i] > 0 || m.plants[i] === APPLE) return 'Trees, rocks or fields are in the way';
-      if (this.territory.ownerAt(cx, cy) !== player) return 'Outside your territory';
+    const [spot, door] = this.footprint(typeId, x, y, player);
+    const said = [];
+    for (const code of ['terrain', 'occupied', 'blocked', 'territory']) {
+      // a problem with the doorway alone says so, so it isn't taken for one with the building
+      if (spot.fails.includes(code)) said.push(FIT_TEXT[code]);
+      else if (door.fails.includes(code)) said.push(DOOR_TEXT[code]);
     }
+    if (said.length) return said.join('. ');
     if (def.onRiver && !this._riverBy(x, y).length) return 'Goes on a river bank';
     const cell = m.idx(x, y);
     for (const s of this.settlers) {
