@@ -398,6 +398,16 @@ section('Hunter and gold');
     }
   }
   check(near, 'every starting town has each natural resource inside its border or one guard tower away');
+  let synced = true;
+  for (const opts of [{}, { versus: true }, { coop: true }]) {
+    for (let seed = 1; seed <= 20; seed++) {
+      let w;
+      try { w = new World(seed, opts); } catch { continue; }
+      const bad = [...w.map.terrain.keys()].filter((i) => !w.occupancy.has(i) && w.paths.isBlocked(i) !== (w.map.terrain[i] !== GRASS));
+      if (bad.length) { synced = false; note(`    seed ${seed} ${JSON.stringify(opts)}: ${bad.length} cells`); }
+    }
+  }
+  check(synced, 'settlers can walk on all open grass, and on no mountain or water');
   const w = new World(20261212);
   w.enemy.nextRaid = Infinity;
   const spot = findSpot(w, 'hunter');

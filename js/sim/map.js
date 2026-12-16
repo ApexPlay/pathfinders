@@ -150,6 +150,28 @@ export class GameMap {
     this.version++;
   }
 
+  /**
+   * False if a new outcrop on (x, y) might cut walkable ground in two: the open cells beside
+   * it have to stay joined to each other round it.
+   */
+  _canRaise(x, y) {
+    const ring = [[0, -1], [1, -1], [1, 0], [1, 1], [0, 1], [-1, 1], [-1, 0], [-1, -1]].map(([dx, dy]) => {
+      const nx = x + dx, ny = y + dy;
+      if (!this.inBounds(nx, ny)) return false;
+      const j = this.idx(nx, ny);
+      return this.terrain[j] === GRASS && !this.occupied?.(j);
+    });
+    const gap = ring.indexOf(false);
+    if (gap < 0) return true;
+    let groups = 0, counted = false;
+    for (let k = 1; k <= 8; k++) {
+      const c = (gap + k) % 8;
+      if (!ring[c]) counted = false;
+      else if (c % 2 === 0 && !counted) { groups++; counted = true; }
+    }
+    return groups <= 1;
+  }
+
   /** A mine covers a mountain cell and opens onto the flat cell diagonally in front of it. */
   mineable(x, y) {
     return this.inBounds(x, y) && this.terrain[this.idx(x, y)] === MOUNTAIN && this.isGrass(x + 1, y + 1);
@@ -207,6 +229,7 @@ export class GameMap {
         // Earlier outcrops may have changed what is free here.
         if (this.deposits[i] || !this.isGrass(x + 1, y + 1) || !(this.terrain[i] === MOUNTAIN || this.isGrass(x, y))) continue;
         if (this.isGrass(x - 1, y - 1) === false && this.deposits[this.idx(x - 1, y - 1)]) continue; // would bury that seam's door
+        if (this.terrain[i] !== MOUNTAIN && !this._canRaise(x, y)) continue;
         this.terrain[i] = MOUNTAIN;
         this.trees[i] = this.rocks[i] = 0;
         this.trees[door] = this.rocks[door] = 0;
@@ -336,6 +359,7 @@ export class GameMap {
         if (this.deposits[i] || !this.isGrass(x + 1, y + 1) || !(this.terrain[i] === MOUNTAIN || this.isGrass(x, y))) continue;
         if (this.inBounds(x - 1, y - 1) && this.deposits[this.idx(x - 1, y - 1)]) continue; // would bury that seam's door
         if (this.occupied && this.occupied(i)) continue;
+        if (this.terrain[i] !== MOUNTAIN && !this._canRaise(x, y)) continue;
         this.terrain[i] = MOUNTAIN;
         this.trees[i] = this.rocks[i] = 0;
         this.trees[this.idx(x + 1, y + 1)] = this.rocks[this.idx(x + 1, y + 1)] = 0;
@@ -375,7 +399,7 @@ export class GameMap {
       // do not bury a door, or a seam that is already someone's only one
       if (!this.isGrass(x + 1, y + 1) || this.deposits[i] || this.occupied?.(i)) return false;
       if (this.terrain[i] !== MOUNTAIN) {
-        if (!this.isGrass(x, y) || (this.inBounds(x - 1, y - 1) && this.deposits[this.idx(x - 1, y - 1)])) return false;
+        if (!this.isGrass(x, y) || (this.inBounds(x - 1, y - 1) && this.deposits[this.idx(x - 1, y - 1)]) || !this._canRaise(x, y)) return false;
         this.terrain[i] = MOUNTAIN;
         this.trees[i] = this.rocks[i] = 0;
       }
