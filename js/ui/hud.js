@@ -38,6 +38,8 @@ const RATE_MIN_SECONDS = 30; // and says nothing until it has this much to go on
 const STUCK_SECONDS = 30; // a building is listed as waiting only after this long, game time
 const TAB_KEY = 'settlers-build-tab';
 const TAP_TIP_MS = 2500; // how long a tapped button keeps its cost on show
+const INTRO_HINT_SECONDS = 25; // how long the first hint about looking around stays up
+const mouse = () => !!globalThis.matchMedia?.('(hover: hover) and (pointer: fine)').matches;
 const CONFIRM_SECONDS = 3; // how long a first demolish tap waits for the second
 const HOLD_MS = 450; // press this long on a touch screen to read a button instead of choosing it
 const $ = (id) => document.getElementById(id);
@@ -149,7 +151,8 @@ export class Hud {
       this.tabs.push({ title, tab, group });
       build.appendChild(group);
     }
-    this.buttons.demolish = this._modeButton(tabs, 'demolish', 'Demolish', 'tap a building twice');
+    this.buttons.demolish = this._modeButton(tabs, 'demolish', 'Demolish', `${mouse() ? 'click' : 'tap'} a building twice`);
+    this.buttons.demolish.appendChild(document.createElement('span')).textContent = 'Demolish';
     let open = null;
     try { open = localStorage.getItem(TAB_KEY); } catch (e) { /* storage unavailable */ }
     this.openTab(open === null ? this.tabs[0].title : open);
@@ -227,7 +230,7 @@ export class Hud {
     let timer = 0;
     let held = false;
     let touch = false;
-    const show = () => this.showTip(btn, name, note);
+    const show = () => this.showTip(btn, name, +btn.dataset.count ? `${note} · you have ${btn.dataset.count}` : note);
     const release = () => {
       clearTimeout(timer);
       if (held) this.hideTip(btn);
@@ -578,7 +581,7 @@ export class Hud {
     const clock = `${Math.floor(secs / 60)}:${String(secs % 60).padStart(2, '0')}`;
     const percent = this.forging();
     const forge = percent === null ? '' : `<span class="sep"></span><span class="it" data-tip="Forging a tool"><img src="${pictureIcon('forge')}" alt="Forging a tool">${percent}%</span>`;
-    const html = `${goods}${forge}<span class="sep"></span><span class="it" data-tip="Settlers: ${w.population(me)} of ${w.maxSettlers(me)}, ${w.idleCarriers(me).length} free"><img src="${pictureIcon('settler')}" alt="Settlers">${w.population(me)}/${w.maxSettlers(me)} <small>(${w.idleCarriers(me).length} free)</small></span><span class="sep"></span>${clock}`;
+    const html = `${goods}${forge}<span class="sep"></span><span class="it" data-tip="Settlers: ${w.population(me)} of ${w.maxSettlers(me)}, ${w.idleCarriers(me).length} carriers free to take a job"><img src="${pictureIcon('settler')}" alt="Settlers">${w.population(me)}/${w.maxSettlers(me)} <small>(${w.idleCarriers(me).length} free carriers)</small></span><span class="sep"></span>${clock}`;
     if (html !== this.stockHtml) { this.stockHtml = html; this.stock.innerHTML = html; } // leave it alone when nothing changed, so a tip stays put
     this.info.classList.toggle('card', !!this.selected);
     this.info.textContent = this.selected ? this.describe(this.selected) : this.hint();
@@ -654,6 +657,11 @@ export class Hud {
   }
 
   hint() {
+    const text = this._hint();
+    return mouse() ? text.replace(/\bTap\b/g, 'Click') : text;
+  }
+
+  _hint() {
     if (this.mode === 'demolish') {
       return this.armed
         ? `${this.confirmText()} Tap the ${this.world.buildings[this.armed.id].name} again.`
@@ -663,7 +671,11 @@ export class Hud {
       const def = BUILDINGS[this.mode];
       return `Tap ${def.seam || 'the map'} to place a ${def.name} (costs ${costText(def)}). Tap its button again to stop.`;
     }
-    return "Tap a building to see what it's doing. Drag to move, pinch to zoom.";
+    // the way around the screen, until a building has been looked at or it has been up a while
+    this.introSince ??= performance.now();
+    if (this.selected || performance.now() - this.introSince > INTRO_HINT_SECONDS * 1000) this.introDone = true;
+    if (this.introDone) return '';
+    return `Tap a building to see what it's doing. Drag to move, ${mouse() ? 'scroll' : 'pinch'} to zoom.`;
   }
 
   describe(b) {

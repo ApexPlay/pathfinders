@@ -153,7 +153,8 @@ button.on { background: #3f7a3a; border-color: #7bd06f; }
   pointer-events: none;
 }
 
-#build .tabs button[data-mode] { width: 44px; height: 40px; min-height: 40px; }
+#build .tabs button[data-mode] { display: flex; align-items: center; gap: 3px; width: auto; padding: 0 8px 0 4px; height: 40px; min-height: 40px; }
+#build .tabs button[data-mode] span { font-size: 13px; color: #ffe9a8; pointer-events: none; }
 #build .tabs canvas { width: 36px; height: 36px; }
 /* not enough in store yet: greyed, but it can still be placed */
 #build button.short canvas { filter: grayscale(0.85); opacity: 0.55; }
@@ -188,7 +189,8 @@ button.on { background: #3f7a3a; border-color: #7bd06f; }
   /* seven tabs and the hammer: two even rows of four */
   #build .tabs { display: grid; grid-template-columns: repeat(4, 1fr); gap: 3px; }
   #build .tab { min-height: 34px; padding: 0 4px; font-size: 12px; }
-  #build .tabs button[data-mode] { width: auto; height: 34px; min-height: 34px; }
+  #build .tabs button[data-mode] { width: auto; padding: 0 2px; justify-content: center; height: 34px; min-height: 34px; }
+  #build .tabs button[data-mode] span { font-size: 11px; }
   #build .tabs canvas { width: 30px; height: 30px; }
   #build .group button[data-mode] { width: 50px; height: 50px; min-height: 50px; }
   #build .group canvas { width: 44px; height: 44px; }
@@ -263,7 +265,7 @@ button.on { background: #3f7a3a; border-color: #7bd06f; }
 /* how many you have of each building */
 #build button[data-count] { position: relative; }
 #build button[data-count]:not([data-count="0"])::after {
-  content: attr(data-count);
+  content: "\00d7" attr(data-count);
   position: absolute; top: -3px; right: -3px; min-width: 17px; box-sizing: border-box; padding: 0 4px;
   border-radius: 9px; background: #ffe9a8; color: #1c2130;
   font: 700 12px/17px system-ui, sans-serif; text-align: center; pointer-events: none;

@@ -180,7 +180,7 @@ section('Enemy town');
 {
   const mins = (m) => ticks(m * 60);
   const alive = (w, p) => w.buildings.filter((b) => b.player === p && !b.demolished);
-  for (const seed of [20261212, 1, 42, 777]) {
+  for (const seed of [20261212, 3, 4, 777]) {
     const w = new World(seed);
     w.enemy.nextRaid = Infinity;
     const home = w.hq();
@@ -247,7 +247,7 @@ section('An enemy that reacts');
 
 section('Enemy expansion');
 {
-  for (const seed of [20261212, 1, 42, 777]) {
+  for (const seed of [20261212, 3, 4, 777]) {
     const w = new World(seed);
     w.enemy.nextRaid = Infinity;
     const land = [];

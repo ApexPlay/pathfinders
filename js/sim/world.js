@@ -13,7 +13,7 @@
 //   7. unused paths slowly grow over
 import { BUILDINGS, STORE_GROUPS, GOODS, FOODS, BREAD_DIG_TIME, TOOLS, COPPER_TOOL_TIME, needsTool, recipesOf, troopOf, staysAtHq, MOUNTS, MOUNT_PARTS } from '../data.js';
 import { Rng } from './rng.js';
-import { GameMap, GRASS, MOUNTAIN, APPLE } from './map.js';
+import { GameMap, GRASS, WATER, MOUNTAIN, APPLE } from './map.js';
 import { Pathfinder } from './pathfinding.js';
 import { Territory } from './territory.js';
 import { carveRivers, carveBrook, HOME_CLEAR } from './river.js';
@@ -33,9 +33,9 @@ const BASE_SETTLERS = 40; // the cap before any House is built; each finished Ho
 const FREE_SETTLERS = 14; // beyond this, every new settler eats one food
 const SPAWN_EVERY = 60;
 export const REGROW_TICKS = 1200; // a picked wild plant is ripe again after 2 minutes
-export const MAP_SIZE = 72;
+export const MAP_SIZE = 102;
 export const WATERED_GROWTH = 0.7; // of the usual time, for a field near water
-export const COOP_SIZE = 81; // three towns need a bigger island
+export const COOP_SIZE = 115; // three towns need a bigger island
 export const SPARE_TOOL_TICKS = 1200; // with no tool anywhere, the headquarters forges one in 2 minutes
 
 // what is wrong with a cell, said of the building's own spot and of its doorway
@@ -153,6 +153,8 @@ export class World {
       if (hq) this.map.ensureRocks(this.seed, hq.cell, (x, y) => this.territory.ownerAt(x, y) === hq.player);
     }
     this.map.placePlants(this.seed, starts);
+    this._syncPaths();
+    for (const p of this.humans) this._ensureRiverBank(p); // outcrops and ponds can have cut a brook off
   }
 
   /** Map generation changes terrain as it goes: makes what blocks walking match it again. */
@@ -211,7 +213,9 @@ export class World {
       const r = this.hqIds.includes(b.id) ? 10 : 3;
       return (b.x - i % W) ** 2 + (b.y - ((i / W) | 0)) ** 2 <= r * r;
     });
-    carveBrook(m, blocked, () => this._startReach(player), bank);
+    const reach = () => this._startReach(player);
+    // a town walled in by mountains gets its brook through them, round any seams
+    if (!carveBrook(m, blocked, reach, bank)) carveBrook(m, blocked, reach, bank, (i) => m.terrain[i] !== WATER && !m.deposits[i]);
     this._syncPaths();
   }
 

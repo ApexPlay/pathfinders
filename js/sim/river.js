@@ -68,7 +68,7 @@ export function carveRivers(map, seed, keep) {
  * off buildings and their yards; `reach()` is the ground the town can use, measured again
  * after each try; `done(cells)` says whether those cells give it a bank. Returns true if they do.
  */
-export function carveBrook(map, blocked, reach, done) {
+export function carveBrook(map, blocked, reach, done, cross = (i) => map.terrain[i] === GRASS) {
   const near = reach();
   const from = new Int32Array(map.terrain.length).fill(-2);
   const queue = [];
@@ -84,7 +84,7 @@ export function carveBrook(map, blocked, reach, done) {
       for (const [layer, was] of keep) layer.set(was);
     }
     for (const j of around(map, cur)) {
-      if (from[j] !== -2 || map.terrain[j] !== GRASS || map.ford[j] || blocked(j)) continue;
+      if (from[j] !== -2 || !cross(j) || map.ford[j] || blocked(j)) continue;
       from[j] = cur;
       queue.push(j);
     }
