@@ -53,3 +53,12 @@ export function loadSave(save) {
   w.shots.length = 0;
   return w;
 }
+
+/** What the game opens at startup: the snapshot first, as replaying a long town takes many seconds. */
+export function openSave(save) {
+  if (save?.snap?.f === FORMAT) {
+    const w = loadSave({ ...save, resumed: true });
+    if (w) return w;
+  }
+  return loadSave(save);
+}

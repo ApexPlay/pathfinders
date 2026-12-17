@@ -383,6 +383,9 @@ export const isTroopOut = (s) => (s.role === 'soldier' || (s.role === 'archer' &
 
 function fall(world, s) {
   retire(world, s, false);
+  // shot on the way to man a tower: the tower asks for someone else
+  const post = s.home >= 0 ? world.buildings[s.home] : null;
+  if (post && post.workerId === s.id) { post.workerId = -1; post.workerInside = false; }
   const stat = world.teamOf(s.player) === 1 ? 'yourKilled' : 'enemyKilled';
   world.stats[stat] = (world.stats[stat] || 0) + 1;
 }

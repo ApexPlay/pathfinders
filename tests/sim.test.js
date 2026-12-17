@@ -2205,6 +2205,37 @@ section('A saved town survives an update');
   check(loadSave(stored) === null, 'a snapshot that cannot be read is refused');
 }
 
+section('A soldier shot on the way to a tower');
+{
+  const w = new World(7);
+  if (w.enemy) w.enemy.nextRaid = Infinity;
+  const hq = w.hq();
+  hq.stockOut.soldier = 3;
+  const [x, y] = findSpot(w, 'guard_tower');
+  const tower = w._addBuilding('guard_tower', w.map.idx(x, y));
+  tower.constructed = true;
+  for (let i = 0; i < ticks(60) && tower.workerId < 0; i++) w.step();
+  const walker = w.settlers[tower.workerId];
+  check(!!walker && !tower.claimed, 'a soldier sets out to man the tower');
+  const foe = w._addBuilding('watchtower', w.map.idx(x + 3, y + 3));
+  foe.player = 2;
+  foe.constructed = true; foe.claimed = true; foe.garrison = [2];
+  for (let i = 0; i < ticks(60) && !walker.retired; i++) w.step();
+  check(walker.retired, 'and is shot on the way');
+  foe.garrison = [];
+  foe.claimed = false;
+  for (let i = 0; i < ticks(300) && !tower.claimed; i++) w.step();
+  check(tower.claimed, 'another soldier is sent, and the tower is manned');
+}
+
+section('A carrier built over');
+{
+  const w = new World(1);
+  const s = w.settlers.find((o) => o.player === 1 && o.role === 'carrier');
+  w.paths.setBlocked(s.cell, true);
+  check(w.paths.find(s.cell, w.hq().door) !== null, 'someone standing where a building went up can walk out');
+}
+
 section('Rivers');
 {
   const shapes = new Set();

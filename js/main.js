@@ -2,7 +2,7 @@
 // runs the simulation at a fixed tick rate independent of frame rate,
 // saves progress against the computer, and runs matches against a friend.
 import { World, TICKS_PER_SECOND } from './sim/world.js';
-import { makeSave, loadSave, saveStatus } from './sim/save.js';
+import { makeSave, openSave } from './sim/save.js';
 import { Hud } from './ui/hud.js';
 import { Menu } from './ui/menu.js';
 import { startAwake } from './ui/awake.js';
@@ -166,20 +166,21 @@ function save() {
   }
 }
 
-const OLD_SAVE = 'Your saved town is from an older version of the game and can no longer be opened. Starting a new town replaces it.';
+const OLD_SAVE = 'Your saved town can no longer be opened in this version of the game. Starting a new town replaces it.';
 
 function loadOrNew() {
+  let raw = null;
   try {
-    const raw = localStorage.getItem(SAVE_KEY);
-    const stored = raw ? JSON.parse(raw) : null;
-    const w = loadSave(stored);
+    raw = localStorage.getItem(SAVE_KEY);
+    const w = raw ? openSave(JSON.parse(raw)) : null;
     if (w) return { world: w, saved: true };
-    // it stays in storage until a new town is started, but say why it can't be opened
-    if (saveStatus(stored) === 'old') return { world: randomWorld(), saved: false, old: true };
   } catch (e) {
     // Fall through to a new game if the save can't be read.
   }
-  return { world: randomWorld(), saved: false };
+  if (!raw) return { world: randomWorld(), saved: false };
+  // say so, and keep a copy: a new town will overwrite it
+  try { localStorage.setItem(`${SAVE_KEY}-unopened`, raw); } catch (e) { /* storage full */ }
+  return { world: randomWorld(), saved: false, old: true };
 }
 
 // --- Keep Safari from zooming the page instead of the map --------------------------

@@ -32,7 +32,7 @@ export class Pathfinder {
   /** Cells to walk through (not including `from`), or null when there is no way there. */
   find(from, to) {
     if (from === to) return [];
-    if (this.solid[from] || this.solid[to]) return null;
+    if (this.solid[to]) return null; // `from` may be solid: someone built over a walker, who must get out
     const W = this.w;
     const H = this.h;
     const gen = ++this.gen;
