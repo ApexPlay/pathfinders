@@ -2542,6 +2542,56 @@ section('Decorations and festivals');
   check(reopened.festival && festivalLeft(reopened, 1) === 0, 'a town saved before festivals opens without one');
 }
 
+section('Goals');
+{
+  const { QUESTS, currentQuest, updateQuests } = await import('../js/sim/quests.js');
+  const { GOODS } = await import('../js/data.js');
+  const { takeSnapshot, restore } = await import('../js/sim/snapshot.js');
+  const up = (world, type) => {
+    const spot = findSpot(world, type);
+    world.place(type, spot[0], spot[1]);
+    const b = world.buildings[world.buildings.length - 1];
+    b.delivered = { ...b.cost };
+    b.constructed = true;
+    return b;
+  };
+  const w = new World(20261212);
+  let sound = true;
+  for (const q of QUESTS) {
+    const [have, need] = q.progress(w, 1);
+    if (!q.text || !(need > 0) || !(have < need) || Object.keys(q.reward).length === 0 || Object.keys(q.reward).some((g) => !GOODS[g])) sound = false;
+  }
+  check(sound && QUESTS.length >= 10, `${QUESTS.length} goals, each with a real reward, and none already done at the start`);
+  const first = currentQuest(w, 1);
+  check(first.index === 0 && first.have === 0 && first.text === QUESTS[0].text, 'a new town starts on the first goal');
+
+  up(w, 'woodcutter');
+  const planks = w.hq().stockOut.plank;
+  for (let i = 0; i < 12 && w.quests.done[1] === undefined; i++) w.step();
+  check(!w.quests.done[1], 'half a goal pays nothing');
+  up(w, 'sawmill');
+  for (let i = 0; i < 12 && !w.quests.done[1]; i++) w.step();
+  check(w.quests.done[1] === 1 && w.hq().stockOut.plank >= planks + QUESTS[0].reward.plank - 1, 'finishing a goal pays its reward');
+  check(currentQuest(w, 1).index === 1, 'and the next goal comes up');
+
+  // goals reached long ago all finish together
+  w.stats.plank = 20;
+  up(w, 'house');
+  for (let i = 0; i < 12 && (w.quests.done[1] || 0) < 3; i++) w.step();
+  check(w.quests.done[1] === 3, 'a goal already met finishes the moment it comes up');
+  check(w.quests.done[2] === undefined, 'the computer plays without goals');
+
+  const all = new World(20261212);
+  all.quests.done[1] = QUESTS.length;
+  check(currentQuest(all, 1) === null, 'with every goal done there is no current one');
+
+  const back = restore(JSON.parse(JSON.stringify(takeSnapshot(w))), World);
+  check(back.quests.done[1] === 3, 'a saved town keeps its progress');
+  const old = JSON.parse(JSON.stringify(takeSnapshot(w)));
+  for (const node of old.nodes) if (node[0] === 'World') delete node[1].quests;
+  check(restore(old, World).quests.done && currentQuest(restore(old, World), 1).index === 0, 'a town saved before goals starts at the first');
+}
+
 finish('sim');
 
 section('Turning the map');

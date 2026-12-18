@@ -8,6 +8,7 @@ import { nextUpgrade, canUpgrade } from '../sim/upgrade.js';
 import { awayFrom, spareHorses } from '../sim/military.js';
 import { TICKS_PER_SECOND, SPARE_TOOL_TICKS } from '../sim/world.js';
 import { seasonInfo, weatherOf } from '../sim/seasons.js';
+import { currentQuest, rewardText } from '../sim/quests.js';
 import { FESTIVAL_COST, canFestival, festivalLeft, festivalLength } from '../sim/festival.js';
 import { buildIcon, goodIcon, pictureIcon } from './icons.js';
 
@@ -79,6 +80,7 @@ export class Hud {
       if (this.selected) this.tapDemolish(this.selected);
     });
     $('star').addEventListener('click', () => { if (this.selected) this.onCommand({ type: 'star', id: this.selected.id }); });
+    $('quest').addEventListener('click', () => { this.questFolded = !this.questFolded; });
     $('festival').addEventListener('click', () => this.onCommand({ type: 'festival' }));
     $('upgradebtn').addEventListener('click', () => { if (this.selected) this.onCommand({ type: 'upgrade', id: this.selected.id }); });
     $('pausebtn').addEventListener('click', () => { if (this.selected) this.onCommand({ type: 'pause', id: this.selected.id }); });
@@ -564,9 +566,23 @@ export class Hud {
     if (btn.title !== title) btn.title = title;
   }
 
+  /** The goal chip under the top bar: what to do next, how far along, and the reward. Tap it to fold it away. */
+  _questChip(w) {
+    const el = $('quest');
+    const q = currentQuest(w, this.me);
+    if (!q || this.questFolded) { el.hidden = !q; if (q) el.textContent = 'Goal ' + (q.index + 1) + '/' + q.count; el.classList.toggle('folded', !!q); return; }
+    el.hidden = false;
+    el.classList.remove('folded');
+    const text = `Goal ${q.index + 1}/${q.count}: ${q.text}${q.need > 1 ? ` (${Math.floor(q.have)}/${q.need})` : ''}`;
+    if (el.textContent !== text) el.textContent = text;
+    const title = `Reward: ${rewardText(q.reward)}. Tap to fold this away.`;
+    if (el.title !== title) el.title = title;
+  }
+
   update(dt) {
     const w = this.world;
     this._festivalButton(w);
+    this._questChip(w);
     while (w.messages.length > 0) this.showMessage(w.messages.shift());
     if (this.messageLeft > 0) {
       this.messageLeft -= dt;

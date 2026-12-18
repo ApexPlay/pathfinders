@@ -27,7 +27,7 @@ export class Sound {
   }
 
   label() {
-    this.button.textContent = this.muted ? 'Sound off' : 'Sound on';
+    this.button.textContent = this.muted ? 'Muted' : 'Sound';
     this.button.setAttribute('aria-pressed', String(!this.muted));
     this.button.setAttribute('aria-label', this.muted ? 'Sound is off, turn it on' : 'Sound is on, turn it off');
   }
