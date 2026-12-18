@@ -1,8 +1,5 @@
 // Frame times of a busy town in this checkout, in headless Edge. See SKILL.md.
-import { spawn } from 'node:child_process';
-import { mkdtempSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { launch } from '../headless.mjs';
 
 const layers = process.argv.includes('--layers');
 const EDGE = process.env.EDGE || 'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe';
@@ -10,11 +7,10 @@ const port = 8200 + Math.floor(Math.random() * 500);
 const debugPort = port + 1000;
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 
-const server = spawn('node', ['tools/serve.js'], { env: { ...process.env, PORT: String(port) } });
-const edge = spawn(EDGE, ['--headless=new', '--enable-gpu', '--ignore-gpu-blocklist', '--disable-gpu-vsync', '--disable-frame-rate-limit', '--no-first-run', `--remote-debugging-port=${debugPort}`,
-  `--user-data-dir=${mkdtempSync(join(tmpdir(), 'shot-'))}`, 'about:blank']);
-const stop = (code) => { edge.kill(); server.kill(); process.exit(code); };
-setTimeout(() => { console.error('Gave up.'); stop(1); }, 280000);
+const stop = launch({
+  edge: EDGE, port, debugPort, giveUpMs: 280000, giveUpMessage: 'Gave up.',
+  edgeArgs: ['--headless=new', '--enable-gpu', '--ignore-gpu-blocklist', '--disable-gpu-vsync', '--disable-frame-rate-limit', '--no-first-run'],
+});
 
 let tab;
 for (let i = 0; i < 50 && !tab; i++) {

@@ -2404,3 +2404,49 @@ section('Upgrades and peaceful wins');
 }
 
 finish('sim');
+
+section('Turning the map');
+{
+  const iso = await import('../js/view/iso.js');
+  const { turnedArray } = await import('../js/view/turned.js');
+  const MWt = 7, MHt = 5;
+  let ok = true;
+  let sameSize = true;
+  for (let t = 0; t < 4; t++) {
+    iso.setView(t, MWt, MHt);
+    for (let y = 0; y < MHt; y++) {
+      for (let x = 0; x < MWt; x++) {
+        const p = iso.toWorld(x, y);
+        const c = iso.toCell(p.x, p.y);
+        const [rx, ry] = iso.toView(x, y);
+        const [bx, by] = iso.fromView(rx, ry);
+        if (c.x !== x || c.y !== y || bx !== x || by !== y) ok = false;
+        const vs = iso.viewSize();
+        if (rx < 0 || ry < 0 || rx >= vs.w || ry >= vs.h) ok = false;
+      }
+    }
+    const vs = iso.viewSize();
+    if (t % 2 ? (vs.w !== MHt || vs.h !== MWt) : (vs.w !== MWt || vs.h !== MHt)) sameSize = false;
+  }
+  check(ok, 'at every turn a tapped spot gives back the cell drawn there');
+  check(sameSize, 'a quarter turn swaps the map\'s width and height');
+  // four quarter turns come home, and a turn really moves the map
+  iso.setView(0, MWt, MHt);
+  const home = iso.toWorld(1, 1);
+  iso.setView(1, MWt, MHt);
+  const turned = iso.toWorld(1, 1);
+  check(home.x !== turned.x || home.y !== turned.y, 'a quarter turn moves a cell on screen');
+  iso.setView(4, MWt, MHt);
+  const around = iso.toWorld(1, 1);
+  check(around.x === home.x && around.y === home.y, 'four quarter turns are no turn');
+  // the one drawn nearest the viewer is the corner that is turned to face them
+  iso.setView(2, MWt, MHt);
+  check(iso.depth(0, 0) > iso.depth(MWt - 1, MHt - 1), 'a half turn puts the far corner in front');
+  // arrays turn with it: the cell at the top of the screen is the one that was at the left
+  iso.setView(1, MWt, MHt);
+  const arr = new Uint8Array(MWt * MHt); arr[2 * MWt + 3] = 9; // x 3, y 2
+  const out = turnedArray(arr, MWt);
+  const [tx, ty] = iso.toView(3, 2);
+  check(out[ty * iso.viewSize().w + tx] === 9, 'a turned array puts each value where its cell went');
+  iso.setView(0, 1, 1);
+}

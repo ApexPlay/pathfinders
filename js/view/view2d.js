@@ -1,7 +1,7 @@
 // The game view: the renderer plus the camera and tap handling.
 import { Renderer } from './renderer.js';
 import { Camera } from './camera.js';
-import { toWorld, toCell } from './iso.js';
+import { toWorld, toCell, toCellF, setView, viewSize, viewTurn } from './iso.js';
 import { Minimap } from './minimap.js';
 
 export class View2D {
@@ -17,9 +17,11 @@ export class View2D {
 
   setWorld(world) {
     this.world = world;
+    setView(viewTurn(), world.map.width, world.map.height);
     this.renderer.setWorld(world);
     this.minimap.setWorld(world);
-    this.cam.setBounds(world.map.width, world.map.height);
+    const { w, h } = viewSize();
+    this.cam.setBounds(w, h);
     const hq = world.hq(world.viewer);
     this.centerOnCell(hq.x, hq.y);
     this.cam.zoom = window.innerWidth < 700 ? 0.8 : 1.1;
@@ -28,6 +30,19 @@ export class View2D {
   frame(alpha, time, ui) {
     this.renderer.draw(this.cam, alpha, time, ui);
     this.minimap.draw(this.canvas);
+  }
+
+  /** Turns the map by `by` quarter turns, keeping what is in the middle of the screen there. */
+  turn(by) {
+    if (!this.world) return;
+    const at = toCellF(this.cam.x, this.cam.y);
+    setView(viewTurn() + by, this.world.map.width, this.world.map.height);
+    const { w, h } = viewSize();
+    this.cam.setBounds(w, h);
+    this.renderer.turned();
+    this.minimap.turned();
+    this.centerOnCell(at.x, at.y);
+    return viewTurn();
   }
 
   centerOnCell(x, y) {
