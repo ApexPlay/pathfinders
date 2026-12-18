@@ -14,6 +14,7 @@ import { Ground, DEEP_WATER } from './ground.js';
 import * as art from './art.js';
 import { sprite, stamp, setFar } from './sprites.js';
 import { drawDaylight } from './daylight.js';
+import { Weather } from './weather.js';
 
 const BORDER_C = [0.86, 0.18, 0.14];
 const ENEMY_BORDER_C = [0.24, 0.36, 0.9];
@@ -67,6 +68,8 @@ export class Renderer {
     this.posts = [];
     this.slow = 0;
     this.lastTime = 0;
+    this.weather = new Weather();
+    this.weatherTime = 0;
     this.puffs = [];
     this.arrows = [];
     this.frameMs = 16;
@@ -235,6 +238,8 @@ export class Renderer {
     for (const it of leafy) art.drawLeaves(ctx, it[3], it[4], it[2] % W, (it[2] / W) | 0, time);
     for (const [x, y, st] of chips) art.drawChips(ctx, x, y, st, time);
     drawDaylight(ctx, world, alpha, view);
+    this.weather.draw(ctx, world, time, this.canvas.width, this.canvas.height, Math.max(0, time - this.weatherTime) || 1 / 60);
+    this.weatherTime = time;
     this._drawArrows(ctx, time);
     this._drawDust(ctx, time);
   }

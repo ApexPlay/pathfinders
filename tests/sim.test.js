@@ -17,6 +17,8 @@ import { Wear, TREAD, MAX_WEAR, FADE_TICKS, FAINT, TRAIL, TRAIL_WEAR, FAINT_WEAR
 
 import { sitePriority, STAR_BONUS } from '../js/sim/priority.js';
 import { attackPoints, arrowFor } from '../js/ui/threats.js';
+import { seasonOf, weatherOf, seasonInfo, cropGrowth, YEAR_TICKS, SEASONS } from '../js/sim/seasons.js';
+import { FIRST_EVENT } from '../js/sim/events.js';
 import { attack, spareHorses, retire, ATTACKER_HP, ARCHER_HP, MOUNT_HP, BOW_RANGE } from '../js/sim/military.js';
 
 const ticks = (seconds) => seconds * TICKS_PER_SECOND;
@@ -182,6 +184,7 @@ section('Enemy town');
   const alive = (w, p) => w.buildings.filter((b) => b.player === p && !b.demolished);
   for (const seed of [20261212, 3, 4, 777]) {
     const w = new World(seed);
+    w.events.next = Infinity; // a trader would leave goods at your headquarters
     w.enemy.nextRaid = Infinity;
     const home = w.hq();
     const yours = home.totalOut();
@@ -2319,6 +2322,49 @@ section('Water Mill');
   };
   const slow = grind('mill'), fast = grind('water_mill');
   check(fast * 2 === slow, `and grinds twice as fast as sails (${fast} ticks against ${slow})`);
+}
+
+section('Seasons, weather and events');
+{
+  const w = new World(777);
+  const at = (tick) => { w.tick = tick; return seasonOf(w); };
+  check(at(0) === 'spring' && at(SEASONS[0].ticks) === 'summer', 'a town starts in spring and summer follows');
+  check(at(YEAR_TICKS - 1) === 'winter' && at(YEAR_TICKS) === 'spring', 'winter ends and the year goes round');
+  w.tick = 100;
+  check(weatherOf(w) === 'clear', 'a new town has fine weather');
+  const seen = new Set();
+  for (let t = 0; t < YEAR_TICKS * 3; t += 300) { w.tick = t; seen.add(weatherOf(w)); if (weatherOf(w) === 'snow') check(seasonOf(w) === 'winter', 'snow only in winter'); }
+  check(seen.has('rain') && seen.has('snow') && seen.has('fog'), `rain, snow and fog all come: ${[...seen]}`);
+  w.tick = YEAR_TICKS - 10;
+  check(cropGrowth(w) === 0 && seasonInfo(w).left === 10, 'nothing grows in winter');
+  const a = new World(31), b = new World(31);
+  for (let i = 0; i < 2 * FIRST_EVENT; i++) { a.step(); b.step(); }
+  check(a.events.count > 0 && a.events.count === b.events.count && a.hq(1).stockOut.plank === b.hq(1).stockOut.plank, `random events follow the seed (${a.events.count} so far)`);
+  // winter holds a field back; spring lets it ripen
+  const f = new World(5);
+  const cell = f.hq(1).cell + 5;
+  f.map.fields[cell] = 1;
+  f.fieldTimers.set(cell, 5);
+  f.tick = YEAR_TICKS - SEASONS[3].ticks + 100;
+  for (let i = 0; i < 20; i++) f._growFields();
+  check(f.map.fields[cell] === 1, 'a crop does not ripen in winter');
+  f.tick = 5000;
+  f.seasonStart = 5000 - SEASONS[0].ticks + 1; // spring is nearly over, still growing
+  for (let i = 0; i < 20; i++) f._growFields();
+  check(f.map.fields[cell] === 2, 'but does once the weather turns');
+  // wolves: no soldier or tower, so the herd is scattered after the time runs out
+  const g = new World(9);
+  g.events.next = 1 << 30;
+  const stale = new World(9);
+  stale.tick = 3000;
+  stale.step();
+  check(stale.events.next > 0 && !stale.result, 'a town is not troubled while the first event is far off');
+  // saves
+  const saved = new World(12);
+  for (let i = 0; i < 30; i++) saved.step();
+  const snap = JSON.parse(JSON.stringify(makeSave(saved)));
+  const again = loadSave(snap);
+  check(again && again.events && again.events.count === saved.events.count && again.seasonStart === saved.seasonStart, 'seasons and events survive a save');
 }
 
 finish('sim');

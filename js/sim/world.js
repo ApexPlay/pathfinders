@@ -24,6 +24,8 @@ import { sitePriority } from './priority.js';
 import { Wear, FAINT } from './wear.js';
 import { demolish, claimsLand, cancelDeliveries, releaseWorker, returnTool, claimOrder, returnCarried } from './demolish.js';
 import { updateEnemyTown } from './enemy.js';
+import { cropGrowth, announceSeasons } from './seasons.js';
+import { newEvents, updateEvents } from './events.js';
 import { placeEnemy, updateMilitary, heal, woundedNear, attack, reinforce, arrive, retire, returnToPost, DEFENDER_HP, ARCHER_HP, MILITIA } from './military.js';
 
 export const TICKS_PER_SECOND = 10;
@@ -95,6 +97,8 @@ export class World {
     this.plantTimers = new Map(); // cell -> ticks until a picked wild plant is ripe again
     this.spareTool = [0, 0, 0];   // ticks each headquarters has spent forging a spare tool
     this.tick = 0;
+    this.seasonStart = 0;       // the tick this town's first spring began
+    this.events = newEvents(0); // see events.js
     this.buildingsVersion = 0;
     let rival = -1;
     if (versus) {
@@ -313,6 +317,8 @@ export class World {
     this._applyCommands();
     this._updateBuildings();
     this._growFields();
+    announceSeasons(this);
+    updateEvents(this);
     this._growPlants();
     for (const player of this.players) if (!this.out[player]) this._forgeSpareTool(player);
     if (this.enemy && !this.result) updateEnemyTown(this);
@@ -616,8 +622,10 @@ export class World {
 
   _growFields() {
     if (this.fieldTimers.size === 0) return;
+    const grow = cropGrowth(this);
+    if (grow === 0) return;
     for (const [cell, left] of this.fieldTimers) {
-      if (left > 1) this.fieldTimers.set(cell, left - 1);
+      if (left > grow) this.fieldTimers.set(cell, left - grow);
       else {
         this.fieldTimers.delete(cell);
         this.map.fields[cell] = 2;
@@ -675,7 +683,7 @@ export class World {
   }
 
   _runWorkshop(b) {
-    if (!b.workerInside) return;
+    if (!b.workerInside || b.scatteredUntil > this.tick) return;
     if (b.workTimer > 0) {
       b.workTimer--;
       if (b.workTimer === 0) {

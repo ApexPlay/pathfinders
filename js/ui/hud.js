@@ -6,6 +6,7 @@ import { S } from '../sim/settler.js';
 import { canDemolish, doomedBy } from '../sim/demolish.js';
 import { awayFrom, spareHorses } from '../sim/military.js';
 import { TICKS_PER_SECOND, SPARE_TOOL_TICKS } from '../sim/world.js';
+import { seasonInfo, weatherOf } from '../sim/seasons.js';
 import { buildIcon, goodIcon, pictureIcon } from './icons.js';
 
 const SPEEDS = [1, 2, 4];
@@ -46,6 +47,13 @@ const $ = (id) => document.getElementById(id);
 const foodNames = FOODS.map((g) => goodName(g).toLowerCase());
 const foodText = `food (${foodNames.slice(0, -1).join(', ')} or ${foodNames.at(-1)})`;
 const costText = (def) => Object.entries(def.cost).map(([g, n]) => `${n} ${goodName(g).toLowerCase()}`).join(', ');
+
+/** 'Autumn, rain' for the top bar. */
+function seasonLabel(w) {
+  const { name } = seasonInfo(w);
+  const weather = weatherOf(w);
+  return weather === 'clear' ? name : `${name}, ${weather}`;
+}
 
 export class Hud {
   constructor({ onBuildMode, onSpeed, onNewGame, onCommand, onShowEnemy, onShowBuilding = () => {} }) {
@@ -581,7 +589,7 @@ export class Hud {
     const clock = `${Math.floor(secs / 60)}:${String(secs % 60).padStart(2, '0')}`;
     const percent = this.forging();
     const forge = percent === null ? '' : `<span class="sep"></span><span class="it" data-tip="Forging a tool"><img src="${pictureIcon('forge')}" alt="Forging a tool">${percent}%</span>`;
-    const html = `${goods}${forge}<span class="sep"></span><span class="it" data-tip="Settlers: ${w.population(me)} of ${w.maxSettlers(me)}, ${w.idleCarriers(me).length} carriers free to take a job"><img src="${pictureIcon('settler')}" alt="Settlers">${w.population(me)}/${w.maxSettlers(me)} <small>(${w.idleCarriers(me).length} free carriers)</small></span><span class="sep"></span>${clock}`;
+    const html = `${goods}${forge}<span class="sep"></span><span class="it" data-tip="Settlers: ${w.population(me)} of ${w.maxSettlers(me)}, ${w.idleCarriers(me).length} carriers free to take a job"><img src="${pictureIcon('settler')}" alt="Settlers">${w.population(me)}/${w.maxSettlers(me)} <small>(${w.idleCarriers(me).length} free carriers)</small></span><span class="sep"></span>${clock} <small>${seasonLabel(w)}</small>`;
     if (html !== this.stockHtml) { this.stockHtml = html; this.stock.innerHTML = html; } // leave it alone when nothing changed, so a tip stays put
     this.info.classList.toggle('card', !!this.selected);
     this.info.textContent = this.selected ? this.describe(this.selected) : this.hint();
