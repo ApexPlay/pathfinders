@@ -1524,6 +1524,50 @@ function battlements(c, hw, hh, top, wall) {
 let party = false; // a festival is on for the viewer: bunting on the headquarters, people hopping
 export const setParty = (on) => { party = on; };
 
+/** Something to find: ruins, buried treasure, a cave mouth or a wreck, with a twinkle so it catches the eye. */
+export function drawFind(ctx, x, y, find, t) {
+  ctx.save();
+  ctx.translate(x, y);
+  ellipse(ctx, 0, 2, 15, 6, 'rgba(10,22,12,0.3)');
+  const stone = css([0.72, 0.7, 0.64]), stoneDark = css([0.5, 0.48, 0.44]), wood = css([0.5, 0.34, 0.2]), woodDark = css([0.34, 0.22, 0.13]);
+  if (find.kind === 'ruins') {
+    for (const [px, h, w] of [[-9, 16, 4.5], [0, 22, 5], [9, 11, 4.5]]) {
+      rect(ctx, px - w / 2, -h, w, h, stone);
+      rect(ctx, px + w / 2 - 1.4, -h, 1.4, h, stoneDark);
+      poly(ctx, [[px - w / 2, -h], [px + w / 2, -h], [px + w / 2 - 1.5, -h - 3]], stone);
+    }
+    rect(ctx, -12, -4, 11, 4, stoneDark);
+    rect(ctx, 3, -2.5, 9, 2.5, stone);
+  } else if (find.kind === 'treasure') {
+    ellipse(ctx, 0, 0, 13, 5.5, css([0.42, 0.3, 0.18]));
+    ellipse(ctx, 0, -1.4, 10.5, 4, css([0.5, 0.36, 0.22]));
+    rect(ctx, -6, -10, 12, 7, wood);
+    poly(ctx, [[-6, -10], [-4, -14], [4, -14], [6, -10]], css([0.58, 0.4, 0.24]));
+    rect(ctx, -1.2, -10, 2.4, 7, css([0.9, 0.74, 0.25]));
+    rect(ctx, -6, -7.5, 12, 1.5, css([0.9, 0.74, 0.25]));
+  } else if (find.kind === 'cave') {
+    ellipse(ctx, 0, -1, 15, 7, stoneDark);
+    poly(ctx, [[-14, 0], [-10, -14], [-3, -20], [6, -19], [12, -12], [15, 0]], css([0.46, 0.44, 0.42]));
+    poly(ctx, [[-6, 0], [-6, -9], [-2, -13], [4, -13], [7, -9], [7, 0]], 'rgb(18,14,12)');
+    ellipse(ctx, 0.5, -3, 6, 2.2, 'rgb(8,6,5)');
+  } else {
+    // a wreck: the ribs and a few planks of a hull, half in the sand
+    ellipse(ctx, 0, 0, 14, 5.5, css([0.86, 0.8, 0.6]));
+    for (let i = -2; i <= 2; i++) line(ctx, i * 5, -1, i * 5 + (i < 0 ? -2 : 2), -13 + Math.abs(i) * 2.5, wood, 2.2);
+    line(ctx, -12, -4, 12, -2, woodDark, 2);
+    poly(ctx, [[-14, -1], [-9, -6], [-9, -2]], woodDark);
+    rect(ctx, 6, -16, 2, 12, woodDark);
+  }
+  // a twinkle: a small star that pulses, so a find can be spotted from afar
+  const k = 0.5 + 0.5 * Math.sin(t * 3 + find.cell);
+  const sy = -26 - (find.kind === 'ruins' ? 4 : 0);
+  ctx.globalAlpha = 0.45 + 0.55 * k;
+  line(ctx, -4 * k - 1, sy, 4 * k + 1, sy, 'rgb(255,236,150)', 1.4);
+  line(ctx, 0, sy - 4 * k - 1, 0, sy + 4 * k + 1, 'rgb(255,236,150)', 1.4);
+  circle(ctx, 0, sy, 1.6, 'rgb(255,250,215)');
+  ctx.restore();
+}
+
 /** The small pretty things you can put in a town. They have no walls, so they are drawn by hand. */
 function decoBody(c, kind) {
   ellipse(c, 0, 1, 15, 6, 'rgba(10,22,12,0.28)');

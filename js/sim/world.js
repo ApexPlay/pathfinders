@@ -25,6 +25,7 @@ import { Wear, FAINT } from './wear.js';
 import { demolish, claimsLand, cancelDeliveries, releaseWorker, returnTool, claimOrder, returnCarried } from './demolish.js';
 import { upgrade } from './upgrade.js';
 import { newQuests, updateQuests } from './quests.js';
+import { placeFinds, updateFinds } from './finds.js';
 import { newFestival, startFestival, festivalLeft, FESTIVAL_PACE } from './festival.js';
 import { updateEnemyTown } from './enemy.js';
 import { newTally, updateTally } from './tally.js';
@@ -102,6 +103,7 @@ export class World {
     this.hqIds = [-1, -1, -1, -1]; // headquarters of each player (1 = you, 2 = the enemy, 3 = your ally)
     this.enemy = null;          // set by placeEnemy: { hqId, raids, nextRaid, nextBuild }
     this.result = '';           // '', 'won' or 'lost'
+    this.finds = [];               // ruins, treasure, caves and wrecks to find (see finds.js)
     this.quests = newQuests();     // how many goals each player has finished (see quests.js)
     this.festival = newFestival(); // when each player's festival ends, and when they may hold the next
     this.resultReason = '';     // how it ended in peace: '', 'monument' or 'population'
@@ -171,6 +173,7 @@ export class World {
     this.map.placePlants(this.seed, starts);
     this._syncPaths();
     for (const p of this.humans) this._ensureRiverBank(p); // outcrops and ponds can have cut a brook off
+    this.finds = placeFinds(this); // last, so it never changes how the rest of the island came out
   }
 
   /** Map generation changes terrain as it goes: makes what blocks walking match it again. */
@@ -334,6 +337,7 @@ export class World {
     announceSeasons(this);
     updateEvents(this);
     updateQuests(this);
+    updateFinds(this);
     this._growPlants();
     for (const player of this.players) if (!this.out[player]) this._forgeSpareTool(player);
     if (this.enemy && !this.result) updateEnemyTown(this);

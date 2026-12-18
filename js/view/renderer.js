@@ -27,7 +27,7 @@ export const BACKGROUND = art.css(DEEP_WATER);
 const TREE = 0;
 const ROCK = 1;
 const BUILDING = 2;
-const SETTLER = 3, PLANT = 4, DECOR = 5, DEER = 9, PET = 10;
+const SETTLER = 3, PLANT = 4, DECOR = 5, DEER = 9, PET = 10, FIND = 11;
 
 /** A carved boundary stone with a band of the owner's colour. */
 function postBody(c, color = BORDER_C) {
@@ -205,6 +205,13 @@ export class Renderer {
         }
       }
     }
+    for (const f of world.finds || []) {
+      if (f.by) continue; // already found: the marker is gone
+      const fx = f.cell % map.width, fy = (f.cell / map.width) | 0;
+      const p = toWorld(fx, fy);
+      if (p.x < view.x0 || p.x > view.x1 || p.y < view.y0 || p.y > view.y1) continue;
+      items.push([depth(fx, fy) + 0.3, FIND, f, p.x, p.y]);
+    }
     for (const st of world.settlers) {
       if (st.state === S.INSIDE || st.retired) continue;
       const [vx, vy] = st.visual(alpha, W);
@@ -242,6 +249,9 @@ export class Renderer {
           ctx.scale(ANIMALS, ANIMALS);
           art.drawGrazingAnimal(ctx, 0, 0, it[2], time, far);
           ctx.restore();
+          break;
+        case FIND:
+          art.drawFind(ctx, it[3], it[4], it[2], time);
           break;
         case PET:
           art.drawPet(ctx, it[3], it[4], it[2].pet, it[2].at, time);

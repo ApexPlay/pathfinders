@@ -2592,6 +2592,53 @@ section('Goals');
   check(restore(old, World).quests.done && currentQuest(restore(old, World), 1).index === 0, 'a town saved before goals starts at the first');
 }
 
+section('Things to find');
+{
+  const { FINDS } = await import('../js/sim/finds.js');
+  const { takeSnapshot, restore } = await import('../js/sim/snapshot.js');
+  const counts = [];
+  let sound = true;
+  for (const seed of [20261212, 7, 99, 4242, 31337]) {
+    const w = new World(seed);
+    counts.push(w.finds.length);
+    const W = w.map.width;
+    for (const f of w.finds) {
+      const x = f.cell % W, y = (f.cell / W) | 0;
+      if (!w.map.isGrass(x, y) || f.by !== 0 || !FINDS[f.kind]) sound = false;
+      if (w.hqIds.map((id) => w.buildings[id]).filter(Boolean).some((b) => { return Math.max(Math.abs(x - (b.cell % W)), Math.abs(y - ((b.cell / W) | 0))) < 14; })) sound = false;
+      if (f.kind === 'wreck' && !w.map.nextToWater(x, y)) sound = false;
+    }
+  }
+  check(counts.every((n) => n >= 6), `every island has things to find (${counts.join(', ')})`);
+  check(sound, 'finds lie on open ground, away from the starting towns, and wrecks on the shore');
+  check(JSON.stringify(new World(555).finds) === JSON.stringify(new World(555).finds), 'the same seed hides them in the same places');
+
+  const w = new World(20261212);
+  const f = w.finds[0];
+  const W = w.map.width;
+  const fx = f.cell % W, fy = (f.cell / W) | 0;
+  const reward = FINDS[f.kind].reward;
+  const before = Object.fromEntries(Object.keys(reward).map((g) => [g, w.hq().stockOut[g] || 0]));
+  for (let i = 0; i < 12; i++) w.step();
+  check(f.by === 0, 'a find nobody owns stays hidden');
+  const other = w.finds[1];
+  w.territory.claim(other.cell % W, (other.cell / W) | 0, 3, 2);
+  for (let i = 0; i < 12; i++) w.step();
+  check(other.by === 0, 'and the computer does not take them');
+  w.territory.claim(fx, fy, 3, 1);
+  for (let i = 0; i < 12 && !f.by; i++) w.step();
+  check(f.by === 1 && Object.keys(reward).every((g) => (w.hq().stockOut[g] || 0) === before[g] + reward[g]), 'a border growing over a find claims it and pays the reward');
+  const once = w.hq().stockOut[Object.keys(reward)[0]];
+  for (let i = 0; i < 30; i++) w.step();
+  check(w.hq().stockOut[Object.keys(reward)[0]] === once, 'a find pays only once');
+
+  const back = restore(JSON.parse(JSON.stringify(takeSnapshot(w))), World);
+  check(back.finds.length === w.finds.length && back.finds[0].by === 1, 'a saved town remembers what was found');
+  const old = JSON.parse(JSON.stringify(takeSnapshot(w)));
+  for (const node of old.nodes) if (node[0] === 'World') delete node[1].finds;
+  check(Array.isArray(restore(old, World).finds), 'a town saved before finds opens without any');
+}
+
 finish('sim');
 
 section('Turning the map');
