@@ -2,7 +2,7 @@
 // strokes. There is one stored outline per shade, stacked from faint and wide to
 // dark and narrow, so well-used ground looks deeper. The outlines are rebuilt
 // only now and then; each frame just strokes them.
-import { toWorld } from './iso.js';
+import { rawToWorld as toWorld, fromView, viewSize } from './iso.js';
 import { hash01 } from './art.js';
 
 // [colour, width] for shade 1 (barely trodden) to 4 (bare earth)
@@ -38,10 +38,15 @@ export class Paths {
 
   _build() {
     const { map, wear } = this.world;
-    const W = map.width;
-    const H = map.height;
+    const { w: W, h: H } = viewSize(); // the map as it is turned
     const shade = new Uint8Array(W * H);
-    for (let i = 0; i < W * H; i++) shade[i] = SHOWS.filter((from) => wear.value[i] >= from).length;
+    for (let ry = 0; ry < H; ry++) {
+      for (let rx = 0; rx < W; rx++) {
+        const [x, y] = fromView(rx, ry);
+        const v = wear.value[y * map.width + x];
+        shade[ry * W + rx] = SHOWS.filter((from) => v >= from).length;
+      }
+    }
     // where the trail passes through a cell: a little off centre, always the same
     const point = (x, y) => {
       const p = toWorld(x, y);

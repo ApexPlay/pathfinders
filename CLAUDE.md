@@ -14,3 +14,9 @@
 
 - Run `npm test` before committing. A passing run prints only a summary; add `-- --verbose` to see every check.
 - `js/sim/` must stay deterministic and browser-free: no `Math.random`, clock or DOM, and no imports from `view/` or `ui/`. `tests/rules.test.js` checks this.
+
+## Headless browsers
+
+- Never leave a test browser or server running. Several sessions share one machine, and leftover headless Edge processes have used over 7 GB of its memory.
+- To screenshot or measure frame times, use the `screenshot` and `lag-check` skills. A script that starts a browser or the dev server must do it through `launch()` in `.claude/skills/headless.mjs`, which closes everything when the run ends, even if it crashes or is killed. Don't spawn `msedge` yourself.
+- If you find leftovers, `node .claude/skills/headless.mjs` closes them. It also closes another session's live run, so use it only when nothing is running.

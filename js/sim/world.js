@@ -17,14 +17,17 @@ import { GameMap, GRASS, WATER, MOUNTAIN, APPLE } from './map.js';
 import { Pathfinder } from './pathfinding.js';
 import { Territory } from './territory.js';
 import { carveRivers, carveBrook, HOME_CLEAR } from './river.js';
-import { Building, BUILD_TICKS, OUTPUT_CAP, cnt, add } from './building.js';
+import { Building, OUTPUT_CAP, cnt, add } from './building.js';
 import { Settler, S } from './settler.js';
 import { runDispatcher } from './dispatcher.js';
 import { sitePriority } from './priority.js';
 import { Wear, FAINT } from './wear.js';
 import { demolish, claimsLand, cancelDeliveries, releaseWorker, returnTool, claimOrder, returnCarried } from './demolish.js';
+import { upgrade } from './upgrade.js';
 import { updateEnemyTown } from './enemy.js';
 import { newTally, updateTally } from './tally.js';
+import { cropGrowth, announceSeasons } from './seasons.js';
+import { newEvents, updateEvents } from './events.js';
 import { placeEnemy, updateMilitary, heal, woundedNear, attack, reinforce, arrive, retire, returnToPost, DEFENDER_HP, ARCHER_HP, MILITIA } from './military.js';
 
 export const TICKS_PER_SECOND = 10;
@@ -39,6 +42,7 @@ export const REGROW_TICKS = 1200; // a picked wild plant is ripe again after 2 m
 export const MAP_SIZE = 102;
 export const WATERED_GROWTH = 0.7; // of the usual time, for a field near water
 export const COOP_SIZE = 115; // three towns need a bigger island
+export const MONUMENT_POPULATION = 200; // a town this big wins the game peacefully, as a finished Monument does
 export const SPARE_TOOL_TICKS = 1200; // with no tool anywhere, the headquarters forges one in 2 minutes
 
 // what is wrong with a cell, said of the building's own spot and of its doorway
@@ -96,10 +100,13 @@ export class World {
     this.hqIds = [-1, -1, -1, -1]; // headquarters of each player (1 = you, 2 = the enemy, 3 = your ally)
     this.enemy = null;          // set by placeEnemy: { hqId, raids, nextRaid, nextBuild }
     this.result = '';           // '', 'won' or 'lost'
+    this.resultReason = '';     // how it ended in peace: '', 'monument' or 'population'
     this.fieldTimers = new Map(); // cell -> ticks until the crop is ripe
     this.plantTimers = new Map(); // cell -> ticks until a picked wild plant is ripe again
     this.spareTool = [0, 0, 0];   // ticks each headquarters has spent forging a spare tool
     this.tick = 0;
+    this.seasonStart = 0;       // the tick this town's first spring began
+    this.events = newEvents(0); // see events.js
     this.buildingsVersion = 0;
     let rival = -1;
     if (versus) {
@@ -319,6 +326,8 @@ export class World {
     this._applyCommands();
     this._updateBuildings();
     this._growFields();
+    announceSeasons(this);
+    updateEvents(this);
     this._growPlants();
     for (const player of this.players) if (!this.out[player]) this._forgeSpareTool(player);
     if (this.enemy && !this.result) updateEnemyTown(this);
@@ -328,6 +337,7 @@ export class World {
     this._updateSettlers();
     this._spawnCarriers();
     updateMilitary(this);
+    if (this.tick % 20 === 0 && !this.result) this._checkPeacefulWin();
     this.wear.fade(this.tick);
     updateTally(this);
   }
@@ -341,6 +351,18 @@ export class World {
   /** The settler cap: the base plus the `housing` of every finished House of yours. */
   maxSettlers(player = 1) {
     return BASE_SETTLERS + this.buildings.reduce((n, b) => n + (b.constructed && b.player === player ? (b.def.housing || 0) : 0), 0);
+  }
+
+  /** A finished Monument, or a population of MONUMENT_POPULATION, wins the game for that player's side. */
+  _checkPeacefulWin() {
+    for (const player of this.players) {
+      if (this.out[player]) continue;
+      const monument = this.buildings.some((b) => b.kind === 'monument' && b.constructed && !b.demolished && b.player === player);
+      if (!monument && this.population(player) < MONUMENT_POPULATION) continue;
+      this.result = this.teamOf(player) === 1 ? 'won' : 'lost';
+      this.resultReason = monument ? 'monument' : 'population';
+      return;
+    }
   }
 
   /** Rebuilds who owns what from the headquarters and manned towers (after a capture). */
@@ -368,11 +390,17 @@ export class World {
       else if (c.type === 'demolish') err = demolish(this, c.id, player);
       else if (c.type === 'reinforce') err = reinforce(this, c.id, player);
       else if (c.type === 'pause') err = this.setPaused(c.id, player);
+      else if (c.type === 'upgrade') err = upgrade(this, c.id, player);
       else if (c.type === 'star') err = this.toggleStar(c.id, player);
       else if (c.type === 'storefilter') err = this.setStoreFilter(c.id, c.group, !!c.on, player);
       if (err) this.say(player, err);
     }
     this.commands.length = 0;
+  }
+
+  /** Buys the next level of one of your finished buildings. Returns '' on success, else why not. */
+  upgrade(id, player = 1) {
+    return upgrade(this, id, player);
   }
 
   /** Switches one of your workplaces off or on again. A paused one gives its worker and tool back. */
@@ -623,8 +651,10 @@ export class World {
 
   _growFields() {
     if (this.fieldTimers.size === 0) return;
+    const grow = cropGrowth(this);
+    if (grow === 0) return;
     for (const [cell, left] of this.fieldTimers) {
-      if (left > 1) this.fieldTimers.set(cell, left - 1);
+      if (left > grow) this.fieldTimers.set(cell, left - grow);
       else {
         this.fieldTimers.delete(cell);
         this.map.fields[cell] = 2;
@@ -641,7 +671,7 @@ export class World {
       if (!b.constructed) {
         if (b.materialsComplete()) {
           b.buildProgress++;
-          if (b.buildProgress >= BUILD_TICKS) {
+          if (b.buildProgress >= b.buildTicks) {
             b.constructed = true;
             this.tally.built[b.player]++;
             this.buildingsVersion++;
@@ -683,7 +713,7 @@ export class World {
   }
 
   _runWorkshop(b) {
-    if (!b.workerInside) return;
+    if (!b.workerInside || b.scatteredUntil > this.tick) return;
     if (b.workTimer > 0) {
       b.workTimer--;
       if (b.workTimer === 0) {
@@ -715,7 +745,7 @@ export class World {
     if (meal) { add(b.stockIn, meal, -1); add(this.statsOf(b.player), 'meals', 1); }
     const time = (b.rich && b.def.richTicks) || b.def.workTicks || 40;
     b.recipe = pick;
-    b.workTimer = this.workTime(this.settlers[b.workerId], meal === 'bread' ? time * BREAD_DIG_TIME : time);
+    b.workTimer = this.workTime(this.settlers[b.workerId], (meal === 'bread' ? time * BREAD_DIG_TIME : time) * b.speed);
   }
 
   _produce(b, good, n = 1) {
@@ -954,9 +984,10 @@ export class World {
           break;
         case S.TO_RESOURCE: {
           s.state = S.WORKING;
-          const { def, targetCell } = this.buildings[s.home];
+          const home = this.buildings[s.home];
+          const { def, targetCell } = home;
           const picking = def.pickTicks && this.map.ripe[targetCell];
-          s.timer = this.workTime(s, (picking ? def.pickTicks : def.workTicks) || 30);
+          s.timer = this.workTime(s, ((picking ? def.pickTicks : def.workTicks) || 30) * home.speed);
           break;
         }
         case S.WORKING:
@@ -972,7 +1003,7 @@ export class World {
           }
           s.state = S.INSIDE;
           b.workerInside = true;
-          b.cooldown = b.def.restTicks || 10;
+          b.cooldown = Math.round((b.def.restTicks || 10) * b.speed);
           break;
         }
         default:

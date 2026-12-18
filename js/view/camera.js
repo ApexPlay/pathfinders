@@ -2,7 +2,7 @@
 // Touch: drag to pan, pinch to zoom, tap to select or build.
 // Mouse/trackpad: drag or right-drag to pan, wheel or pinch to zoom, click to tap.
 // The HUD is separate HTML on top of the canvas, so taps on buttons never reach here.
-import { TILE_W, TILE_H, toWorld } from './iso.js';
+import { TILE_W, TILE_H, rawToWorld as toWorld } from './iso.js';
 
 const MIN_ZOOM = 0.45;
 const MAX_ZOOM = 2.6;
@@ -23,6 +23,7 @@ export class Camera {
     this._bind();
   }
 
+  /** `mapW` by `mapH` is the map as it is drawn, turned. */
   setBounds(mapW, mapH) {
     this.bx0 = toWorld(0, mapH).x;
     this.bx1 = toWorld(mapW, 0).x;
