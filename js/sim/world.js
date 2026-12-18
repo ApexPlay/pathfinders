@@ -385,6 +385,11 @@ export class World {
     this.commands.length = 0;
   }
 
+  /** Buys the next level of one of your finished buildings. Returns '' on success, else why not. */
+  upgrade(id, player = 1) {
+    return upgrade(this, id, player);
+  }
+
   /** Switches one of your workplaces off or on again. A paused one gives its worker and tool back. */
   setPaused(id, player) {
     const b = this.buildings[id];
