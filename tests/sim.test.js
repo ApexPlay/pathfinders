@@ -19,6 +19,7 @@ import { sitePriority, STAR_BONUS } from '../js/sim/priority.js';
 import { attackPoints, arrowFor } from '../js/ui/threats.js';
 import { seasonOf, weatherOf, seasonInfo, cropGrowth, YEAR_TICKS, SEASONS } from '../js/sim/seasons.js';
 import { FIRST_EVENT } from '../js/sim/events.js';
+import { ISLAND_IDS } from '../js/sim/islands.js';
 import { attack, spareHorses, retire, ATTACKER_HP, ARCHER_HP, MOUNT_HP, BOW_RANGE } from '../js/sim/military.js';
 
 const ticks = (seconds) => seconds * TICKS_PER_SECOND;
@@ -2697,6 +2698,76 @@ section('Signals between players');
   for (const node of old.nodes) if (node[0] === 'World') delete node[1].signals;
   const reopened = restore(old, World);
   check(reopened.signals && Array.isArray(reopened.signals.pings), 'a town saved before signals opens without any');
+}
+
+section('Island types');
+{
+  const { takeSnapshot, restore } = await import('../js/sim/snapshot.js');
+  const count = (w, layer, v) => { let n = 0; for (let i = 0; i < layer.length; i++) if (layer[i] === v) n++; return n; };
+  const trees = (w) => w.map.trees.reduce((n, t) => n + (t > 0 ? 1 : 0), 0);
+  const modes = [{}, { versus: true }, { coop: true }];
+  const SEEDS = 24;
+  for (const island of ISLAND_IDS) {
+    let built = true;
+    let near = true;
+    let joined = true;
+    for (const opts of modes) {
+      for (let seed = 1; seed <= SEEDS; seed++) {
+        let w;
+        try { w = new World(seed, { ...opts, island }); } catch (e) { built = false; note(`    ${island} seed ${seed} ${JSON.stringify(opts)}: ${e.message}`); continue; }
+        const m = w.map;
+        for (const p of w.humans) {
+          const reach = [...w._startReach(p)];
+          const has = {
+            trees: reach.some((i) => m.trees[i]),
+            rock: reach.some((i) => m.rocks[i]),
+            deer: reach.some((i) => m.game[i]),
+            fruit: reach.some((i) => m.plants[i]),
+            fish: reach.some((i) => m.nextToFish(i % m.width, (i / m.width) | 0)),
+            'river bank': reach.some((door) => {
+              const i = door - m.width - 1;
+              return reach.includes(i) && w._riverBy(i % m.width, (i / m.width) | 0).length > 0;
+            }),
+          };
+          for (const [name, kind] of Object.entries({ COAL, IRON, COPPER, GOLD })) has[name] = reach.some((i) => m.deposits[i - m.width - 1] === kind);
+          const missing = Object.keys(has).filter((k) => !has[k]);
+          if (missing.length) { near = false; note(`    ${island} seed ${seed} ${JSON.stringify(opts)} player ${p}: no ${missing.join(', ')}`); }
+        }
+        const hqs = w.hqIds.filter((id) => id >= 0).map((id) => w.buildings[id]);
+        for (const b of hqs) if (b !== hqs[0] && !w.paths.find(hqs[0].door, b.door)) { joined = false; note(`    ${island} seed ${seed} ${JSON.stringify(opts)}: headquarters cannot reach each other`); }
+      }
+    }
+    check(built, `${island}: every seed makes a world, alone, against a friend and together`);
+    check(near, `${island}: every start has each resource inside its border or one guard tower away, and a river bank`);
+    check(joined, `${island}: the headquarters can walk to each other`);
+  }
+  const shape = (island) => {
+    let t = 0, mtn = 0, rocks = 0;
+    for (let seed = 1; seed <= 10; seed++) {
+      const w = new World(seed, { island });
+      t += trees(w); mtn += count(w, w.map.terrain, MOUNTAIN); rocks += w.map.rocks.reduce((n, r) => n + (r > 0 ? 1 : 0), 0);
+    }
+    return { t, mtn, rocks };
+  };
+  const green = shape('green'), desert = shape('desert'), snowy = shape('snowy'), volcanic = shape('volcanic');
+  check(desert.t < green.t * 0.6, 'a desert has far fewer trees than a green island');
+  check(volcanic.mtn > green.mtn * 1.4, 'a volcanic island has many more mountains');
+  check(snowy.t > green.t, 'a snowy island has more forest');
+  check(new World(7).island === 'green' && new World(7, { island: 'nowhere' }).island === 'green', 'an unknown island is a green one');
+  check(JSON.stringify(new World(7).map.terrain) === JSON.stringify(new World(7, { island: 'green' }).map.terrain), 'green is the island it always was');
+  const a = new World(7, { island: 'desert' });
+  const b = new World(7, { island: 'desert' });
+  check(JSON.stringify(a.map.terrain) === JSON.stringify(b.map.terrain), 'the same seed and island type make the same land');
+  // a saved town keeps its island, replayed or opened from its snapshot
+  const save = JSON.parse(JSON.stringify(makeSave(a)));
+  check(save.island === 'desert', 'the save names the island');
+  const same = loadSave({ ...save, snap: undefined });
+  check(same && same.island === 'desert' && same.map.terrain.join() === a.map.terrain.join(), 'replaying a save rebuilds the same island');
+  const opened = loadSave({ ...save, v: save.v - 1 });
+  check(opened && opened.island === 'desert', 'a save from another version opens from its snapshot, on the same island');
+  const old = JSON.parse(JSON.stringify(takeSnapshot(a)));
+  for (const node of old.nodes) if (node[0] === 'World') delete node[1].island;
+  check(restore(old, World).island === 'green', 'a town saved before island types is a green one');
 }
 
 finish('sim');

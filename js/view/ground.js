@@ -5,19 +5,13 @@
 import { GRASS, WATER, MOUNTAIN, COAL, IRON, GOLD, NEIGHBORS } from '../sim/map.js';
 import { TILE_W, TILE_H, rawToWorld as toWorld, toWorld as liveToWorld, diamond } from './iso.js';
 import * as art from './art.js';
+import { lookOf } from './islandlook.js';
 
 const CHUNK = 512;          // chunk size in world units
 const MIN_KEPT = 24;        // chunks to keep even when few show, so memory stays modest on an iPad
 const BUILDS_PER_FRAME = 2; // spread the painting over frames while panning
 
 export const DEEP_WATER = [0.106, 0.208, 0.322]; // also the page background
-const SHALLOW_WATER = [0.33, 0.66, 0.74];
-const GRASS_LUSH = [0.34, 0.58, 0.28];
-const GRASS_DRY = [0.52, 0.65, 0.3];
-const SAND = [0.88, 0.82, 0.62];
-const GRASS_DEEP = [0.22, 0.44, 0.24];
-const GRASS_STRAW = [0.66, 0.66, 0.32];
-const ROCK_C = [0.46, 0.44, 0.41];
 
 const smooth = (t) => t * t * (3 - 2 * t);
 function vnoise(x, y, salt) {
@@ -42,6 +36,7 @@ export class Ground {
   setWorld(world, bounds, live = world) {
     this.world = world;
     this.live = live;
+    this.look = lookOf(world.island);
     this.bounds = bounds;
     this.chunks.clear();
     const map = world.map;
@@ -137,16 +132,17 @@ export class Ground {
     };
     this.waterField = field((x, y) => {
       const d = depth[map.idx(x, y)];
-      const col = art.mix(SHALLOW_WATER, DEEP_WATER, smooth(Math.min(1, Math.max(0, (d - 0.5) / 5))));
+      const col = art.mix(this.look.shallow, DEEP_WATER, smooth(Math.min(1, Math.max(0, (d - 0.5) / 5))));
       return art.shift(col, (vnoise(x / 3.5, y / 3.5, 31) - 0.5) * 0.045);
     });
     this.grassField = field((x, y) => {
-      let col = art.mix(GRASS_LUSH, GRASS_DRY, smooth(vnoise(x / 6, y / 6, 1)));
+      const L = this.look;
+      let col = art.mix(L.lush, L.dry, smooth(vnoise(x / 6, y / 6, 1)));
       // meadows of deeper green and sun-bleached patches, a few tiles across
       const deep = vnoise(x / 3.2, y / 3.2, 3);
       const pale = vnoise(x / 2.6, y / 2.6, 4);
-      col = art.mix(col, GRASS_DEEP, Math.max(0, deep - 0.5) * 1.9);
-      col = art.mix(col, GRASS_STRAW, Math.max(0, pale - 0.58) * 2);
+      col = art.mix(col, L.deep, Math.max(0, deep - 0.5) * 1.9);
+      col = art.mix(col, L.straw, Math.max(0, pale - 0.58) * 2);
       return art.shift(col, (vnoise(x / 1.4, y / 1.4, 2) - 0.5) * 0.11 + (art.hash01(x, y, 9) - 0.5) * 0.05);
     });
   }
@@ -313,7 +309,7 @@ export class Ground {
     c.restore();
     for (const [x, y, px, py] of tiles) {
       if (map.terrain[map.idx(x, y)] !== MOUNTAIN) continue;
-      art.poly(c, diamond(px, py, 1.06), art.css(art.shift(ROCK_C, (art.hash01(x, y, 9) - 0.5) * 0.05)));
+      art.poly(c, diamond(px, py, 1.06), art.css(art.shift(this.look.rock, (art.hash01(x, y, 9) - 0.5) * 0.05)));
     }
     // Pass 2: detail, back to front so peaks overlap what is behind them.
     for (const [x, y, px, py] of tiles) {
@@ -339,7 +335,7 @@ export class Ground {
 
   /** A ford: the river running shallow over sand, with stepping stones. */
   _ford(c, x, y, px, py) {
-    art.poly(c, diamond(px, py, 1.08), art.css(art.mix(SHALLOW_WATER, SAND, 0.55)));
+    art.poly(c, diamond(px, py, 1.08), art.css(art.mix(this.look.shallow, this.look.sand, 0.55)));
     for (let k = 0; k < 6; k++) {
       const h = (s) => art.hash01(x, y, s + k * 7);
       const u = h(201) - 0.5;
@@ -429,7 +425,7 @@ export class Ground {
     for (let k = 0; k < 2; k++) {
       if (hash(190 + k) > 0.45) continue;
       const [qx, qy] = this._pt(px, py, hash(192 + k), hash(194 + k));
-      const tone = ['rgba(30,82,30,0.22)', 'rgba(188,192,80,0.22)', 'rgba(120,96,52,0.16)'][Math.floor(hash(196 + k) * 3)];
+      const tone = this.look.tufts[Math.floor(hash(196 + k) * 3)];
       for (let j = 0; j < 4; j++) {
         art.ellipse(c, qx + hash(300 + j + k * 4) * 18 - 9, qy + hash(310 + j + k * 4) * 8 - 4, 3 + hash(320 + j) * 6, 2 + hash(330 + j) * 2.4, tone);
       }
@@ -437,7 +433,7 @@ export class Ground {
     // grain
     for (let k = 0; k < 18; k++) {
       const [gx, gy] = this._pt(px, py, hash(200 + k), hash(400 + k));
-      c.fillStyle = k % 2 ? 'rgba(24,60,22,0.36)' : 'rgba(220,236,132,0.36)';
+      c.fillStyle = this.look.grain[k % 2];
       c.fillRect(gx, gy, 1.8, 1.3);
     }
     // earth trodden bare around a headquarters
@@ -457,7 +453,7 @@ export class Ground {
     const blades = 3 + Math.floor(hash(84) * 4);
     for (let k = 0; k < blades; k++) {
       const [bx, by] = this._pt(px, py, hash(40 + k), hash(60 + k));
-      c.strokeStyle = k % 2 === 0 ? 'rgba(40,86,36,0.45)' : 'rgba(150,200,90,0.5)';
+      c.strokeStyle = this.look.blades[k % 2];
       c.lineWidth = 0.9;
       c.lineCap = 'round';
       c.beginPath();
@@ -471,7 +467,7 @@ export class Ground {
     }
     // wildflowers grow in drifts, with the odd one elsewhere
     const drift = vnoise(x / 2.5, y / 2.5, 85);
-    const flowers = drift > 0.68 ? 3 + Math.floor(hash(86) * 3) : hash(80) < 0.08 ? 1 : 0;
+    const flowers = !this.look.flowers ? 0 : drift > 0.68 ? 3 + Math.floor(hash(86) * 3) : hash(80) < 0.08 ? 1 : 0;
     const colour = ['#fff6d0', '#f4d44a', '#f2a6c4', '#c9b4ff'][Math.floor(vnoise(x / 6, y / 6, 87) * 3.99)];
     for (let k = 0; k < flowers; k++) {
       const [fx, fy] = this._pt(px, py, hash(81 + k * 7), hash(82 + k * 7));
@@ -505,11 +501,14 @@ export class Ground {
         const sx = a[0] + (b[0] - a[0]) * u;
         const sy = a[1] + (b[1] - a[1]) * u;
         const r = 4.5 + hash(260 + k + dx + dy * 3) * 3.5;
-        art.ellipse(c, sx + (px - sx) * 0.16, sy + (py - sy) * 0.16, r * 1.5, r * 0.8, art.css(SAND, 0.38));
-        art.ellipse(c, sx + (px - sx) * 0.06, sy + (py - sy) * 0.06, r, r * 0.52, art.css(SAND, 0.85));
+        art.ellipse(c, sx + (px - sx) * 0.16, sy + (py - sy) * 0.16, r * 1.5, r * 0.8, art.css(this.look.sand, 0.38));
+        art.ellipse(c, sx + (px - sx) * 0.06, sy + (py - sy) * 0.06, r, r * 0.52, art.css(this.look.sand, 0.85));
       }
     }
   }
+
+  /** An rgb() colour for the mountains, toned for this island. */
+  _rgb(r, g, b) { const T = this.look.tone; return `rgb(${r + T[0]},${g + T[1]},${b + T[2]})`; }
 
   _edges(px, py) {
     const top = [px, py - TILE_H / 2];
@@ -525,8 +524,8 @@ export class Ground {
       if (!map.inBounds(x + dx, y + dy) || map.terrain[map.idx(x + dx, y + dy)] === WATER) continue;
       const mid = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
       const g = c.createLinearGradient(mid[0], mid[1], mid[0] + (px - mid[0]) * 0.8, mid[1] + (py - mid[1]) * 0.8);
-      g.addColorStop(0, art.css(SAND, 0.55));
-      g.addColorStop(1, art.css(SAND, 0));
+      g.addColorStop(0, art.css(this.look.sand, 0.55));
+      g.addColorStop(1, art.css(this.look.sand, 0));
       art.poly(c, [a, b, [b[0] + (px - b[0]) * 0.8, b[1] + (py - b[1]) * 0.8], [a[0] + (px - a[0]) * 0.8, a[1] + (py - a[1]) * 0.8]], g);
     }
     // soft ripples
@@ -566,7 +565,7 @@ export class Ground {
         const o = this._peak(x + dx, y + dy, map);
         const low = (a, b) => [a.apex[0] + (b.apex[0] - a.apex[0]) * 0.18, a.y - a.peakH * 0.66];
         art.poly(c, [[o.x, o.y + 8], low(o, me), [(o.apex[0] + apex[0]) / 2, (o.y + py) / 2 - Math.min(o.peakH, peakH) * 0.4], low(me, o), [px, py + 8]],
-          dx ? 'rgb(128,120,110)' : 'rgb(96,90,88)');
+          dx ? this._rgb(128, 120, 110) : this._rgb(96, 90, 88));
       }
     }
     const left = [px - 31 * w, py + 4];
@@ -582,12 +581,13 @@ export class Ground {
     if (side < 0.5) {
       const sx = px + (side < 0.25 ? -15 : 15);
       const top = [sx, py - peakH * 0.72];
-      art.poly(c, [[sx - 19, py], top, [sx, py + 6]], 'rgb(92,86,84)');
-      art.poly(c, [[sx, py + 6], top, [sx + 19, py]], 'rgb(146,138,128)');
+      art.poly(c, [[sx - 19, py], top, [sx, py + 6]], this._rgb(92, 86, 84));
+      art.poly(c, [[sx, py + 6], top, [sx + 19, py]], this._rgb(146, 138, 128));
     }
     // shaded left face, lit right face, each mountain its own tone
     const tone = Math.round(art.hash01(x, y, 34) * 24 - 12);
-    const rgb = (r, gg, b) => `rgb(${r + tone},${gg + tone},${b + Math.round(tone * 0.7)})`;
+    const T = this.look.tone;
+    const rgb = (r, gg, b) => `rgb(${r + tone + T[0]},${gg + tone + T[1]},${b + Math.round(tone * 0.7) + T[2]})`;
     const gl = c.createLinearGradient(0, apex[1], 0, py + 14);
     gl.addColorStop(0, rgb(122, 116, 112));
     gl.addColorStop(1, rgb(70, 66, 66));
@@ -624,15 +624,33 @@ export class Ground {
       art.line(c, f[0], f[1], r[0] - 2, r[1], 'rgba(255,244,226,0.32)', 1.6);
     }
     // snow cap with a ragged lower edge
-    if (peakH > 42) {
+    if (peakH > this.look.capAt && this.look.cap) {
       const at = (p, k) => [apex[0] + (p[0] - apex[0]) * k, apex[1] + (p[1] - apex[1]) * k];
       const l = at(sl, 0.52);
       const r = at(sr, 0.52);
       const f = at(front, 0.36);
       const snow = [apex, l, [(l[0] + f[0]) / 2 - 1, (l[1] + f[1]) / 2 + 2], f,
         [(r[0] + f[0]) / 2 + 2, (r[1] + f[1]) / 2 + 3], r];
-      art.poly(c, snow, 'rgb(244,246,252)');
+      art.poly(c, snow, this.look.cap);
       art.poly(c, [apex, f, [(r[0] + f[0]) / 2 + 2, (r[1] + f[1]) / 2 + 3], r], 'rgba(150,170,205,0.35)');
+    }
+    // a volcano's tall peaks glow: lava at the crater and streaking down the face
+    if (this.look.lava && peakH > this.look.capAt) {
+      const at = (p, k) => [apex[0] + (p[0] - apex[0]) * k, apex[1] + (p[1] - apex[1]) * k];
+      const f = at(front, 0.34);
+      const l = at(sl, 0.3);
+      const r = at(sr, 0.3);
+      art.poly(c, [apex, l, [(l[0] + f[0]) / 2, (l[1] + f[1]) / 2 + 3], f, [(r[0] + f[0]) / 2, (r[1] + f[1]) / 2 + 3], r], 'rgb(255,120,28)');
+      art.poly(c, [[apex[0], apex[1] + 1], [l[0] + 3, l[1] + 1], [(l[0] + r[0]) / 2, (l[1] + r[1]) / 2 + 3], [r[0] - 3, r[1] + 1]], 'rgb(255,214,84)');
+      c.strokeStyle = 'rgba(255,110,24,0.85)';
+      c.lineWidth = 1.8;
+      c.lineJoin = 'round';
+      c.beginPath();
+      c.moveTo(f[0], f[1]);
+      c.lineTo(front[0] - 2 + h * 4, front[1] - 5);
+      c.moveTo(r[0] - 2, r[1]);
+      c.lineTo(right[0] - 8, right[1] - 2);
+      c.stroke();
     }
     art.outline(c, [left, sl, apex, sr], 'rgba(30,26,28,0.3)', 1);
     // boulders and gravel spilling round the foot

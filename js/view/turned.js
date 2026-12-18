@@ -29,5 +29,5 @@ export function turnedWorld(world) {
   const buildings = world.buildings
     .filter((b) => b.typeId === 'headquarters' || b.typeId === 'stronghold')
     .map((b) => { const [x, y] = toView(b.x, b.y); return { typeId: b.typeId, x, y }; });
-  return { map, buildings };
+  return { map, buildings, island: world.island };
 }

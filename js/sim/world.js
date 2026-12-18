@@ -33,6 +33,7 @@ import { newTally, updateTally } from './tally.js';
 import { cropGrowth, announceSeasons } from './seasons.js';
 import { newEvents, updateEvents } from './events.js';
 import { placeEnemy, updateMilitary, heal, woundedNear, attack, reinforce, arrive, retire, returnToPost, DEFENDER_HP, ARCHER_HP, MILITIA } from './military.js';
+import { islandId } from './islands.js';
 
 export const TICKS_PER_SECOND = 10;
 const CUT_OFF_TICKS = 300; // how long carriers leave a building alone after one could not get there
@@ -67,12 +68,13 @@ export class World {
   /**
    * Three ways to play: you against the computer (player 2); `versus`, two people (1 and 2)
    * and no computer; `coop`, two allies (1 and 3) against the computer (2).
-   * `hard` makes the computer stronger, `easy` weaker.
+   * `hard` makes the computer stronger, `easy` weaker. `island` is the kind of land.
    */
-  constructor(seed = 20261212, { versus = false, coop = false, hard = false, easy = false, width = coop && !versus ? COOP_SIZE : MAP_SIZE, height = width } = {}) {
+  constructor(seed = 20261212, { versus = false, coop = false, hard = false, easy = false, island = 'green', width = coop && !versus ? COOP_SIZE : MAP_SIZE, height = width } = {}) {
     this.seed = seed >>> 0;
     this.versus = versus;       // two people, and no computer player
     this.coop = coop && !versus; // two people on one side, against the computer
+    this.island = islandId(island); // the kind of land: see islands.js
     this.hard = !!hard && !versus;
     this.easy = !!easy && !versus && !this.hard;
     this.tally = newTally();    // for the end-of-game screen
@@ -82,7 +84,7 @@ export class World {
     this.viewer = 1;            // whose news is collected in `messages`; the game never depends on it
     this.rng = new Rng(this.seed ^ 0x9e3779b9);
     this.map = new GameMap(width, height);
-    this.map.generate(this.seed);
+    this.map.generate(this.seed, this.island);
     let start = this.map.findStart(new Rng(this.seed ^ 0x57a27));
     this.map.prepareStart(start, this.rng);
     this.wear = new Wear(width * height);
@@ -171,6 +173,7 @@ export class World {
     for (const id of this.hqIds) {
       const hq = this.buildings[id];
       if (hq) this.map.ensureRocks(this.seed, hq.cell, (x, y) => this.territory.ownerAt(x, y) === hq.player);
+      if (hq && this.island !== 'green') this.map.ensureTrees(this.seed, hq.cell, (x, y) => this.territory.ownerAt(x, y) === hq.player);
     }
     this.map.placePlants(this.seed, starts);
     this._syncPaths();

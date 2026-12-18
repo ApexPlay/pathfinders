@@ -102,6 +102,7 @@ export function restore(snap, World) {
   for (const b of w.buildings) fill(b, new Building(b.id, b.typeId, b.def, b.x, b.y, w.map.width));
   for (const s of w.settlers) fill(s, new Settler(s.id, s.cell));
   w.easy ??= false;
+  w.island ??= 'green';
   if (!w.tally) w.tally = { ...newTally(), end: w.result ? -1 : 0 };
   if (w.seasonStart === undefined) w.seasonStart = w.tick; // a town from before the seasons starts its spring now
   if (!w.events) w.events = newEvents(w.tick);
