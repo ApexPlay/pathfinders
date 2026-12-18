@@ -276,7 +276,7 @@ export function reinforce(world, id, player = 1) {
   const hq = world.hq(player);
   const troop = b ? troopOf(b.def) : '';
   if (!b || b.player !== player || !troop || !b.claimed) return 'Only manned towers can be reinforced';
-  if (b.garrison.length + awayFrom(world, b) >= b.def.capacity) return 'The tower is full';
+  if (b.garrison.length + awayFrom(world, b) >= b.capacity) return 'The tower is full';
   if (hq.availableOut(troop) <= 0) return `No ${troop}s in the headquarters`;
   add(hq.stockOut, troop, -1);
   b.garrison.push((troop === 'archer' ? ARCHER_HP : DEFENDER_HP) + pay(world, player));
@@ -395,7 +395,7 @@ function shoot(world) {
     if (b.kind !== 'watch' || !b.claimed || b.razed || b.demolished) continue;
     for (let k = 0; k < b.garrison.length; k++) {
       let best = null;
-      let bestD = b.def.range ** 2 + 1;
+      let bestD = b.range ** 2 + 1;
       for (const s of world.settlers) {
         if (!isTroopOut(s) || !world.foes(s.player, b.player)) continue;
         const d = world.dist2(s.cell, b.cell);
@@ -482,7 +482,7 @@ function chase(world) {
 /** A tower soldier arrives back and steps inside. */
 export function returnToPost(world, s) {
   const b = world.buildings[s.post];
-  if (!holds(world, s) || b.garrison.length >= b.def.capacity) { abandon(world, s); return; }
+  if (!holds(world, s) || b.garrison.length >= b.capacity) { abandon(world, s); return; }
   b.garrison.push(s.hp);
   s.post = -1;
   retire(world, s, false);
@@ -633,7 +633,7 @@ function capture(world, b, winners) {
   b.claimSeq = ++world.claimSeq;
   b.garrison = [];
   winners.forEach((w, k) => {
-    if (k < b.def.capacity) {
+    if (k < b.capacity) {
       // the horse goes home; the soldier stays, as tough as they are on foot
       b.garrison.push(Math.max(1, w.hp - (w.mount ? MOUNT_HP.soldier : 0)));
       returnHorse(world, w);

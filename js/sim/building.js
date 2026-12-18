@@ -1,6 +1,8 @@
 // One building. It starts as a construction site waiting for its materials,
 // then works according to its kind (see data.js).
 
+import { UPGRADES } from '../data.js';
+
 export const BUILD_TICKS = 40;
 export const OUTPUT_CAP = 4;
 export const INPUT_CAP = 4;
@@ -52,12 +54,21 @@ export class Building {
     this.garrison = [];    // defenders' hit points (military buildings and the headquarters)
     this.paused = false;   // switched off by its owner: no worker, no deliveries
     this.starred = false;  // marked as a priority: it is served before the rest
+    this.level = 0;        // upgrades bought (see UPGRADES in data.js)
   }
 
   get kind() { return this.def.kind; }
   get name() { return this.def.name; }
   get isStorage() { return this.def.kind === 'storage'; }
   get cost() { return this.def.cost || {}; }
+  get buildTicks() { return this.def.buildTicks || BUILD_TICKS; }
+  get upgrade() { return UPGRADES[this.typeId]; }
+  /** How much of its usual time its work takes: each level multiplies it by the upgrade's `speed`. */
+  get speed() { return (this.upgrade?.speed ?? 1) ** this.level; }
+  /** People it holds or goods it stores, with its upgrades. */
+  get capacity() { return this.def.capacity === undefined ? undefined : this.def.capacity + (this.upgrade?.capacity || 0) * this.level; }
+  /** How far its archers shoot, with its upgrades. */
+  get range() { return this.def.range === undefined ? undefined : this.def.range + (this.upgrade?.range || 0) * this.level; }
 
   missingForConstruction(good) {
     return cnt(this.cost, good) - cnt(this.delivered, good) - cnt(this.incoming, good);
@@ -70,13 +81,13 @@ export class Building {
 
   constructionFraction() {
     const total = sum(this.cost) + 1;
-    const done = sum(this.delivered) + this.buildProgress / BUILD_TICKS;
+    const done = sum(this.delivered) + this.buildProgress / this.buildTicks;
     return Math.min(1, Math.max(0, done / total));
   }
 
   availableOut(good) { return cnt(this.stockOut, good) - cnt(this.reservedOut, good); }
   totalOut() { return sum(this.stockOut); }
   /** Space left in a store, counting goods already on their way. No capacity means no limit. */
-  room() { return (this.def.capacity ?? Infinity) - this.totalOut() - sum(this.incoming); }
+  room() { return (this.capacity ?? Infinity) - this.totalOut() - sum(this.incoming); }
   needsWorker() { return !this.demolished && this.constructed && !this.paused && !!this.def.worker && this.workerId === -1; }
 }

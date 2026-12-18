@@ -1,9 +1,10 @@
 // The HUD is plain HTML on top of the canvas: stock and controls along the top,
 // build buttons along the bottom, and what the tapped building is doing.
-import { STORE_GROUPS, BUILDINGS, GOODS, FOODS, goodName, recipesOf, troopOf } from '../data.js';
+import { STORE_GROUPS, BUILDINGS, UPGRADES, GOODS, FOODS, goodName, recipesOf, troopOf } from '../data.js';
 import { OUTPUT_CAP, cnt, missingInputs } from '../sim/building.js';
 import { S } from '../sim/settler.js';
 import { canDemolish, doomedBy } from '../sim/demolish.js';
+import { nextUpgrade, canUpgrade } from '../sim/upgrade.js';
 import { awayFrom, spareHorses } from '../sim/military.js';
 import { TICKS_PER_SECOND, SPARE_TOOL_TICKS } from '../sim/world.js';
 import { seasonInfo, weatherOf } from '../sim/seasons.js';
@@ -20,7 +21,7 @@ const GROUPS = [
   ['Army', ['weaponsmith', 'barracks', 'guard_tower', 'archery_range', 'watchtower']],
   ['Magic', ['mage_hut', 'healer']],
   ['Transport', ['horse_stable', 'camel_stable', 'carriage_works']],
-  ['Town', ['house', 'storage']],
+  ['Town', ['house', 'storage', 'monument']],
 ];
 const STOCK_GROUPS = STORE_GROUPS;
 const ALWAYS_SHOWN = ['log', 'plank', 'stone', 'iron_tool', 'soldier'];
@@ -77,6 +78,7 @@ export class Hud {
       if (this.selected) this.tapDemolish(this.selected);
     });
     $('star').addEventListener('click', () => { if (this.selected) this.onCommand({ type: 'star', id: this.selected.id }); });
+    $('upgradebtn').addEventListener('click', () => { if (this.selected) this.onCommand({ type: 'upgrade', id: this.selected.id }); });
     $('pausebtn').addEventListener('click', () => { if (this.selected) this.onCommand({ type: 'pause', id: this.selected.id }); });
     $('enemy').addEventListener('click', () => onShowEnemy());
     this.wanted = { soldier: 3, archer: 0 }; // who to send; ALL_OF_THEM means however many there are
@@ -404,6 +406,12 @@ export class Hud {
     $('star').classList.toggle('on', mineNow && !!b.starred);
     $('pausebtn').hidden = !pausable;
     $('pausebtn').textContent = pausable && b.paused ? 'Resume' : 'Pause';
+    const next = mineNow && b.constructed ? nextUpgrade(b) : null;
+    $('upgradebtn').hidden = !next;
+    if (next) {
+      $('upgradebtn').textContent = `Upgrade to level ${b.level + 1} (${costText({ cost: next })})`;
+      $('upgradebtn').disabled = !!canUpgrade(w, b.id, me);
+    }
     this.actions.hidden = kind === '' && !removable && !stocking && !mineNow;
     const button = $('demolish');
     button.hidden = !removable;
@@ -431,7 +439,7 @@ export class Hud {
       $('send').textContent = `Send ${total}`;
       $('send').disabled = total === 0;
     }
-    if (kind === 'reinforce') $('addsoldier').textContent = `Add ${troopOf(b.def)} (${b.garrison.length + awayFrom(w, b)}/${b.def.capacity})`;
+    if (kind === 'reinforce') $('addsoldier').textContent = `Add ${troopOf(b.def)} (${b.garrison.length + awayFrom(w, b)}/${b.capacity})`;
   }
 
   showMessage(text) {
@@ -552,6 +560,8 @@ export class Hud {
       // `result` is told from player 1's side, and an ally is on player 1's
       const won = (w.result === 'won') === (w.teamOf(this.me) === 1);
       if (!w.result) el.textContent = 'Your headquarters has fallen. Watch your ally fight on.';
+      else if (w.resultReason === 'monument') el.textContent = won ? 'Victory! A Monument stands finished: your people will be remembered.' : 'Defeat. Your rivals finished their Monument first.';
+      else if (w.resultReason === 'population') el.textContent = won ? 'Victory! Your town has grown to 200 settlers.' : 'Defeat. Your rivals grew a town of 200 settlers.';
       else if (w.coop) el.textContent = won ? 'Victory! You and your ally captured the enemy stronghold.' : 'Defeat. Both your headquarters have fallen.';
       else el.textContent = won ? `Victory! You captured the enemy ${w.versus ? 'headquarters' : 'stronghold'}.` : 'Defeat. Your headquarters has fallen.';
       el.hidden = false;
@@ -691,7 +701,7 @@ export class Hud {
     if (b.player === this.world.allyOf(this.world.viewer)) {
       lines[0] = `Your ally's ${b.name}`;
       if (!b.constructed) lines.push('Under construction');
-      else if (troopOf(b.def) && b.claimed) lines.push(`Manned by ${b.garrison.length} of ${b.def.capacity}.`);
+      else if (troopOf(b.def) && b.claimed) lines.push(`Manned by ${b.garrison.length} of ${b.capacity}.`);
       else if (this.world.isHq(b)) lines.push(`Defenders: ${b.garrison.length} militia + ${cnt(b.stockOut, 'soldier')} soldiers`);
       return lines.join('\n');
     }
@@ -723,7 +733,7 @@ export class Hud {
     } else if (b.isStorage) {
       const held = Object.entries(b.stockOut).filter(([, n]) => n > 0).map(([g, n]) => `${goodName(g)} ${n}`);
       lines.push('Keeps surplus goods until they are needed.');
-      lines.push(`Space used: ${b.totalOut()}/${b.def.capacity}`);
+      lines.push(`Space used: ${b.totalOut()}/${b.capacity}`);
       if (held.length) lines.push(`Holding: ${held.join(', ')}`);
     } else {
       lines.push(this.workerStatus(b));
@@ -740,6 +750,13 @@ export class Hud {
       if (list(b.stockIn)) lines.push(`Waiting to use: ${list(b.stockIn)}`);
       if (list(b.stockOut)) lines.push(`Ready for pickup: ${list(b.stockOut)}`);
     }
+    if (b.player === this.me && b.constructed && UPGRADES[b.typeId]) {
+      const up = UPGRADES[b.typeId];
+      const gain = up.speed ? `works ${Math.round((1 - up.speed) * 100)}% faster` : up.range ? `shoots ${up.range} tiles further` : `holds ${up.capacity} more`;
+      lines.push(b.level ? `Upgraded to level ${b.level} of ${up.costs.length}` : `Can be upgraded ${up.costs.length} times: each level ${gain}.`);
+    }
+    if (b.kind === 'monument' && b.constructed) lines.push('Your Monument is finished.');
+    if (b.kind === 'monument' && !b.constructed && b.player === this.me) lines.push('Finish it to win the game peacefully. So does a town of 200 settlers.');
     if (b.starred && b.player === this.me) lines.push('Marked as a priority: it gets materials, workers and tools first.');
     return lines.join('\n');
   }
@@ -755,9 +772,9 @@ export class Hud {
     // a captured tower is manned by the soldiers who took it, with no worker to look up
     if (b.kind === 'military' && b.claimed) {
       const away = awayFrom(this.world, b);
-      return `Manned by ${b.garrison.length} of ${b.def.capacity} soldiers${away ? `, ${away} out fighting` : ''}. The land around it is yours.\nWith more than one inside, the rest march out to meet enemies who come near.`;
+      return `Manned by ${b.garrison.length} of ${b.capacity} soldiers${away ? `, ${away} out fighting` : ''}. The land around it is yours.\nWith more than one inside, the rest march out to meet enemies who come near.`;
     }
-    if (b.kind === 'watch' && b.claimed) return `Manned by ${b.garrison.length} of ${b.def.capacity} archers, who shoot enemy soldiers nearby.`;
+    if (b.kind === 'watch' && b.claimed) return `Manned by ${b.garrison.length} of ${b.capacity} archers, who shoot enemy soldiers nearby.`;
     const s = this.world.settlers[b.workerId];
     if (s.state === S.TO_WORKPLACE) return 'Worker is on the way';
     if (s.state === S.WORKING) return 'Working outside';

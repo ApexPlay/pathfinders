@@ -2367,4 +2367,132 @@ section('Seasons, weather and events');
   check(again && again.events && again.events.count === saved.events.count && again.seasonStart === saved.seasonStart, 'seasons and events survive a save');
 }
 
+section('Upgrades and peaceful wins');
+{
+  const { takeSnapshot, restore } = await import('../js/sim/snapshot.js');
+  const { UPGRADES } = await import('../js/data.js');
+  const stock = (w, goods) => { for (const g in goods) w.hq().stockOut[g] = (w.hq().stockOut[g] || 0) + goods[g]; };
+  const finished = (w, type) => {
+    const spot = findSpot(w, type);
+    w.place(type, spot[0], spot[1]);
+    const b = w.buildings[w.buildings.length - 1];
+    b.delivered = { ...b.cost };
+    b.constructed = true;
+    return b;
+  };
+  const w = new World(20261212);
+  const mill = finished(w, 'mill');
+  const hq = w.hq();
+  const planks = hq.stockOut.plank;
+  w.queue({ type: 'upgrade', id: mill.id });
+  w.step();
+  check(mill.level === 1 && hq.stockOut.plank === planks - UPGRADES.mill.costs[0].plank, 'an upgrade command raises the level and takes its goods');
+  check(Math.abs(mill.speed - 0.8) < 1e-9, 'a level 1 mill works 20% faster');
+  hq.stockOut.iron = 0;
+  check(w.upgrade(mill.id, 1) !== '' && mill.level === 1, 'level 2 is refused without its iron');
+  stock(w, { iron: 2 });
+  w.queue({ type: 'upgrade', id: mill.id });
+  w.step();
+  check(mill.level === 2 && Math.abs(mill.speed - 0.64) < 1e-9, 'level 2 with iron makes it faster still');
+  check(w.upgrade(mill.id, 1) === 'It is fully upgraded', 'there is no level 3');
+  check(w.upgrade(w.hqIds[1], 1) !== '', 'the headquarters has no upgrade');
+  const fresh = (type) => new Building(0, type, BUILDINGS[type], 5, 5, w.map.width);
+  const grind = (b) => {
+    Object.assign(b, { constructed: true, workerInside: true, workerId: 0, player: 1 });
+    b.stockIn.grain = 1;
+    w._runWorkshop(b);
+    return b.workTimer;
+  };
+  const base = grind(fresh('mill'));
+  const quick = fresh('mill'); quick.level = 2;
+  check(grind(quick) === Math.round(base * 0.64), 'an upgraded mill grinds in less time');
+  const store = fresh('storage'); store.level = 2;
+  check(store.capacity === 55 && fresh('storage').capacity === 25, 'a Storage holds 15 more per level');
+  const wt = fresh('watchtower'); wt.level = 1;
+  check(wt.range === BUILDINGS.watchtower.range + 2, 'a Watchtower shoots further');
+  const other = new World(20261212, { versus: true });
+  const theirs = finished(other, 'mill');
+  check(other.upgrade(theirs.id, 2) !== '', "you cannot upgrade a rival's building");
+  const unfinished = (() => { const sp = findSpot(w, 'woodcutter'); w.place('woodcutter', sp[0], sp[1]); return w.buildings[w.buildings.length - 1]; })();
+  check(w.upgrade(unfinished.id, 1) === 'Wait until it is finished', 'a site cannot be upgraded');
+  // saved towns keep their levels, and old ones still open
+  const back = restore(JSON.parse(JSON.stringify(takeSnapshot(w))), World);
+  check(back.buildings[mill.id].level === 2, 'a saved town keeps building levels');
+  const snap = JSON.parse(JSON.stringify(takeSnapshot(w)));
+  for (const node of snap.nodes) if (node[0] === 'World') delete node[1].resultReason;
+  check(restore(snap, World).resultReason === '', 'a town saved before peaceful wins opens with no reason');
+
+  // the Monument
+  const m = new World(20261212);
+  stock(m, BUILDINGS.monument.cost);
+  const spot = findSpot(m, 'monument');
+  m.place('monument', spot[0], spot[1]);
+  const mon = m.buildings[m.buildings.length - 1];
+  check(BUILDINGS.monument.buildTicks > 1000 && mon.buildTicks === BUILDINGS.monument.buildTicks, 'a Monument is slow to build');
+  Object.assign(mon, { delivered: { ...mon.cost }, buildProgress: mon.buildTicks - 2 });
+  for (let i = 0; i < 40 && !m.result; i++) m.step();
+  check(mon.constructed && m.result === 'won' && m.resultReason === 'monument', 'finishing a Monument wins the game');
+  const rival = new World(20261212);
+  stock(rival, {});
+  const rm = finished(rival, 'monument');
+  rm.player = 2;
+  for (let i = 0; i < 40 && !rival.result; i++) rival.step();
+  check(rival.result === 'lost' && rival.resultReason === 'monument', "a rival's finished Monument loses it for you");
+  // 200 settlers
+  const crowd = new World(20261212);
+  for (let i = crowd.settlers.length; i < 199; i++) crowd.settlers.push(new Settler(i, crowd.hq().door));
+  const living = crowd.population(1);
+  for (let i = 0; i < 40; i++) crowd.step();
+  check(!crowd.result, `${living} settlers are not enough`);
+  while (crowd.population(1) < 200) crowd.settlers.push(new Settler(crowd.settlers.length, crowd.hq().door));
+  for (let i = 0; i < 40 && !crowd.result; i++) crowd.step();
+  check(crowd.result === 'won' && crowd.resultReason === 'population', 'a town of 200 settlers wins the game');
+}
+
 finish('sim');
+
+section('Turning the map');
+{
+  const iso = await import('../js/view/iso.js');
+  const { turnedArray } = await import('../js/view/turned.js');
+  const MWt = 7, MHt = 5;
+  let ok = true;
+  let sameSize = true;
+  for (let t = 0; t < 4; t++) {
+    iso.setView(t, MWt, MHt);
+    for (let y = 0; y < MHt; y++) {
+      for (let x = 0; x < MWt; x++) {
+        const p = iso.toWorld(x, y);
+        const c = iso.toCell(p.x, p.y);
+        const [rx, ry] = iso.toView(x, y);
+        const [bx, by] = iso.fromView(rx, ry);
+        if (c.x !== x || c.y !== y || bx !== x || by !== y) ok = false;
+        const vs = iso.viewSize();
+        if (rx < 0 || ry < 0 || rx >= vs.w || ry >= vs.h) ok = false;
+      }
+    }
+    const vs = iso.viewSize();
+    if (t % 2 ? (vs.w !== MHt || vs.h !== MWt) : (vs.w !== MWt || vs.h !== MHt)) sameSize = false;
+  }
+  check(ok, 'at every turn a tapped spot gives back the cell drawn there');
+  check(sameSize, 'a quarter turn swaps the map\'s width and height');
+  // four quarter turns come home, and a turn really moves the map
+  iso.setView(0, MWt, MHt);
+  const home = iso.toWorld(1, 1);
+  iso.setView(1, MWt, MHt);
+  const turned = iso.toWorld(1, 1);
+  check(home.x !== turned.x || home.y !== turned.y, 'a quarter turn moves a cell on screen');
+  iso.setView(4, MWt, MHt);
+  const around = iso.toWorld(1, 1);
+  check(around.x === home.x && around.y === home.y, 'four quarter turns are no turn');
+  // the one drawn nearest the viewer is the corner that is turned to face them
+  iso.setView(2, MWt, MHt);
+  check(iso.depth(0, 0) > iso.depth(MWt - 1, MHt - 1), 'a half turn puts the far corner in front');
+  // arrays turn with it: the cell at the top of the screen is the one that was at the left
+  iso.setView(1, MWt, MHt);
+  const arr = new Uint8Array(MWt * MHt); arr[2 * MWt + 3] = 9; // x 3, y 2
+  const out = turnedArray(arr, MWt);
+  const [tx, ty] = iso.toView(3, 2);
+  check(out[ty * iso.viewSize().w + tx] === 9, 'a turned array puts each value where its cell went');
+  iso.setView(0, 1, 1);
+}

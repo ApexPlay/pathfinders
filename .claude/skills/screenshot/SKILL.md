@@ -20,3 +20,5 @@ settlers.view.cam.zoom = 1.8;
 ```
 
 The report lists page errors and whether each `build` found a spot.
+
+Both scripts start headless Edge through `.claude/skills/headless.mjs`, which closes Edge (the whole process tree) and its temp profile however the run ends. A run that is hard-killed cannot clean up, so the next run sweeps profiles older than 15 minutes. To sweep by hand, run `node .claude/skills/headless.mjs`. Any new script that starts a browser or server should use `launch()` from that file.

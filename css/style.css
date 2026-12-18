@@ -55,6 +55,17 @@ html, body {
   touch-action: none;
 }
 
+/* turn the map: two buttons under the minimap */
+#turn {
+  pointer-events: auto;
+  position: absolute;
+  right: calc(env(safe-area-inset-right) + 8px);
+  top: calc(var(--top-h, 108px) + 8px + 110px + 6px);
+  display: flex;
+  gap: 6px;
+}
+#turn button { width: 44px; height: 36px; padding: 0; font-size: 22px; line-height: 1; }
+
 #stock {
   flex: 1;
   font-size: 16px;
@@ -197,6 +208,7 @@ button.on { background: #3f7a3a; border-color: #7bd06f; }
   #message { font-size: 14px; }
   #info { font-size: 14px; }
   #minimap { width: 120px; height: 60px; top: calc(var(--top-h, 150px) + 50px); } /* under the alerts */
+  #turn { top: calc(var(--top-h, 150px) + 50px + 60px + 6px); }
 }
 
 @media (max-width: 360px) {
