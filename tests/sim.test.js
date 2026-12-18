@@ -728,6 +728,40 @@ section('Two players against the computer');
     'the two games stay in step while the computer builds its town');
 }
 
+section('Easy mode and the end-of-game tally');
+{
+  const { LEVELS } = await import('../js/sim/enemy.js');
+  const { summary, clock } = await import('../js/ui/endscreen.js');
+  const { EASY_BONUS } = await import('../js/sim/world.js');
+  const e = new World(20261212, { easy: true });
+  const n = new World(20261212);
+  check(e.easy && !n.easy && !new World(20261212, { easy: true, hard: true }).easy, 'Easy is chosen at the start, and Hard wins over it');
+  check(!new World(20261212, { easy: true, versus: true }).easy, 'Easy means nothing with no computer');
+  check(e.enemy.nextRaid > n.enemy.nextRaid && e.hq(2).garrison.length < n.hq(2).garrison.length, 'on Easy the first raid is later and the stronghold less manned');
+  check(LEVELS.easy.raidGrowth < 1, 'and raids grow slowly');
+  check(e.stored('plank', 1) === n.stored('plank', 1) + EASY_BONUS.plank, 'the player starts with more goods');
+  check(e.hq(2).totalOut() < n.hq(2).totalOut(), 'the computer starts with less');
+  const re = loadSave(makeSave(e));
+  check(re.easy === true && re.seed === e.seed, 'a save keeps Easy');
+  const r1 = new World(7, { easy: true }); const r2 = new World(7, { easy: true });
+  for (let i = 0; i < 600; i++) { r1.step(); r2.step(); }
+  check(checksum(r1) === checksum(r2), 'an Easy game replays the same way');
+  // the tally
+  const w = new World(20261212);
+  for (let i = 0; i < 400; i++) w.step();
+  check(w.tally.rows.length >= 1 && w.tally.end === 0, 'the tally samples the game as it goes');
+  const rows = summary(w, 1);
+  check(rows.length === 6 && rows[1][1] > 0, 'the summary has its six rows, with settlers counted');
+  check(clock(6000 + 50) === '10:05', 'the time reads as minutes and seconds');
+  w.result = 'won'; w.step();
+  check(w.tally.end === w.tick, 'the tick the game was decided is kept');
+  const t = w.tally.rows.length; w.step(); w.step();
+  check(w.tally.rows.length === t && w.tally.end > 0, 'and counting stops');
+  const { takeSnapshot: snapOf, restore: restoreSnap } = await import('../js/sim/snapshot.js');
+  const back = restoreSnap(JSON.parse(JSON.stringify(snapOf(w))), World);
+  check(back.tally.end === w.tally.end && back.tally.rows.length === w.tally.rows.length, 'a save keeps the tally');
+}
+
 section('Normal and Hard');
 {
   const { LEVELS } = await import('../js/sim/enemy.js');

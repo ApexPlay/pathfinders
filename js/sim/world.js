@@ -25,6 +25,7 @@ import { Wear, FAINT } from './wear.js';
 import { demolish, claimsLand, cancelDeliveries, releaseWorker, returnTool, claimOrder, returnCarried } from './demolish.js';
 import { upgrade } from './upgrade.js';
 import { updateEnemyTown } from './enemy.js';
+import { newTally, updateTally } from './tally.js';
 import { cropGrowth, announceSeasons } from './seasons.js';
 import { newEvents, updateEvents } from './events.js';
 import { placeEnemy, updateMilitary, heal, woundedNear, attack, reinforce, arrive, retire, returnToPost, DEFENDER_HP, ARCHER_HP, MILITIA } from './military.js';
@@ -35,6 +36,8 @@ const START_CARRIERS = 10;
 const BASE_SETTLERS = 40; // the cap before any House is built; each finished House adds its `housing`
 const FREE_SETTLERS = 14; // beyond this, every new settler eats one food
 const SPAWN_EVERY = 60;
+export const EASY_REGROW_TICKS = 600; // on Easy, half that
+export const EASY_BONUS = { plank: 12, stone: 12, bread: 6 }; // extra goods in an Easy player's headquarters
 export const REGROW_TICKS = 1200; // a picked wild plant is ripe again after 2 minutes
 export const MAP_SIZE = 102;
 export const WATERED_GROWTH = 0.7; // of the usual time, for a field near water
@@ -60,13 +63,15 @@ export class World {
   /**
    * Three ways to play: you against the computer (player 2); `versus`, two people (1 and 2)
    * and no computer; `coop`, two allies (1 and 3) against the computer (2).
-   * `hard` makes the computer stronger.
+   * `hard` makes the computer stronger, `easy` weaker.
    */
-  constructor(seed = 20261212, { versus = false, coop = false, hard = false, width = coop && !versus ? COOP_SIZE : MAP_SIZE, height = width } = {}) {
+  constructor(seed = 20261212, { versus = false, coop = false, hard = false, easy = false, width = coop && !versus ? COOP_SIZE : MAP_SIZE, height = width } = {}) {
     this.seed = seed >>> 0;
     this.versus = versus;       // two people, and no computer player
     this.coop = coop && !versus; // two people on one side, against the computer
     this.hard = !!hard && !versus;
+    this.easy = !!easy && !versus && !this.hard;
+    this.tally = newTally();    // for the end-of-game screen
     this.humans = versus ? [1, 2] : this.coop ? [1, 3] : [1]; // the players people give orders for
     this.players = this.coop ? [1, 2, 3] : [1, 2];           // every side with a town
     this.out = [false, false, false, false];                  // a player whose headquarters has fallen
@@ -242,6 +247,7 @@ export class World {
     hq.constructed = true;
     this.hqIds[player] = hq.id;
     for (const good in GOODS) hq.stockOut[good] = GOODS[good].start;
+    if (this.easy && player !== 2) for (const [good, n] of Object.entries(EASY_BONUS)) hq.stockOut[good] = (hq.stockOut[good] || 0) + n;
     hq.garrison = new Array(MILITIA).fill(DEFENDER_HP);
     this.territory.claim(hq.x, hq.y, hq.def.territory, player);
     for (let i = 0; i < START_CARRIERS; i++) this._spawn(hq.door, player);
@@ -333,6 +339,7 @@ export class World {
     updateMilitary(this);
     if (this.tick % 20 === 0 && !this.result) this._checkPeacefulWin();
     this.wear.fade(this.tick);
+    updateTally(this);
   }
 
   /** Number of defenders in an enemy building, for the HUD. */
@@ -604,7 +611,7 @@ export class World {
 
   _pickFruit(cell) {
     if (!this.map.takeFruit(cell)) return false;
-    this.plantTimers.set(cell, REGROW_TICKS);
+    this.plantTimers.set(cell, this.easy ? EASY_REGROW_TICKS : REGROW_TICKS);
     return true;
   }
 
@@ -666,6 +673,7 @@ export class World {
           b.buildProgress++;
           if (b.buildProgress >= b.buildTicks) {
             b.constructed = true;
+            this.tally.built[b.player]++;
             this.buildingsVersion++;
             this.say(b.player, `${b.name} finished`);
           }

@@ -28,6 +28,12 @@ function skyAt(t) {
   return [1, 2, 3, 4].map((n) => a[n] + (b[n] - a[n]) * u);
 }
 
+/** How dark it is at a tick: 0 by day, 1 in the middle of the night. */
+export function nightAt(tick) {
+  const a = skyAt((tick / (DAY_SECONDS * TICKS_PER_SECOND)) % 1)[3];
+  return Math.max(0, Math.min(1, (a - 0.13) / 0.13));
+}
+
 function lamp(c) {
   const g = c.createRadialGradient(0, 0, 0, 0, 0, 60);
   g.addColorStop(0, 'rgba(255,205,110,0.55)');

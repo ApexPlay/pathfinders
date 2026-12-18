@@ -32,7 +32,8 @@ export const FIRST_RAID_SPREAD = 3000; // the first raid comes up to 5 minutes a
 export const RAID_JITTER = 0.4;     // after the first raid each gap is its usual length times 0.6 to 1.4, so you cannot set a clock by it
 const STRONGHOLD_GUARD = 8;          // the stronghold starts with this many, and is refilled to it, no further
 
-// How strong the computer is. Normal is what it always was; Hard starts richer, builds and
+// How strong the computer is. Easy starts poorer, builds and spreads slowly, and raids from
+// 45 minutes in with armies that grow half as fast. Normal is what it always was; Hard starts richer, builds and
 // expands faster, raids sooner (22 minutes in, against 30) and bigger, and keeps its stronghold better manned.
 export const LEVELS = {
   normal: {
@@ -42,6 +43,13 @@ export const LEVELS = {
     firstRaid: FIRST_RAID, raidSize: 2, raidGap: 1,
     firstExpand: FIRST_EXPAND, expandEvery: EXPAND_EVERY, maxExpansions: MAX_EXPANSIONS,
   },
+  easy: {
+    stock: { plank: 38, stone: 60, iron_tool: 24, bread: 4, soldier: 3 },
+    carriers: 8, buildEvery: 750, maxSites: 2, guard: 5,
+    // (never fewer than 2 to a raid: it doesn't march with less)
+    firstRaid: 27000, raidSize: 2, raidGrowth: 0.5, raidGap: 1.4,
+    firstExpand: 7800, expandEvery: 2700, maxExpansions: 5,
+  },
   hard: {
     stock: { plank: 65, stone: 95, iron_tool: 32, bread: 14, soldier: 10 },
     carriers: 14, buildEvery: 330, maxSites: 3, guard: 11,
@@ -50,7 +58,7 @@ export const LEVELS = {
   },
 };
 
-export const levelOf = (world) => LEVELS[world.hard ? 'hard' : 'normal'];
+export const levelOf = (world) => LEVELS[world.hard ? 'hard' : world.easy ? 'easy' : 'normal'];
 
 export function stockEnemy(world) {
   const hq = world.hq(2);
