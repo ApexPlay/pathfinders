@@ -2639,6 +2639,66 @@ section('Things to find');
   check(Array.isArray(restore(old, World).finds), 'a town saved before finds opens without any');
 }
 
+section('Signals between players');
+{
+  const { GIFT_MAX, PING_TICKS } = await import('../js/sim/signals.js');
+  const { takeSnapshot, restore } = await import('../js/sim/snapshot.js');
+  const said = (w, text) => w.messages.some((m) => m.includes(text));
+
+  const solo = new World(20261212);
+  solo.hq().stockOut.plank = 40;
+  solo.queue({ type: 'gift', good: 'plank', n: 5 });
+  solo.queue({ type: 'ping', x: 10, y: 10, kind: 'look' });
+  solo.step();
+  check(solo.hq().stockOut.plank === 40 && said(solo, 'only send goods to an ally'), 'playing alone, there is nobody to send goods to');
+  check(solo.signals.pings.length === 0, 'and nobody to point things out to');
+
+  const co = new World(20261212, { coop: true });
+  const me = co.hq(1);
+  const mate = co.hq(3);
+  me.stockOut.plank = 40;
+  const mateHad = mate.stockOut.plank || 0;
+  co.queue({ type: 'gift', good: 'plank', n: 15 });
+  co.step();
+  check(me.stockOut.plank === 25 && (mate.stockOut.plank || 0) === mateHad + 15, 'goods go from your stores to your ally\'s headquarters');
+  check(said(co, 'You sent your ally 15 planks'), 'and you are told');
+  co.messages.length = 0;
+  co.queue({ type: 'gift', good: 'plank', n: GIFT_MAX + 1 });
+  co.queue({ type: 'gift', good: 'plank', n: 30 });
+  co.queue({ type: 'gift', good: 'horse', n: 1 });
+  co.step();
+  check(me.stockOut.plank === 25 && said(co, 'Send between') && said(co, 'only have') && said(co, "can't be sent"), 'too many, more than you have, or the wrong sort of thing is refused');
+  co.messages.length = 0;
+  const mateNow = mate.stockOut.plank || 0;
+  mate.stockOut.plank = mateNow + 10;
+  co.queue({ type: 'gift', good: 'plank', n: 5, player: 3 });
+  co.step();
+  check(said(co, 'Your ally sent you 5 planks') && me.stockOut.plank === 30, 'your ally can send to you too');
+
+  co.queue({ type: 'ping', x: 12, y: 9, kind: 'help' });
+  co.step();
+  check(co.signals.pings.length === 1 && co.signals.pings[0].kind === 'help', 'a ping appears on the map');
+  for (let k = 0; k < 6; k++) co.queue({ type: 'ping', x: 10 + k, y: 9, kind: 'look' });
+  co.step();
+  check(co.signals.pings.filter((p) => p.player === 1).length <= 3, 'only the last few pings stay');
+  for (let i = 0; i < PING_TICKS + 20; i++) co.step();
+  check(co.signals.pings.length === 0, 'pings fade away');
+
+  const vs = new World(20261212, { versus: true });
+  vs.queue({ type: 'emote', i: 1, player: 2 });
+  vs.step();
+  check(said(vs, 'Your rival says: Thanks!'), 'a quick message reaches the other player');
+  const ally = new World(20261212, { coop: true });
+  ally.queue({ type: 'emote', i: 0, player: 3 });
+  ally.step();
+  check(said(ally, 'Your ally says: Hello!'), 'and an ally hears it as an ally');
+
+  const old = JSON.parse(JSON.stringify(takeSnapshot(co)));
+  for (const node of old.nodes) if (node[0] === 'World') delete node[1].signals;
+  const reopened = restore(old, World);
+  check(reopened.signals && Array.isArray(reopened.signals.pings), 'a town saved before signals opens without any');
+}
+
 finish('sim');
 
 section('Turning the map');

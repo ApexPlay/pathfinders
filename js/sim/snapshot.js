@@ -108,6 +108,7 @@ export function restore(snap, World) {
   if (!w.festival) w.festival = { until: {}, ready: {} };
   if (!w.quests) w.quests = { done: {} };
   if (!w.finds) w.finds = [];
+  if (!w.signals) w.signals = { pings: [], next: 0 };
   if (w.resultReason === undefined) w.resultReason = ''; // fields added to the World later
   w.map.occupied = (i) => w.occupancy.has(i);
   return w;

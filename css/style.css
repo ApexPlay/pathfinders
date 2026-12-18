@@ -429,3 +429,14 @@ body.photo #photobar[hidden] { display: flex; }
 /* six buttons in the top row on a phone: keep each on one line */
 #top button { white-space: nowrap; }
 @media (max-width: 480px) { #top button { padding-left: 7px; padding-right: 7px; font-size: 13px; min-width: 0; } #mute { min-width: 0; } }
+
+/* talking to the other player */
+#signalbtn { position: absolute; right: 12px; top: 258px; padding: 6px 12px; z-index: 4; pointer-events: auto; }
+#signalbtn[hidden], #signals[hidden] { display: none; }
+#signals { position: absolute; right: 12px; top: 300px; width: min(300px, 80vw); max-height: 60vh; overflow: auto; display: flex; flex-direction: column; gap: 10px; padding: 10px; z-index: 5; pointer-events: auto; }
+#signals .sigrow { display: flex; flex-direction: column; gap: 6px; }
+#signals .sigrow[hidden] { display: none; }
+#signals b { font-size: 13px; color: #ffe9a8; font-weight: 600; }
+#signals .sigbtns { display: flex; flex-wrap: wrap; gap: 6px; }
+#signals .sigbtns button { flex: 1 1 auto; padding: 6px 10px; font-size: 13px; }
+#signals select { flex: 1 1 100%; padding: 6px; border-radius: 8px; background: #1b2233; color: #fff; border: 1px solid #56617a; }

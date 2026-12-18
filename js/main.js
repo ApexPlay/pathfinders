@@ -12,6 +12,7 @@ import { Match, SEND_EVERY } from './net/match.js';
 import { matchLog } from './net/log.js';
 import { View2D } from './view/view2d.js';
 import { Sound } from './ui/sound.js';
+import { Signals } from './ui/signals.js';
 import { loadTown, flagOf, enterPhoto, exitPhoto, inPhoto, savePhoto } from './ui/town.js';
 import { setTownFlag } from './view/art.js';
 import { EndScreen } from './ui/endscreen.js';
@@ -38,7 +39,7 @@ const SAVE_KEY = 'settlers-save-v1';
 const MAX_STEPS_PER_FRAME = 12;
 const DT = 1 / TICKS_PER_SECOND;
 
-const ui = { hoverCell: null, buildMode: '', selectedId: -1, marked: new Set(), waiting: new Set() };
+const ui = { hoverCell: null, pingKind: '', buildMode: '', selectedId: -1, marked: new Set(), waiting: new Set() };
 let world = null;
 let speed = 1;
 let acc = 0;
@@ -53,6 +54,11 @@ const order = (c) => (match ? match.order(c) : world.queue(c));
 const callbacks = {
   onTap(cell) {
     ui.hoverCell = cell;
+    if (ui.pingKind) { // the next tap on the map points it out to your ally
+      order({ type: 'ping', x: cell.x, y: cell.y, kind: ui.pingKind });
+      ui.pingKind = '';
+      return;
+    }
     const b = world.map.inBounds(cell.x, cell.y) ? world.buildingAt(world.map.idx(cell.x, cell.y)) : null;
     if (ui.buildMode === 'demolish') {
       hud.tapDemolish(b);
@@ -70,6 +76,10 @@ const callbacks = {
   },
 };
 
+const signals = new Signals({
+  send: (c) => order(c),
+  arm(kind) { ui.pingKind = kind; hud.showMessage('Tap the map to point it out to your ally'); },
+});
 const hud = new Hud({
   onBuildMode(typeId) {
     ui.buildMode = typeId;
@@ -275,6 +285,7 @@ function frame(now) {
     else if (match.behind > 2 * TICKS_PER_SECOND) hud.showMessage('Catching up…');
   }
   hud.update(dt);
+  signals.update(world);
   if (threats) threats.update(world, hud.me);
   endScreen.update(world, hud.me);
   sound.update(world, view, hud.me, time, !menu.isOpen && (!!match || speed > 0));

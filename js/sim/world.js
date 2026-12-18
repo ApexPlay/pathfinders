@@ -26,6 +26,7 @@ import { demolish, claimsLand, cancelDeliveries, releaseWorker, returnTool, clai
 import { upgrade } from './upgrade.js';
 import { newQuests, updateQuests } from './quests.js';
 import { placeFinds, updateFinds } from './finds.js';
+import { newSignals, updateSignals, gift, ping, emote } from './signals.js';
 import { newFestival, startFestival, festivalLeft, FESTIVAL_PACE } from './festival.js';
 import { updateEnemyTown } from './enemy.js';
 import { newTally, updateTally } from './tally.js';
@@ -103,6 +104,7 @@ export class World {
     this.hqIds = [-1, -1, -1, -1]; // headquarters of each player (1 = you, 2 = the enemy, 3 = your ally)
     this.enemy = null;          // set by placeEnemy: { hqId, raids, nextRaid, nextBuild }
     this.result = '';           // '', 'won' or 'lost'
+    this.signals = newSignals();   // pings on the map (see signals.js)
     this.finds = [];               // ruins, treasure, caves and wrecks to find (see finds.js)
     this.quests = newQuests();     // how many goals each player has finished (see quests.js)
     this.festival = newFestival(); // when each player's festival ends, and when they may hold the next
@@ -338,6 +340,7 @@ export class World {
     updateEvents(this);
     updateQuests(this);
     updateFinds(this);
+    updateSignals(this);
     this._growPlants();
     for (const player of this.players) if (!this.out[player]) this._forgeSpareTool(player);
     if (this.enemy && !this.result) updateEnemyTown(this);
@@ -402,6 +405,9 @@ export class World {
       else if (c.type === 'pause') err = this.setPaused(c.id, player);
       else if (c.type === 'upgrade') err = upgrade(this, c.id, player);
       else if (c.type === 'festival') err = startFestival(this, player);
+      else if (c.type === 'gift') err = gift(this, player, c.good, c.n);
+      else if (c.type === 'ping') err = ping(this, player, c.x, c.y, c.kind);
+      else if (c.type === 'emote') err = emote(this, player, c.i);
       else if (c.type === 'star') err = this.toggleStar(c.id, player);
       else if (c.type === 'storefilter') err = this.setStoreFilter(c.id, c.group, !!c.on, player);
       if (err) this.say(player, err);

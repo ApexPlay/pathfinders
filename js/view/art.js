@@ -8,6 +8,7 @@ import { S } from '../sim/settler.js';
 import { looksOf, DIRTY_TRADES } from './looks.js';
 import { diamond, toWorld } from './iso.js';
 import { sprite, stamp } from './sprites.js';
+import { PING_KINDS } from '../sim/signals.js';
 import { APPLE, BERRY, MELON, WHEAT, FLOWERS, MUSHROOMS, REEDS, LILY } from '../sim/map.js';
 
 const TAU = Math.PI * 2;
@@ -1523,6 +1524,37 @@ function battlements(c, hw, hh, top, wall) {
 
 let party = false; // a festival is on for the viewer: bunting on the headquarters, people hopping
 export const setParty = (on) => { party = on; };
+
+/** A ping on the map: rings spreading out from the spot, a pin above it and what it says. */
+export function drawPing(ctx, x, y, ping, t, tick) {
+  const color = ping.kind === 'attack' ? [255, 90, 80] : ping.kind === 'help' ? [255, 205, 70] : [90, 200, 255];
+  const rgb = color.join(',');
+  const left = Math.max(0, Math.min(1, (ping.until - tick) / 20)); // fades over the last two seconds
+  ctx.save();
+  ctx.globalAlpha = left;
+  for (let k = 0; k < 3; k++) {
+    const ph = (t * 0.9 + k / 3) % 1;
+    ctx.strokeStyle = `rgba(${rgb},${(1 - ph) * 0.9})`;
+    ctx.lineWidth = 2.5;
+    ctx.beginPath();
+    ctx.ellipse(x, y, 8 + ph * 36, (8 + ph * 36) / 2, 0, 0, TAU);
+    ctx.stroke();
+  }
+  const bob = Math.sin(t * 5) * 2.5;
+  poly(ctx, [[x - 6, y - 22 + bob], [x + 6, y - 22 + bob], [x, y - 8 + bob]], `rgb(${rgb})`);
+  circle(ctx, x, y - 24 + bob, 6, `rgb(${rgb})`);
+  circle(ctx, x, y - 24 + bob, 2.4, 'rgba(255,255,255,0.95)');
+  ctx.font = 'bold 12px system-ui, sans-serif';
+  ctx.textAlign = 'center';
+  ctx.lineJoin = 'round';
+  ctx.lineWidth = 3.5;
+  ctx.strokeStyle = 'rgba(20,14,8,0.85)';
+  ctx.fillStyle = '#fff';
+  const text = PING_KINDS[ping.kind];
+  ctx.strokeText(text, x, y - 36 + bob);
+  ctx.fillText(text, x, y - 36 + bob);
+  ctx.restore();
+}
 
 /** Something to find: ruins, buried treasure, a cave mouth or a wreck, with a twinkle so it catches the eye. */
 export function drawFind(ctx, x, y, find, t) {
