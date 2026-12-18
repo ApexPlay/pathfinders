@@ -3,7 +3,7 @@
 // (off-screen images) as they come into view, then stamped each frame. Painting
 // a chunk can be as detailed as we like because it only happens once.
 import { GRASS, WATER, MOUNTAIN, COAL, IRON, GOLD, NEIGHBORS } from '../sim/map.js';
-import { TILE_W, TILE_H, toWorld, diamond } from './iso.js';
+import { TILE_W, TILE_H, rawToWorld as toWorld, toWorld as liveToWorld, diamond } from './iso.js';
 import * as art from './art.js';
 
 const CHUNK = 512;          // chunk size in world units
@@ -38,8 +38,10 @@ export class Ground {
     this.sparkles = [];
   }
 
-  setWorld(world, bounds) {
+  /** `world` is the turned copy (see turned.js) the ground is painted from; `live` is the real one. */
+  setWorld(world, bounds, live = world) {
     this.world = world;
+    this.live = live;
     this.bounds = bounds;
     this.chunks.clear();
     const map = world.map;
@@ -222,12 +224,12 @@ export class Ground {
 
   /** Fish are drawn every frame, not into the cached ground, so they can swim. */
   _drawShoals(ctx, view, time) {
-    const map = this.world.map;
+    const map = this.live.map;
     for (let i = 0; i < map.fish.length; i++) {
       if (!map.fish[i]) continue;
       const x = i % map.width;
       const y = (i / map.width) | 0;
-      const p = toWorld(x, y);
+      const p = liveToWorld(x, y);
       if (p.x < view.x0 || p.x > view.x1 || p.y < view.y0 || p.y > view.y1) continue;
       art.drawShoal(ctx, p.x, p.y, i, time);
     }

@@ -11,6 +11,7 @@ import { Threats } from './ui/threats.js';
 import { Match, SEND_EVERY } from './net/match.js';
 import { matchLog } from './net/log.js';
 import { View2D } from './view/view2d.js';
+import { setView } from './view/iso.js';
 
 const SAVE_KEY = 'settlers-save-v1';
 const MAX_STEPS_PER_FRAME = 12;
@@ -189,7 +190,19 @@ for (const type of ['gesturestart', 'gesturechange', 'gestureend']) {
 document.addEventListener('dblclick', (e) => e.preventDefault());
 window.addEventListener('keydown', (e) => {
   if (e.key === 'Escape') hud.setMode('');
+  if (e.target.matches?.('input, textarea')) return;
+  if (e.key === 'q' || e.key === 'Q') turnMap(-1);
+  if (e.key === 'e' || e.key === 'E') turnMap(1);
 });
+
+/** Turns the map a quarter turn (-1 left, 1 right) and remembers which way up it is. */
+function turnMap(by) {
+  if (!view || !view.turn) return;
+  const now = view.turn(by);
+  try { localStorage.setItem('settlers-turn', String(now)); } catch (e) { /* private mode */ }
+}
+document.getElementById('turnl').addEventListener('click', () => turnMap(-1));
+document.getElementById('turnr').addEventListener('click', () => turnMap(1));
 
 // --- Main loop --------------------------------------------------------------------
 let last = performance.now();
@@ -242,6 +255,7 @@ function frame(now) {
 
 async function boot() {
   view = new View2D(document.getElementById('game'), callbacks, document.getElementById('minimap'));
+  try { setView(Number(localStorage.getItem('settlers-turn')) || 0, 1, 1); } catch (e) { /* private mode */ }
   threats = new Threats(document.getElementById('threats'), view, (x, y) => view.centerOnCell(x, y));
   inspect = new Inspect(document.getElementById('game'));
   const solo = loadOrNew();
