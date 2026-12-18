@@ -12,6 +12,8 @@ import { Match, SEND_EVERY } from './net/match.js';
 import { matchLog } from './net/log.js';
 import { View2D } from './view/view2d.js';
 import { Sound } from './ui/sound.js';
+import { loadTown, flagOf, enterPhoto, exitPhoto, inPhoto, savePhoto } from './ui/town.js';
+import { setTownFlag } from './view/art.js';
 import { EndScreen } from './ui/endscreen.js';
 
 const sound = new Sound(document.getElementById('mute'));
@@ -97,8 +99,14 @@ const hud = new Hud({
 // --- The start screen ---------------------------------------------------------------
 let saved = false; // is there a town against the computer to go back to?
 
+document.getElementById('photosave').addEventListener('click', () => savePhoto(document.getElementById('game'), flagOf(loadTown()).name));
+document.getElementById('photoexit').addEventListener('click', exitPhoto);
+window.addEventListener('keydown', (e) => { if (e.key === 'Escape' && inPhoto()) exitPhoto(); });
+setTownFlag(flagOf(loadTown()));
 const menu = new Menu({
   onContinue() { menu.close(); },
+  onTown(town) { setTownFlag(flagOf(town)); },
+  onPhoto() { menu.close(); enterPhoto(); },
   onSolo(level) {
     if (saved && !window.confirm('Start a new town on a new island? Your current one will be lost.')) return;
     // the island already behind the menu will do, if nobody has played it and it is Normal

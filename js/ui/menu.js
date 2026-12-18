@@ -6,6 +6,7 @@ import { BUILDINGS, GOODS } from '../data.js';
 import { rulesId } from '../net/match.js';
 import { matchLog } from '../net/log.js';
 import { awakeSupported, awakeWanted, setAwake } from './awake.js';
+import { buildTownPage } from './town.js';
 
 const $ = (id) => document.getElementById(id);
 const BAD_CODE = `A code is ${CODE_LENGTH} letters and numbers. Check it and try again.`;
@@ -27,6 +28,9 @@ export class Menu {
     this.attempt = 0;   // goes up whenever a half-made connection is given up
     this.making = null; // the connection being set up
     $('continue').addEventListener('click', () => on.onContinue());
+    buildTownPage($('townform'), (town) => on.onTown?.(town));
+    $('townbtn').addEventListener('click', () => this.page('town'));
+    $('photobtn').addEventListener('click', () => on.onPhoto?.());
     this.levelFor = 'solo'; // what the Normal / Hard page is choosing for: 'solo' or 'coop'
     this.setup = { coop: false, hard: false };
     $('solo').addEventListener('click', () => this.chooseLevel('solo'));
@@ -58,6 +62,7 @@ export class Menu {
 
   /** The first page. `canContinue`: there is a town to go back to; `hard`: it is a Hard one. */
   open({ canContinue = this.canContinue, hard = this.hard, easy = this.easy, notice = '' } = {}) {
+    $('photobtn').hidden = !canContinue; // a picture needs a town to take it of
     this.easy = easy;
     this.cancel();
     this.canContinue = canContinue;

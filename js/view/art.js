@@ -841,6 +841,8 @@ export function drawPet(ctx, x, y, pet, p, t) {
 
 // --- Settlers ---------------------------------------------------------------------
 const SIDE_COLORS = { 1: [0.72, 0.16, 0.14], 2: [0.22, 0.32, 0.76], 3: [0.2, 0.56, 0.24] };
+let townFlag = null; // { rgb, emblem, name }: how the viewer's own town is dressed (see ui/town.js)
+export const setTownFlag = (f) => { townFlag = f; };
 const FLAG_COLORS = { 1: [0.86, 0.2, 0.15], 2: [0.2, 0.32, 0.86], 3: [0.22, 0.66, 0.26] };
 let viewer = 1; // whose screen this is: their settlers are coloured by trade, the others by side
 export const setViewer = (player) => { viewer = player; };
@@ -1868,6 +1870,7 @@ export function drawBuilding(ctx, x, y, b, t, selected) {
     case 'headquarters':
       if (party && b.player === viewer) drawBunting(ctx, x, y, t, st);
       drawFlag(ctx, x + a.flag[0], y + a.flag[1], t, b.player, gust);
+      if (b.player === viewer && townFlag && townFlag.name) drawTownName(ctx, x + a.flag[0] + 9, y + a.flag[1] - 26, townFlag.name);
       drawSmoke(ctx, x + a.chimney[0], y + a.chimney[1], t, 0, gust);
       break;
     case 'sawmill':
@@ -1942,6 +1945,33 @@ function drawUpgrade(ctx, x, y, st, level, t) {
   }
 }
 
+/** A small white mark on the flag's cloth. */
+function drawEmblem(ctx, x, y, kind) {
+  const white = 'rgba(255,255,255,0.93)';
+  if (kind === 'star') {
+    const pts = [];
+    for (let i = 0; i < 10; i++) { const r = i % 2 ? 1.4 : 3.3, a = -Math.PI / 2 + (i * Math.PI) / 5; pts.push([x + Math.cos(a) * r, y + Math.sin(a) * r]); }
+    poly(ctx, pts, white);
+  } else if (kind === 'circle') circle(ctx, x, y, 2.5, white);
+  else if (kind === 'cross') { line(ctx, x - 3, y, x + 3, y, white, 1.6); line(ctx, x, y - 3, x, y + 3, white, 1.6); }
+  else if (kind === 'tree') { poly(ctx, [[x - 2.8, y + 1.6], [x, y - 3.2], [x + 2.8, y + 1.6]], white); line(ctx, x, y + 1.6, x, y + 3.4, white, 1.2); }
+  else if (kind === 'diamond') poly(ctx, [[x, y - 3.2], [x + 3, y], [x, y + 3.2], [x - 3, y]], white);
+}
+
+/** The town's name, written above its headquarters. */
+function drawTownName(ctx, x, y, text) {
+  ctx.save();
+  ctx.font = 'bold 12px system-ui, sans-serif';
+  ctx.textAlign = 'center';
+  ctx.lineJoin = 'round';
+  ctx.lineWidth = 3.5;
+  ctx.strokeStyle = 'rgba(20,14,8,0.85)';
+  ctx.fillStyle = '#ffe9a8';
+  ctx.strokeText(text, x, y);
+  ctx.fillText(text, x, y);
+  ctx.restore();
+}
+
 function drawFlag(ctx, px, py, t, owner = 1, gust = 0) {
   line(ctx, px, py, px, py - 20, css([0.3, 0.2, 0.12]), 2);
   const top = py - 20;
@@ -1950,7 +1980,9 @@ function drawFlag(ctx, px, py, t, owner = 1, gust = 0) {
   const wave = (i) => Math.sin(t * 5 + i * 0.8) * 1.6 + Math.sin(t * 13 - i * 1.3) * gust * i * 0.45;
   for (let i = 0; i < 6; i++) pts.push([px + 1 + i * 3.2, top + wave(i)]);
   for (let i = 5; i >= 0; i--) pts.push([px + 1 + i * 3.2, top + 8 + wave(i)]);
-  poly(ctx, pts, css(FLAG_COLORS[owner] || FLAG_COLORS[1]));
+  const mine = owner === viewer && townFlag;
+  poly(ctx, pts, css(mine && mine.rgb ? mine.rgb : FLAG_COLORS[owner] || FLAG_COLORS[1]));
+  if (mine && mine.emblem) drawEmblem(ctx, px + 9, top + 4 + wave(3) * 0.5, mine.emblem);
   line(ctx, px + 1, top + 1, px + 19, top + 1 + wave(5), 'rgba(255,255,255,0.35)', 1);
   circle(ctx, px, top - 1, 1.8, css([0.9, 0.78, 0.3]));
 }
