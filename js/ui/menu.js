@@ -1,5 +1,5 @@
 // The start screen: play the computer, or invite or join a friend, to play each other
-// or together against the computer. Against the computer, pick Normal or Hard.
+// or together against the computer. Against the computer, pick Easy, Normal or Hard.
 import { host, join, readCode, CODE_LENGTH } from '../net/link.js';
 import { SAVE_VERSION } from '../sim/save.js';
 import { BUILDINGS, GOODS } from '../data.js';
@@ -17,8 +17,8 @@ const WHY = {
 
 export class Menu {
   /**
-   * `on` has: onContinue, onSolo(hard), onConnected(link, isHost, setup), onMessage(msg), onClose.
-   * `setup` is what the host chose: { coop, hard }.
+   * `on` has: onContinue, onSolo(level), onConnected(link, isHost, setup), onMessage(msg), onClose.
+   * `setup` is what the host chose: { coop, hard, easy }.
    */
   constructor(on) {
     this.on = on;
@@ -31,10 +31,10 @@ export class Menu {
     this.setup = { coop: false, hard: false };
     $('solo').addEventListener('click', () => this.chooseLevel('solo'));
     $('hostcoop').addEventListener('click', () => this.chooseLevel('coop'));
-    for (const hard of [false, true]) {
-      $(hard ? 'hard' : 'normal').addEventListener('click', () => {
-        if (this.levelFor === 'solo') on.onSolo(hard);
-        else this.host({ coop: true, hard });
+    for (const level of ['easy', 'normal', 'hard']) {
+      $(level).addEventListener('click', () => {
+        if (this.levelFor === 'solo') on.onSolo(level);
+        else this.host({ coop: true, hard: level === 'hard', easy: level === 'easy' });
       });
     }
     $('friend').addEventListener('click', () => this.page('friend'));
@@ -57,12 +57,13 @@ export class Menu {
   get isOpen() { return !this.el.hidden; }
 
   /** The first page. `canContinue`: there is a town to go back to; `hard`: it is a Hard one. */
-  open({ canContinue = this.canContinue, hard = this.hard, notice = '' } = {}) {
+  open({ canContinue = this.canContinue, hard = this.hard, easy = this.easy, notice = '' } = {}) {
+    this.easy = easy;
     this.cancel();
     this.canContinue = canContinue;
     this.hard = hard;
     $('continue').hidden = !canContinue;
-    $('continue').textContent = hard ? 'Continue your town (Hard)' : 'Continue your town';
+    $('continue').textContent = `Continue your town${hard ? ' (Hard)' : easy ? ' (Easy)' : ''}`;
     $('solo').textContent = canContinue ? 'New town against the computer' : 'Play against the computer';
     $('notice').textContent = notice;
     this.page('home');
@@ -76,7 +77,7 @@ export class Menu {
     this.status('');
   }
 
-  /** Normal or Hard, for a game against the computer alone ('solo') or with a friend ('coop'). */
+  /** Easy, Normal or Hard, for a game against the computer alone ('solo') or with a friend ('coop'). */
   chooseLevel(what) {
     this.levelFor = what;
     this.page('level');

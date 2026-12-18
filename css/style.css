@@ -372,3 +372,18 @@ button.on { background: #3f7a3a; border-color: #7bd06f; }
 #inspect b, #inspect small { display: block; }
 #inspect small { font-size: 13px; color: #ffe9a8; }
 #inspect[hidden] { display: none; }
+
+/* The end-of-game summary */
+#end[hidden] { display: none; }
+#end {
+  position: fixed; top: 50%; left: 50%; transform: translate(-50%, -50%); z-index: 15; box-sizing: border-box;
+  width: min(360px, calc(100% - 24px)); padding: 20px 22px; border-radius: 16px; color: #fff;
+  background: rgba(20, 28, 46, 0.96); text-align: center; font: 600 16px system-ui, sans-serif;
+}
+#end h2 { margin: 0 0 12px; font-size: 28px; color: #ffe9a8; }
+#end.lost h2 { color: #ff9c92; }
+#end table { width: 100%; border-collapse: collapse; margin-bottom: 14px; }
+#end td { padding: 5px 4px; text-align: left; border-bottom: 1px solid rgba(255, 255, 255, 0.12); }
+#end td + td { text-align: right; font-weight: 700; }
+#end .row { display: flex; gap: 10px; justify-content: center; }
+#mute { min-width: 74px; }

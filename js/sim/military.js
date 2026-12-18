@@ -185,7 +185,7 @@ function march(world, player, target, counts) {
 function launchRaid(world) {
   const e = world.enemy;
   const from = world.buildings[e.hqId];
-  const size = levelOf(world).raidSize + e.raids;
+  const size = levelOf(world).raidSize + Math.floor(e.raids * (levelOf(world).raidGrowth ?? 1));
   // up to a third of a raid are archers, keeping one at home for its watchtowers
   const archers = Math.max(0, Math.min(from.availableOut('archer') - RAID_ARCHER_RESERVE, Math.floor(size / 3)));
   const soldiers = Math.min(from.availableOut('soldier') - RAID_RESERVE, size - archers);
@@ -572,12 +572,14 @@ function runFights(world) {
     if (lost > 0) world.stats[stat] = (world.stats[stat] || 0) + lost;
     const alive = att.filter((a) => !a.retired);
     if (defs.every((d) => d.hp <= 0) && alive.length > 0) capture(world, b, alive);
+    else if (alive.length === 0 && defs.some((d) => d.hp > 0)) world.tally.battles[b.player]++; // held off
   }
 }
 
 function capture(world, b, winners) {
   const player = winners[0].player;
   const name = b.name;
+  world.tally.battles[player]++;
   if (holdsPool(world, b)) {
     const fallen = b.player;
     for (const w of winners) retire(world, w, false);

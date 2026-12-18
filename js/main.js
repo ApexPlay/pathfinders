@@ -11,6 +11,25 @@ import { Threats } from './ui/threats.js';
 import { Match, SEND_EVERY } from './net/match.js';
 import { matchLog } from './net/log.js';
 import { View2D } from './view/view2d.js';
+import { Sound } from './ui/sound.js';
+import { EndScreen } from './ui/endscreen.js';
+
+const sound = new Sound(document.getElementById('mute'));
+const endScreen = new EndScreen(document.getElementById('end'), {
+  onAgain() {
+    endScreen.reset();
+    if (match) { endMatch(''); return; }
+    start(randomWorld(world.hard ? 'hard' : world.easy ? 'easy' : 'normal'));
+    saved = true;
+    save();
+  },
+  onMenu() {
+    endScreen.reset();
+    if (match) { endMatch(''); return; }
+    save();
+    menu.open({ canContinue: true, hard: world.hard, easy: world.easy });
+  },
+});
 
 const SAVE_KEY = 'settlers-save-v1';
 const MAX_STEPS_PER_FRAME = 12;
@@ -68,7 +87,7 @@ const hud = new Hud({
     hud.select(e);
   },
   onNewGame() {
-    if (!match) { save(); menu.open({ canContinue: true, hard: world.hard }); return; }
+    if (!match) { save(); menu.open({ canContinue: true, hard: world.hard, easy: world.easy }); return; }
     if (!window.confirm('Leave this match?')) return;
     endMatch('You left the match.');
   },
@@ -79,13 +98,14 @@ let saved = false; // is there a town against the computer to go back to?
 
 const menu = new Menu({
   onContinue() { menu.close(); },
-  onSolo(hard) {
+  onSolo(level) {
     if (saved && !window.confirm('Start a new town on a new island? Your current one will be lost.')) return;
     // the island already behind the menu will do, if nobody has played it and it is Normal
-    if (saved || hard || world.hard) start(randomWorld(hard));
+    if (saved || level !== 'normal' || world.hard || world.easy) start(randomWorld(level));
     saved = true;
     menu.close();
     if (world.hard) hud.showMessage('Hard: the computer is stronger and raids sooner. Good luck!');
+    if (world.easy) hud.showMessage('Easy: the computer is weaker and leaves you longer to build up.');
     save();
   },
   onConnected(made, isHost, setup) {
@@ -93,12 +113,12 @@ const menu = new Menu({
     matchLog.add(`connected as ${isHost ? 'host' : 'guest'}`);
     if (!isHost) { menu.status('Connected. Waiting for the island…'); return; }
     const seed = randomSeed();
-    link.send({ k: 'start', seed, coop: setup.coop, hard: setup.hard });
+    link.send({ k: 'start', seed, coop: setup.coop, hard: setup.hard, easy: setup.easy });
     startMatch(seed, 1, setup);
   },
   onMessage(msg) {
     heard = performance.now();
-    if (msg.k === 'start' && !match) startMatch(msg.seed, msg.coop ? 3 : 2, { coop: !!msg.coop, hard: !!msg.hard });
+    if (msg.k === 'start' && !match) startMatch(msg.seed, msg.coop ? 3 : 2, { coop: !!msg.coop, hard: !!msg.hard, easy: !!msg.easy });
     else if (match) match.receive(msg);
   },
   onClose() { matchLog.add('the connection closed'); endMatch('The connection to your friend was lost.'); },
@@ -106,11 +126,11 @@ const menu = new Menu({
 
 const COLOR = { 1: 'red', 2: 'blue', 3: 'green' };
 
-function startMatch(seed, me, { coop = false, hard = false } = {}) {
+function startMatch(seed, me, { coop = false, hard = false, easy = false } = {}) {
   save(); // keep the town you were playing against the computer
-  const w = new World(seed, { versus: !coop, coop, hard });
+  const w = new World(seed, { versus: !coop, coop, hard, easy });
   w.viewer = me;
-  matchLog.add(coop ? `together against the computer (${hard ? 'hard' : 'normal'})` : 'against each other');
+  matchLog.add(coop ? `together against the computer (${hard ? 'hard' : easy ? 'easy' : 'normal'})` : 'against each other');
   match = new Match(w, me, (msg) => link.send(msg));
   heard = performance.now();
   hud.setMatch(true);
@@ -131,7 +151,7 @@ function endMatch(notice) {
   const solo = loadOrNew();
   saved = solo.saved;
   start(solo.world);
-  menu.open({ canContinue: saved, hard: solo.world.hard, notice: notice || (solo.old ? OLD_SAVE : '') });
+  menu.open({ canContinue: saved, hard: solo.world.hard, easy: solo.world.easy, notice: notice || (solo.old ? OLD_SAVE : '') });
 }
 
 let view = null;
@@ -139,7 +159,7 @@ let threats = null;
 let inspect = null;
 
 const randomSeed = () => crypto.getRandomValues(new Uint32Array(1))[0];
-const randomWorld = (hard = false) => new World(randomSeed(), { hard });
+const randomWorld = (level = 'normal') => new World(randomSeed(), { hard: level === 'hard', easy: level === 'easy' });
 
 function start(w) {
   world = w;
@@ -150,6 +170,7 @@ function start(w) {
   hud.select(null);
   hud.disarm();
   hud.resultShown = '';
+  endScreen.reset();
   document.getElementById('result').hidden = true;
   hud.setMode('');
   view.setWorld(w);
@@ -234,6 +255,8 @@ function frame(now) {
   }
   hud.update(dt);
   if (threats) threats.update(world, hud.me);
+  endScreen.update(world, hud.me);
+  sound.update(world, view, hud.me, time, !menu.isOpen && (!!match || speed > 0));
   if (inspect) inspect.update(world, ui, menu.isOpen);
   ui.marked = hud.marked;
   ui.waiting = hud.waiting;
@@ -255,7 +278,7 @@ async function boot() {
     menu.join(code);
     return true;
   };
-  if (!invited()) menu.open({ canContinue: saved, hard: solo.world.hard, notice: solo.old ? OLD_SAVE : '' });
+  if (!invited()) menu.open({ canContinue: saved, hard: solo.world.hard, easy: solo.world.easy, notice: solo.old ? OLD_SAVE : '' });
   window.addEventListener('hashchange', invited);
   startAwake();
   // a hidden page gets no frames, but a match has to keep going for the other player
