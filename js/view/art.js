@@ -146,7 +146,102 @@ function treeLook(cx, cy) {
   };
 }
 
-function treeBody(c, kind, tint, size, logs) {
+let island = 'green'; // the kind of island being drawn: trees look different on each
+export const setIslandLook = (id) => { island = id; };
+
+/** Trees that are not the green island's: palms and cacti, snowy pines, burnt snags. */
+function islandTree(c, kind, tint, size, logs) {
+  const s = 0.7 + 0.18 * logs + size * 0.12;
+  castOval(c, 24 * s, 0.3);
+  ellipse(c, 0.6, 0.8, 5.4 * s, 2.4 * s, `rgba(${SHADE},0.45)`);
+  if (island === 'desert') {
+    if (kind === 0) {
+      // a saguaro: a ribbed green column with two arms
+      const g = c.createLinearGradient(-4 * s, 0, 4 * s, 0);
+      g.addColorStop(0, css([0.16, 0.38, 0.2]));
+      g.addColorStop(1, css([0.4, 0.66, 0.34]));
+      c.fillStyle = g;
+      c.beginPath();
+      c.moveTo(-3.6 * s, 0.5);
+      c.lineTo(-3.6 * s, -22 * s);
+      c.arc(0, -22 * s, 3.6 * s, Math.PI, 0);
+      c.lineTo(3.6 * s, 0.5);
+      c.closePath();
+      c.fill();
+      for (const way of [-1, 1]) {
+        const y = -9 * s - (way > 0 ? 3 : 0) * s;
+        c.fillStyle = g;
+        c.beginPath();
+        c.moveTo(way * 3 * s, y);
+        c.lineTo(way * 9 * s, y);
+        c.lineTo(way * 9 * s, y - 9 * s);
+        c.arc(way * 7.2 * s, y - 9 * s, 1.8 * s, 0, Math.PI, way > 0);
+        c.lineTo(way * 5.4 * s, y - 3 * s);
+        c.lineTo(way * 3 * s, y - 3 * s);
+        c.closePath();
+        c.fill();
+      }
+      line(c, 0, -21 * s, 0, -2 * s, 'rgba(10,50,24,0.35)', 1);
+      circle(c, 0, -26 * s, 1.4 * s, 'rgb(236,96,128)'); // a flower on top
+    } else {
+      // a palm: a curved trunk and a head of fronds
+      const lean = (tint - 1) * 3.5 * s;
+      c.strokeStyle = css([0.5, 0.36, 0.2]);
+      c.lineWidth = 3.4 * s;
+      c.lineCap = 'round';
+      c.beginPath();
+      c.moveTo(0, 0);
+      c.quadraticCurveTo(lean * 0.6, -12 * s, lean, -23 * s);
+      c.stroke();
+      c.strokeStyle = 'rgba(40,24,10,0.35)';
+      c.lineWidth = 1;
+      for (let k = 1; k < 5; k++) { const y = -k * 4.6 * s; c.beginPath(); c.moveTo(lean * k * 0.04 - 1.8 * s, y); c.lineTo(lean * k * 0.04 + 1.8 * s, y); c.stroke(); }
+      const top = [lean, -23 * s];
+      for (let k = 0; k < 7; k++) {
+        const a = -Math.PI * 0.95 + (k / 6) * Math.PI * 0.9;
+        const ex = top[0] + Math.cos(a) * 15 * s;
+        const ey = top[1] + Math.sin(a) * 6 * s + 7 * s;
+        c.strokeStyle = css(k % 2 ? [0.2, 0.5, 0.2] : [0.32, 0.62, 0.26]);
+        c.lineWidth = 3 * s;
+        c.beginPath();
+        c.moveTo(top[0], top[1]);
+        c.quadraticCurveTo((top[0] + ex) / 2, top[1] - 8 * s + Math.sin(a) * 3 * s, ex, ey);
+        c.stroke();
+      }
+      circle(c, top[0] - 1.5 * s, top[1] + 2 * s, 1.8 * s, 'rgb(120,84,36)');
+      circle(c, top[0] + 1.6 * s, top[1] + 2.4 * s, 1.8 * s, 'rgb(104,70,30)');
+    }
+    return;
+  }
+  if (island === 'volcanic') {
+    // a burnt snag: black trunk, bare forked branches, a few embers
+    c.strokeStyle = 'rgb(34,28,28)';
+    c.lineCap = 'round';
+    c.lineWidth = 4 * s;
+    c.beginPath();
+    c.moveTo(0, 0.5);
+    c.lineTo(0.8 * s, -17 * s);
+    c.stroke();
+    c.lineWidth = 2.2 * s;
+    c.beginPath();
+    c.moveTo(0.6 * s, -9 * s); c.lineTo(-8 * s, -17 * s);
+    c.moveTo(0.8 * s, -14 * s); c.lineTo(7 * s, -23 * s);
+    if (kind) { c.moveTo(0.8 * s, -17 * s); c.lineTo(-3 * s, -27 * s); }
+    c.stroke();
+    c.strokeStyle = 'rgb(86,72,66)';
+    c.lineWidth = 1;
+    c.beginPath();
+    c.moveTo(1.4 * s, -1); c.lineTo(2 * s, -16 * s);
+    c.stroke();
+    circle(c, -7 * s, -16 * s, 1.1, 'rgb(255,130,40)');
+    circle(c, 6.4 * s, -22 * s, 1, 'rgb(255,170,60)');
+    return;
+  }
+  // snowy: the usual trees, hung with snow
+  treeBody(c, kind, tint, size, logs, true);
+}
+
+function treeBody(c, kind, tint, size, logs, snowy = false) {
   const s = 0.7 + 0.18 * logs + size * 0.12;
   // deep pine, warm olive or bright spring
   const [tr, tg0, tb] = [[-0.02, 0, 0.03], [0.11, 0.04, -0.04], [0.06, 0.12, -0.02]][tint];
@@ -186,6 +281,10 @@ function treeBody(c, kind, tint, size, logs) {
       c.moveTo(tip[0], tip[1]);
       c.lineTo(r[0] - 1, r[1]);
       c.stroke();
+      if (snowy) {
+        poly(c, [tip, [l[0] * 0.62, y0 - 4.6 * s], [-w * 0.2, y0 - 3 * s], [w * 0.1, y0 - 4.4 * s], [w * 0.62, y0 - 4.6 * s]], 'rgb(246,249,255)');
+        poly(c, [tip, [w * 0.1, y0 - 4.4 * s], [w * 0.62, y0 - 4.6 * s]], 'rgba(150,175,215,0.45)');
+      }
     }
   } else {
     // broadleaf: a dark back layer, a mid layer, and a lit top
@@ -199,6 +298,11 @@ function treeBody(c, kind, tint, size, logs) {
     blob(c, -3.6 * s, ty - 0.8 * s, 8 * s, top, mid);
     blob(c, 4.2 * s, ty - 1.8 * s, 7.4 * s, lighten(top, 0.05), mid);
     blob(c, 0, ty - 5.4 * s, 6.6 * s, lighten(top, 0.18), top);
+    if (snowy) {
+      blob(c, -2.2 * s, ty - 8 * s, 5.4 * s, [0.97, 0.98, 1], [0.78, 0.86, 0.95]);
+      blob(c, 4.4 * s, ty - 3.6 * s, 3.8 * s, [0.97, 0.98, 1], [0.78, 0.86, 0.95]);
+      blob(c, -7 * s, ty + 0.4 * s, 3.2 * s, [0.97, 0.98, 1], [0.78, 0.86, 0.95]);
+    }
     for (let k = 0; k < 7; k++) {
       const a = k * 2.4 + tint;
       circle(c, Math.cos(a) * 8 * s, ty - 3 * s + Math.sin(a * 1.7) * 7 * s, 0.9 * s,
@@ -210,7 +314,7 @@ function treeBody(c, kind, tint, size, logs) {
 export function drawTree(ctx, px, py, logs, cx, cy, time = 0) {
   const { kind, tint, size } = treeLook(cx, cy);
   const l = Math.min(logs, 3);
-  const spr = sprite(`tree${kind}${tint}${size}${l}`, 46, 58, 22, (c) => treeBody(c, kind, tint, size, l));
+  const spr = sprite(`tree${island}${kind}${tint}${size}${l}`, 46, 58, 22, (c) => (island === 'green' ? treeBody(c, kind, tint, size, l) : islandTree(c, kind, tint, size, l)));
   const bx = px + hash01(cx, cy, 1) * 12 - 6;
   const by = py + hash01(cx, cy, 2) * 6 - 3;
   const gust = time ? gustAt(time, bx) : 0;

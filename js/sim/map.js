@@ -2,6 +2,7 @@
 // Cells are referred to by index: i = y * width + x.
 import { Noise } from './noise.js';
 import { Rng } from './rng.js';
+import { islandOf } from './islands.js';
 
 export const GRASS = 0;
 export const WATER = 1;
@@ -16,6 +17,7 @@ export const COPPER_PER_IRON = 1.2; // copper seams for every iron one
 export const GOLD_SEAMS = 3; // at least this many on every island, all away from the start
 export const START_GAME = 4; // herds within reach of the start
 export const START_SEAMS = 2; // seams of each kind every island offers inside the starting land
+export const START_TREES = 12; // trees every starting land offers, even a desert's
 export const START_ROCKS = 6;  // rock piles every starting land offers
 export const START_SHOALS = 5; // shoals beside the starting land, where it reaches water
 export const START_FRUIT = 8; // wild food plants every starting land offers
@@ -119,7 +121,8 @@ export class GameMap {
   }
 
   /** Builds an island with lakes, mountains, forests and rock fields from a seed. */
-  generate(seed) {
+  generate(seed, kind) {
+    const isle = islandOf(kind);
     const rng = new Rng(seed ^ 0x51ed270b);
     const heightNoise = new Noise(seed, 0.07, 4);
     const forestNoise = new Noise(seed + 101, 0.12, 3);
@@ -132,11 +135,11 @@ export class GameMap {
         // Sink the edges into the sea so the land reads as an island.
         const edge = dist(x - cx, y - cy) / (this.width / 2);
         h -= Math.max(0, edge - 0.9) * 1.5;
-        if (h < -0.2) this.terrain[i] = WATER;
-        else if (h > 0.2) this.terrain[i] = MOUNTAIN;
+        if (h < isle.sea) this.terrain[i] = WATER;
+        else if (h > isle.peak) this.terrain[i] = MOUNTAIN;
         else {
           this.terrain[i] = GRASS;
-          if (forestNoise.get(x, y) > 0.08 && rng.next() < 0.75) this.trees[i] = TREE_LOGS;
+          if (forestNoise.get(x, y) > isle.forest && rng.next() < isle.trees) this.trees[i] = TREE_LOGS;
         }
       }
     }
@@ -144,7 +147,7 @@ export class GameMap {
       for (let x = 0; x < this.width; x++) {
         const i = this.idx(x, y);
         if (this.terrain[i] !== GRASS || this.trees[i] > 0) continue;
-        if (this._touches(x, y, MOUNTAIN) && rng.next() < 0.45) this.rocks[i] = ROCK_STONE;
+        if (this._touches(x, y, MOUNTAIN) && rng.next() < isle.rocks) this.rocks[i] = ROCK_STONE;
       }
     }
     this.version++;
@@ -457,6 +460,27 @@ export class GameMap {
     }
     spots.sort((a, b) => a[0] - b[0]);
     for (let k = 0; k < spots.length && have < START_ROCKS; k++, have++) this.rocks[spots[k][1]] = ROCK_STONE;
+    this.version++;
+  }
+
+  /** Woodcutters stay inside the border too: tops up the trees on a starting land that has few. */
+  ensureTrees(seed, center, owned) {
+    const rng = new Rng(seed ^ 0x07ee5 ^ center);
+    const cx = center % this.width;
+    const cy = (center / this.width) | 0;
+    let have = 0;
+    const spots = [];
+    for (let y = 0; y < this.height; y++) {
+      for (let x = 0; x < this.width; x++) {
+        if (!owned(x, y)) continue;
+        const i = this.idx(x, y);
+        if (this.trees[i]) have++;
+        else if (this.isGrass(x, y) && this.isClear(i) && !this.nearSeam(x, y) && !this.game[i]
+          && !this.occupied?.(i) && Math.abs(x - cx) + Math.abs(y - cy) > 5) spots.push([rng.next(), i]);
+      }
+    }
+    spots.sort((a, b) => a[0] - b[0]);
+    for (let k = 0; k < spots.length && have < START_TREES; k++, have++) this.trees[spots[k][1]] = TREE_LOGS;
     this.version++;
   }
 

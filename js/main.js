@@ -14,7 +14,7 @@ import { View2D } from './view/view2d.js';
 import { Sound } from './ui/sound.js';
 import { Signals } from './ui/signals.js';
 import { loadTown, flagOf, enterPhoto, exitPhoto, inPhoto, savePhoto } from './ui/town.js';
-import { setTownFlag } from './view/art.js';
+import { setTownFlag, setIslandLook } from './view/art.js';
 import { EndScreen } from './ui/endscreen.js';
 
 const sound = new Sound(document.getElementById('mute'));
@@ -22,7 +22,7 @@ const endScreen = new EndScreen(document.getElementById('end'), {
   onAgain() {
     endScreen.reset();
     if (match) { endMatch(''); return; }
-    start(randomWorld(world.hard ? 'hard' : world.easy ? 'easy' : 'normal'));
+    start(randomWorld(world.hard ? 'hard' : world.easy ? 'easy' : 'normal', world.island));
     saved = true;
     save();
   },
@@ -120,7 +120,7 @@ const menu = new Menu({
   onSolo(level) {
     if (saved && !window.confirm('Start a new town on a new island? Your current one will be lost.')) return;
     // the island already behind the menu will do, if nobody has played it and it is Normal
-    if (saved || level !== 'normal' || world.hard || world.easy) start(randomWorld(level));
+    if (saved || level !== 'normal' || world.hard || world.easy || world.island !== menu.island) start(randomWorld(level, menu.island));
     saved = true;
     menu.close();
     if (world.hard) hud.showMessage('Hard: the computer is stronger and raids sooner. Good luck!');
@@ -132,12 +132,12 @@ const menu = new Menu({
     matchLog.add(`connected as ${isHost ? 'host' : 'guest'}`);
     if (!isHost) { menu.status('Connected. Waiting for the island…'); return; }
     const seed = randomSeed();
-    link.send({ k: 'start', seed, coop: setup.coop, hard: setup.hard, easy: setup.easy });
+    link.send({ k: 'start', seed, coop: setup.coop, hard: setup.hard, easy: setup.easy, island: setup.island });
     startMatch(seed, 1, setup);
   },
   onMessage(msg) {
     heard = performance.now();
-    if (msg.k === 'start' && !match) startMatch(msg.seed, msg.coop ? 3 : 2, { coop: !!msg.coop, hard: !!msg.hard, easy: !!msg.easy });
+    if (msg.k === 'start' && !match) startMatch(msg.seed, msg.coop ? 3 : 2, { coop: !!msg.coop, hard: !!msg.hard, easy: !!msg.easy, island: msg.island });
     else if (match) match.receive(msg);
   },
   onClose() { matchLog.add('the connection closed'); endMatch('The connection to your friend was lost.'); },
@@ -145,9 +145,9 @@ const menu = new Menu({
 
 const COLOR = { 1: 'red', 2: 'blue', 3: 'green' };
 
-function startMatch(seed, me, { coop = false, hard = false, easy = false } = {}) {
+function startMatch(seed, me, { coop = false, hard = false, easy = false, island = 'green' } = {}) {
   save(); // keep the town you were playing against the computer
-  const w = new World(seed, { versus: !coop, coop, hard, easy });
+  const w = new World(seed, { versus: !coop, coop, hard, easy, island });
   w.viewer = me;
   matchLog.add(coop ? `together against the computer (${hard ? 'hard' : easy ? 'easy' : 'normal'})` : 'against each other');
   match = new Match(w, me, (msg) => link.send(msg));
@@ -178,10 +178,11 @@ let threats = null;
 let inspect = null;
 
 const randomSeed = () => crypto.getRandomValues(new Uint32Array(1))[0];
-const randomWorld = (level = 'normal') => new World(randomSeed(), { hard: level === 'hard', easy: level === 'easy' });
+const randomWorld = (level = 'normal', island = 'green') => new World(randomSeed(), { hard: level === 'hard', easy: level === 'easy', island });
 
 function start(w) {
   world = w;
+  setIslandLook(w.island);
   acc = 0;
   ui.selectedId = -1;
   ui.hoverCell = null;
@@ -330,7 +331,8 @@ async function boot() {
   });
   document.body.classList.add('ready');
   requestAnimationFrame(frame);
-  window.settlers = { get world() { return world; }, get view() { return view; }, get match() { return match; }, ui, hud, menu, save };
+  window.settlers = { get world() { return world; }, get view() { return view; }, get match() { return match; }, ui, hud, menu, save,
+    play(options, seed = 20261212) { start(new World(seed, options)); } }; // for screenshots: a game with these World options
 }
 
 boot();

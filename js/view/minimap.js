@@ -2,6 +2,7 @@
 // map itself: both sides' land, their buildings, and a box round what is on screen.
 // Tap or drag on it to go there.
 import { GRASS, WATER } from '../sim/map.js';
+import { lookOf } from './islandlook.js';
 import { TILE_W, TILE_H, toWorld, viewSize } from './iso.js';
 import { S } from '../sim/settler.js';
 
@@ -97,11 +98,12 @@ export class Minimap {
   _paint() {
     const { map, territory, buildings } = this.world;
     const g = this.cells.getContext('2d');
+    const mini = lookOf(this.world.island).mini;
     for (let y = 0; y < map.height; y++) {
       for (let x = 0; x < map.width; x++) {
         const i = map.idx(x, y);
         const t = map.terrain[i];
-        g.fillStyle = map.ford[i] ? '#d9c48c' : t === WATER ? '#2f5f87' : t !== GRASS ? '#8b8378' : map.trees[i] ? '#3d6b34' : '#7ea653';
+        g.fillStyle = map.ford[i] ? '#d9c48c' : t === WATER ? mini[0] : t !== GRASS ? mini[1] : map.trees[i] ? mini[2] : mini[3];
         g.fillRect(x, y, 1, 1);
         const who = territory.ownerAt(x, y);
         if (!who || t === WATER) continue;
