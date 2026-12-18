@@ -17,6 +17,8 @@ import { Wear, TREAD, MAX_WEAR, FADE_TICKS, FAINT, TRAIL, TRAIL_WEAR, FAINT_WEAR
 
 import { sitePriority, STAR_BONUS } from '../js/sim/priority.js';
 import { attackPoints, arrowFor } from '../js/ui/threats.js';
+import { seasonOf, weatherOf, seasonInfo, cropGrowth, YEAR_TICKS, SEASONS } from '../js/sim/seasons.js';
+import { FIRST_EVENT } from '../js/sim/events.js';
 import { attack, spareHorses, retire, ATTACKER_HP, ARCHER_HP, MOUNT_HP, BOW_RANGE } from '../js/sim/military.js';
 
 const ticks = (seconds) => seconds * TICKS_PER_SECOND;
@@ -182,6 +184,7 @@ section('Enemy town');
   const alive = (w, p) => w.buildings.filter((b) => b.player === p && !b.demolished);
   for (const seed of [20261212, 3, 4, 777]) {
     const w = new World(seed);
+    w.events.next = Infinity; // a trader would leave goods at your headquarters
     w.enemy.nextRaid = Infinity;
     const home = w.hq();
     const yours = home.totalOut();
@@ -2321,4 +2324,175 @@ section('Water Mill');
   check(fast * 2 === slow, `and grinds twice as fast as sails (${fast} ticks against ${slow})`);
 }
 
+section('Seasons, weather and events');
+{
+  const w = new World(777);
+  const at = (tick) => { w.tick = tick; return seasonOf(w); };
+  check(at(0) === 'spring' && at(SEASONS[0].ticks) === 'summer', 'a town starts in spring and summer follows');
+  check(at(YEAR_TICKS - 1) === 'winter' && at(YEAR_TICKS) === 'spring', 'winter ends and the year goes round');
+  w.tick = 100;
+  check(weatherOf(w) === 'clear', 'a new town has fine weather');
+  const seen = new Set();
+  for (let t = 0; t < YEAR_TICKS * 3; t += 300) { w.tick = t; seen.add(weatherOf(w)); if (weatherOf(w) === 'snow') check(seasonOf(w) === 'winter', 'snow only in winter'); }
+  check(seen.has('rain') && seen.has('snow') && seen.has('fog'), `rain, snow and fog all come: ${[...seen]}`);
+  w.tick = YEAR_TICKS - 10;
+  check(cropGrowth(w) === 0 && seasonInfo(w).left === 10, 'nothing grows in winter');
+  const a = new World(31), b = new World(31);
+  for (let i = 0; i < 2 * FIRST_EVENT; i++) { a.step(); b.step(); }
+  check(a.events.count > 0 && a.events.count === b.events.count && a.hq(1).stockOut.plank === b.hq(1).stockOut.plank, `random events follow the seed (${a.events.count} so far)`);
+  // winter holds a field back; spring lets it ripen
+  const f = new World(5);
+  const cell = f.hq(1).cell + 5;
+  f.map.fields[cell] = 1;
+  f.fieldTimers.set(cell, 5);
+  f.tick = YEAR_TICKS - SEASONS[3].ticks + 100;
+  for (let i = 0; i < 20; i++) f._growFields();
+  check(f.map.fields[cell] === 1, 'a crop does not ripen in winter');
+  f.tick = 5000;
+  f.seasonStart = 5000 - SEASONS[0].ticks + 1; // spring is nearly over, still growing
+  for (let i = 0; i < 20; i++) f._growFields();
+  check(f.map.fields[cell] === 2, 'but does once the weather turns');
+  // wolves: no soldier or tower, so the herd is scattered after the time runs out
+  const g = new World(9);
+  g.events.next = 1 << 30;
+  const stale = new World(9);
+  stale.tick = 3000;
+  stale.step();
+  check(stale.events.next > 0 && !stale.result, 'a town is not troubled while the first event is far off');
+  // saves
+  const saved = new World(12);
+  for (let i = 0; i < 30; i++) saved.step();
+  const snap = JSON.parse(JSON.stringify(makeSave(saved)));
+  const again = loadSave(snap);
+  check(again && again.events && again.events.count === saved.events.count && again.seasonStart === saved.seasonStart, 'seasons and events survive a save');
+}
+
+section('Upgrades and peaceful wins');
+{
+  const { takeSnapshot, restore } = await import('../js/sim/snapshot.js');
+  const { UPGRADES } = await import('../js/data.js');
+  const stock = (w, goods) => { for (const g in goods) w.hq().stockOut[g] = (w.hq().stockOut[g] || 0) + goods[g]; };
+  const finished = (w, type) => {
+    const spot = findSpot(w, type);
+    w.place(type, spot[0], spot[1]);
+    const b = w.buildings[w.buildings.length - 1];
+    b.delivered = { ...b.cost };
+    b.constructed = true;
+    return b;
+  };
+  const w = new World(20261212);
+  const mill = finished(w, 'mill');
+  const hq = w.hq();
+  const planks = hq.stockOut.plank;
+  w.queue({ type: 'upgrade', id: mill.id });
+  w.step();
+  check(mill.level === 1 && hq.stockOut.plank === planks - UPGRADES.mill.costs[0].plank, 'an upgrade command raises the level and takes its goods');
+  check(Math.abs(mill.speed - 0.8) < 1e-9, 'a level 1 mill works 20% faster');
+  hq.stockOut.iron = 0;
+  check(w.upgrade(mill.id, 1) !== '' && mill.level === 1, 'level 2 is refused without its iron');
+  stock(w, { iron: 2 });
+  w.queue({ type: 'upgrade', id: mill.id });
+  w.step();
+  check(mill.level === 2 && Math.abs(mill.speed - 0.64) < 1e-9, 'level 2 with iron makes it faster still');
+  check(w.upgrade(mill.id, 1) === 'It is fully upgraded', 'there is no level 3');
+  check(w.upgrade(w.hqIds[1], 1) !== '', 'the headquarters has no upgrade');
+  const fresh = (type) => new Building(0, type, BUILDINGS[type], 5, 5, w.map.width);
+  const grind = (b) => {
+    Object.assign(b, { constructed: true, workerInside: true, workerId: 0, player: 1 });
+    b.stockIn.grain = 1;
+    w._runWorkshop(b);
+    return b.workTimer;
+  };
+  const base = grind(fresh('mill'));
+  const quick = fresh('mill'); quick.level = 2;
+  check(grind(quick) === Math.round(base * 0.64), 'an upgraded mill grinds in less time');
+  const store = fresh('storage'); store.level = 2;
+  check(store.capacity === 55 && fresh('storage').capacity === 25, 'a Storage holds 15 more per level');
+  const wt = fresh('watchtower'); wt.level = 1;
+  check(wt.range === BUILDINGS.watchtower.range + 2, 'a Watchtower shoots further');
+  const other = new World(20261212, { versus: true });
+  const theirs = finished(other, 'mill');
+  check(other.upgrade(theirs.id, 2) !== '', "you cannot upgrade a rival's building");
+  const unfinished = (() => { const sp = findSpot(w, 'woodcutter'); w.place('woodcutter', sp[0], sp[1]); return w.buildings[w.buildings.length - 1]; })();
+  check(w.upgrade(unfinished.id, 1) === 'Wait until it is finished', 'a site cannot be upgraded');
+  // saved towns keep their levels, and old ones still open
+  const back = restore(JSON.parse(JSON.stringify(takeSnapshot(w))), World);
+  check(back.buildings[mill.id].level === 2, 'a saved town keeps building levels');
+  const snap = JSON.parse(JSON.stringify(takeSnapshot(w)));
+  for (const node of snap.nodes) if (node[0] === 'World') delete node[1].resultReason;
+  check(restore(snap, World).resultReason === '', 'a town saved before peaceful wins opens with no reason');
+
+  // the Monument
+  const m = new World(20261212);
+  stock(m, BUILDINGS.monument.cost);
+  const spot = findSpot(m, 'monument');
+  m.place('monument', spot[0], spot[1]);
+  const mon = m.buildings[m.buildings.length - 1];
+  check(BUILDINGS.monument.buildTicks > 1000 && mon.buildTicks === BUILDINGS.monument.buildTicks, 'a Monument is slow to build');
+  Object.assign(mon, { delivered: { ...mon.cost }, buildProgress: mon.buildTicks - 2 });
+  for (let i = 0; i < 40 && !m.result; i++) m.step();
+  check(mon.constructed && m.result === 'won' && m.resultReason === 'monument', 'finishing a Monument wins the game');
+  const rival = new World(20261212);
+  stock(rival, {});
+  const rm = finished(rival, 'monument');
+  rm.player = 2;
+  for (let i = 0; i < 40 && !rival.result; i++) rival.step();
+  check(rival.result === 'lost' && rival.resultReason === 'monument', "a rival's finished Monument loses it for you");
+  // 200 settlers
+  const crowd = new World(20261212);
+  for (let i = crowd.settlers.length; i < 199; i++) crowd.settlers.push(new Settler(i, crowd.hq().door));
+  const living = crowd.population(1);
+  for (let i = 0; i < 40; i++) crowd.step();
+  check(!crowd.result, `${living} settlers are not enough`);
+  while (crowd.population(1) < 200) crowd.settlers.push(new Settler(crowd.settlers.length, crowd.hq().door));
+  for (let i = 0; i < 40 && !crowd.result; i++) crowd.step();
+  check(crowd.result === 'won' && crowd.resultReason === 'population', 'a town of 200 settlers wins the game');
+}
+
 finish('sim');
+
+section('Turning the map');
+{
+  const iso = await import('../js/view/iso.js');
+  const { turnedArray } = await import('../js/view/turned.js');
+  const MWt = 7, MHt = 5;
+  let ok = true;
+  let sameSize = true;
+  for (let t = 0; t < 4; t++) {
+    iso.setView(t, MWt, MHt);
+    for (let y = 0; y < MHt; y++) {
+      for (let x = 0; x < MWt; x++) {
+        const p = iso.toWorld(x, y);
+        const c = iso.toCell(p.x, p.y);
+        const [rx, ry] = iso.toView(x, y);
+        const [bx, by] = iso.fromView(rx, ry);
+        if (c.x !== x || c.y !== y || bx !== x || by !== y) ok = false;
+        const vs = iso.viewSize();
+        if (rx < 0 || ry < 0 || rx >= vs.w || ry >= vs.h) ok = false;
+      }
+    }
+    const vs = iso.viewSize();
+    if (t % 2 ? (vs.w !== MHt || vs.h !== MWt) : (vs.w !== MWt || vs.h !== MHt)) sameSize = false;
+  }
+  check(ok, 'at every turn a tapped spot gives back the cell drawn there');
+  check(sameSize, 'a quarter turn swaps the map\'s width and height');
+  // four quarter turns come home, and a turn really moves the map
+  iso.setView(0, MWt, MHt);
+  const home = iso.toWorld(1, 1);
+  iso.setView(1, MWt, MHt);
+  const turned = iso.toWorld(1, 1);
+  check(home.x !== turned.x || home.y !== turned.y, 'a quarter turn moves a cell on screen');
+  iso.setView(4, MWt, MHt);
+  const around = iso.toWorld(1, 1);
+  check(around.x === home.x && around.y === home.y, 'four quarter turns are no turn');
+  // the one drawn nearest the viewer is the corner that is turned to face them
+  iso.setView(2, MWt, MHt);
+  check(iso.depth(0, 0) > iso.depth(MWt - 1, MHt - 1), 'a half turn puts the far corner in front');
+  // arrays turn with it: the cell at the top of the screen is the one that was at the left
+  iso.setView(1, MWt, MHt);
+  const arr = new Uint8Array(MWt * MHt); arr[2 * MWt + 3] = 9; // x 3, y 2
+  const out = turnedArray(arr, MWt);
+  const [tx, ty] = iso.toView(3, 2);
+  check(out[ty * iso.viewSize().w + tx] === 9, 'a turned array puts each value where its cell went');
+  iso.setView(0, 1, 1);
+}

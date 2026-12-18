@@ -1,8 +1,7 @@
 // Screenshots of the game from this checkout, in headless Edge. See SKILL.md.
-import { spawn } from 'node:child_process';
-import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { launch } from '../headless.mjs';
 
 const [out, setup] = process.argv.slice(2);
 if (!out) { console.error('usage: shot.mjs <output-folder> [setup.js]'); process.exit(1); }
@@ -12,11 +11,10 @@ const port = 8200 + Math.floor(Math.random() * 500);
 const debugPort = port + 1000;
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 
-const server = spawn('node', ['tools/serve.js'], { env: { ...process.env, PORT: String(port) } });
-const edge = spawn(EDGE, ['--headless', '--disable-gpu', '--no-first-run', `--remote-debugging-port=${debugPort}`,
-  `--user-data-dir=${mkdtempSync(join(tmpdir(), 'shot-'))}`, 'about:blank']);
-const stop = (code) => { edge.kill(); server.kill(); process.exit(code); };
-setTimeout(() => { console.error('Gave up after 3 minutes.'); stop(1); }, 180000);
+const stop = launch({
+  edge: EDGE, port, debugPort, giveUpMs: 180000, giveUpMessage: 'Gave up after 3 minutes.',
+  edgeArgs: ['--headless', '--disable-gpu', '--no-first-run'],
+});
 
 let tab;
 for (let i = 0; i < 50 && !tab; i++) {

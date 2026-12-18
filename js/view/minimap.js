@@ -2,7 +2,7 @@
 // map itself: both sides' land, their buildings, and a box round what is on screen.
 // Tap or drag on it to go there.
 import { GRASS, WATER } from '../sim/map.js';
-import { TILE_W, TILE_H } from './iso.js';
+import { TILE_W, TILE_H, toWorld, viewSize } from './iso.js';
 import { S } from '../sim/settler.js';
 
 const REDRAW_MS = 500; // how often the island itself is repainted
@@ -37,14 +37,19 @@ export class Minimap {
     const now = performance.now();
     if (now - this.painted > REDRAW_MS) { this.painted = now; this._paint(); }
 
-    const { width: W, height: H } = this.world.map;
+    const { w: W, h: H } = viewSize();
     const ctx = this.ctx;
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.clearRect(0, 0, w, h);
-    // the same slant as the main map: x runs down to the right, y down to the left
+    // the same slant and turn as the main map, whichever way it is turned
     const sx = w / (W + H);
     const sy = h / (W + H);
-    ctx.setTransform(sx, sy, -sx, sy, H * sx, 0);
+    const o = toWorld(0, 0);
+    const ex = toWorld(1, 0);
+    const ey = toWorld(0, 1);
+    const kx = w / ((W + H) * TILE_W * 0.5);
+    const ky = h / ((W + H) * TILE_H * 0.5);
+    ctx.setTransform((ex.x - o.x) * kx, (ex.y - o.y) * ky, (ey.x - o.x) * kx, (ey.y - o.y) * ky, (o.x + H * TILE_W * 0.5) * kx, o.y * ky);
     ctx.imageSmoothingEnabled = false;
     ctx.drawImage(this.cells, -0.5, -0.5);
     this._armies(ctx);
@@ -77,9 +82,12 @@ export class Minimap {
     }
   }
 
+  /** The map has been turned. */
+  turned() { this.painted = -Infinity; }
+
   /** Canvas pixels per world unit. */
   _scale() {
-    const { width: W, height: H } = this.world.map;
+    const { w: W, h: H } = viewSize();
     return {
       x: this.canvas.width / ((W + H) * TILE_W * 0.5),
       y: this.canvas.height / ((W + H) * TILE_H * 0.5),
@@ -117,7 +125,7 @@ export class Minimap {
     const go = (e) => {
       if (!this.world) return;
       const r = this.canvas.getBoundingClientRect();
-      const { height: H, width: W } = this.world.map;
+      const { w: W, h: H } = viewSize();
       const worldW = (W + H) * TILE_W * 0.5;
       const worldH = (W + H) * TILE_H * 0.5;
       this.cam.centerOn(((e.clientX - r.left) / r.width) * worldW - H * TILE_W * 0.5, ((e.clientY - r.top) / r.height) * worldH);

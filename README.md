@@ -27,6 +27,10 @@ maps, text and interface. Never use or trace assets from the original games.
 - Buildings:
   - **Storage:** (3 planks) holds up to 25 surplus items.
   - **House:** (3 planks, 2 stone) raises the settler limit by 10.
+  - **Monument:** (40 planks, 40 stone, 10 iron, 6 copper, 6 gold; slow to build) wins the game for you
+    when it is finished. So does a town of 200 settlers. The computer never builds one.
+  - **Upgrades:** select a finished woodcutter, farm, mill and so on and press Upgrade (twice at most): it works
+    20% faster per level. A Storage holds 15 more, a Guard Tower one more soldier, a Watchtower shoots 2 tiles further.
   - **Woodcutter:** cuts trees for logs.
   - **Forester:** plants new trees.
   - **Stonecutter:** breaks rocks for stone.
@@ -125,6 +129,7 @@ all), then everything else, oldest first.
 |---|---|---|
 | Move the map | Drag with one finger | Drag, or two-finger scroll on a trackpad |
 | Zoom | Pinch | Mouse wheel or trackpad pinch |
+| Turn the map | The ↺ ↻ buttons under the minimap | Q and E |
 | Place a building | Tap its button, then tap the map | Click the button, then click the map |
 | See what a button is and costs | Tap it, or press and hold it | Hover over it |
 | Change build group | Tap a tab; tap it again to close | Click a tab |
@@ -208,6 +213,7 @@ js/
     paths.js            draws the worn dirt trails
     art.js              every picture in the game, drawn in code
     camera.js           pan, zoom, tap (touch, mouse and trackpad)
+    turned.js           a quarter-turned copy of what the ground and trails read
     iso.js              grid <-> isometric screen math
   net/link.js           the connection between two players, through a public relay
   net/mqtt.js           the little of MQTT the relay needs

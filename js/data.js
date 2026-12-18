@@ -22,6 +22,8 @@
 //   effect   - (on a convert building's recipe or definition) instead of making a good, it does
 //              something when the work is done: 'heal' mends wounded defenders within `radius`
 //   housing  - no worker; each finished one raises the settler cap by `housing`
+//   monument - no worker; the player who finishes one wins the game (see MONUMENT_WIN in sim/world.js).
+//              `buildTicks` is how long it takes once every material is there (others take BUILD_TICKS)
 
 export const BUILDINGS = {
   headquarters: { name: 'Headquarters', kind: 'storage', placeable: false, cost: {}, territory: 9 },
@@ -183,8 +185,25 @@ export const BUILDINGS = {
     name: 'Carriage Works', kind: 'convert', cost: { plank: 4, stone: 3 }, worker: 'wainwright',
     input: { plank: 3, iron: 1 }, output: 'carriage', workTicks: 150, hqLimit: 2,
   },
+  // Peaceful win: whoever finishes one has won the game. Costly, and slow to raise.
+  monument: {
+    name: 'Monument', kind: 'monument', cost: { plank: 40, stone: 40, iron: 10, copper_ingot: 6, gold: 6 }, buildTicks: 1800,
+  },
   // The enemy's base. Not buildable; the game places it on the far side of the island.
   stronghold: { name: 'Enemy Stronghold', kind: 'storage', placeable: false, cost: {}, territory: 9 },
+};
+
+// Upgrades: a finished building of these kinds can be improved twice, for goods taken from the
+// headquarters and stores. `costs[0]` buys level 1, `costs[1]` level 2. Each level multiplies the time
+// its work takes by `speed`, and adds `capacity` (people it holds or goods it stores) and `range`.
+const FASTER = (speed = 0.8) => ({ costs: [{ plank: 4, stone: 2 }, { plank: 6, stone: 4, iron: 2 }], speed });
+export const UPGRADES = {
+  woodcutter: FASTER(), stonecutter: FASTER(), fisher: FASTER(), hunter: FASTER(), forager: FASTER(),
+  quarry: FASTER(), sawmill: FASTER(), farm: FASTER(), mill: FASTER(), water_mill: FASTER(), bakery: FASTER(),
+  pig_farm: FASTER(), cattle_farm: FASTER(), smelter: FASTER(), toolsmith: FASTER(),
+  storage: { costs: [{ plank: 5, stone: 3 }, { plank: 8, stone: 6 }], capacity: 15 },
+  guard_tower: { costs: [{ plank: 4, stone: 5 }, { plank: 6, stone: 8, iron: 2 }], capacity: 1 },
+  watchtower: { costs: [{ plank: 5, stone: 5 }, { plank: 8, stone: 8, iron: 2 }], range: 2 },
 };
 
 export const GOODS = {

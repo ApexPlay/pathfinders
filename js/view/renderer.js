@@ -8,13 +8,15 @@
 // If the device still can't keep up, the canvas resolution is lowered a step.
 import { BUILDINGS } from '../data.js';
 import { S } from '../sim/settler.js';
-import { TILE_W, TILE_H, toWorld, diamond } from './iso.js';
+import { TILE_W, TILE_H, toWorld, rawToWorld, depth, fromView, viewSize, diamond } from './iso.js';
+import { turnedWorld } from './turned.js';
 import { Paths } from './paths.js';
 import { Ground, DEEP_WATER } from './ground.js';
 import * as art from './art.js';
 import { sprite, stamp, setFar } from './sprites.js';
 import { petOf, petAt } from './looks.js';
 import { drawDaylight } from './daylight.js';
+import { Weather } from './weather.js';
 
 const BORDER_C = [0.86, 0.18, 0.14];
 const ENEMY_BORDER_C = [0.24, 0.36, 0.9];
@@ -68,6 +70,8 @@ export class Renderer {
     this.posts = [];
     this.slow = 0;
     this.lastTime = 0;
+    this.weather = new Weather();
+    this.weatherTime = 0;
     this.puffs = [];
     this.arrows = [];
     this.frameMs = 16;
@@ -75,20 +79,31 @@ export class Renderer {
 
   setWorld(world) {
     this.world = world;
-    const W = world.map.width;
-    const H = world.map.height;
+    this._lay();
+    this.puffs = [];
+    this.arrows = [];
+    art.setViewer(world.viewer);
+  }
+
+  /** Lays the ground, trails and borders out for the way the map is turned now. */
+  _lay() {
+    const { w: W, h: H } = viewSize();
     this.bounds = {
       x0: -H * TILE_W * 0.5 - TILE_W,
       x1: W * TILE_W * 0.5 + TILE_W,
       y0: -TILE_H - 50,
       y1: (W + H) * TILE_H * 0.5 + TILE_H,
     };
-    this.ground.setWorld(world, this.bounds);
+    this.ground.setWorld(turnedWorld(this.world), this.bounds, this.world);
     this.territoryVersion = -1;
+    this.paths.setWorld(this.world);
+  }
+
+  /** The map has been turned: call after `setView`. */
+  turned() {
+    this._lay();
     this.puffs = [];
     this.arrows = [];
-    this.paths.setWorld(world);
-    art.setViewer(world.viewer);
   }
 
   resize() {
@@ -157,7 +172,7 @@ export class Renderer {
       const y = (i / W) | 0;
       const p = toWorld(x, y);
       if (p.x < view.x0 || p.x > view.x1 || p.y < view.y0 || p.y > view.y1) continue;
-      items.push([x + y, map.trees[i] > 0 ? TREE : ROCK, i, p.x, p.y]);
+      items.push([depth(x, y), map.trees[i] > 0 ? TREE : ROCK, i, p.x, p.y]);
     }
     for (let i = 0; i < map.plants.length; i++) {
       if (!map.plants[i] && (far || !map.decor[i])) continue;
@@ -165,7 +180,7 @@ export class Renderer {
       const y = (i / W) | 0;
       const p = toWorld(x, y);
       if (p.x < view.x0 || p.x > view.x1 || p.y < view.y0 || p.y > view.y1) continue;
-      items.push([x + y, map.plants[i] ? PLANT : DECOR, i, p.x, p.y]);
+      items.push([depth(x, y), map.plants[i] ? PLANT : DECOR, i, p.x, p.y]);
     }
     for (let i = 0; i < map.game.length; i++) {
       if (!map.game[i] || !map.isClear(i) || world.occupancy.has(i)) continue;
@@ -173,18 +188,18 @@ export class Renderer {
       const y = (i / W) | 0;
       const p = toWorld(x, y);
       if (p.x < view.x0 || p.x > view.x1 || p.y < view.y0 || p.y > view.y1) continue;
-      items.push([x + y, DEER, i, p.x, p.y]);
+      items.push([depth(x, y), DEER, i, p.x, p.y]);
     }
     for (const b of world.buildings) {
       if (b.razed || b.demolished) continue;
       const p = toWorld(b.x, b.y);
       if (p.x < view.x0 || p.x > view.x1 || p.y < view.y0 || p.y > view.y1) continue;
-      items.push([b.x + b.y + 0.2, BUILDING, b, p.x, p.y]);
+      items.push([depth(b.x, b.y) + 0.2, BUILDING, b, p.x, p.y]);
       if (!far && b.constructed && b.def.kind === 'housing') {
         const pet = petOf(b); // a dog or cat that lives there, drawn only
         if (pet) {
           const at = petAt(pet, time);
-          items.push([b.x + b.y + 0.9, PET, { pet, at }, p.x + at.x, p.y + at.y]);
+          items.push([depth(b.x, b.y) + 0.9, PET, { pet, at }, p.x + at.x, p.y + at.y]);
         }
       }
     }
@@ -198,7 +213,7 @@ export class Renderer {
       const working = st.state === S.WORKING;
       if (working) { px = p.x - 12; py = p.y + 5; }
       if (px < view.x0 || px > view.x1 || py < view.y0 || py > view.y1) continue;
-      items.push([vx + vy + (working ? 1.3 : 0.3), SETTLER, st, px, py]);
+      items.push([depth(vx, vy) + (working ? 1.3 : 0.3), SETTLER, st, px, py]);
       if (working) chips.push([px + 12, py - 3, st]);
     }
     items.sort((a, b) => a[0] - b[0]);
@@ -246,6 +261,8 @@ export class Renderer {
     for (const it of leafy) art.drawLeaves(ctx, it[3], it[4], it[2] % W, (it[2] / W) | 0, time);
     for (const [x, y, st] of chips) art.drawChips(ctx, x, y, st, time);
     drawDaylight(ctx, world, alpha, view);
+    this.weather.draw(ctx, world, time, this.canvas.width, this.canvas.height, Math.max(0, time - this.weatherTime) || 1 / 60);
+    this.weatherTime = time;
     this._drawArrows(ctx, time);
     this._drawDust(ctx, time);
   }
@@ -293,16 +310,20 @@ export class Renderer {
     const allyBorder = new Path2D();
     const allyTint = new Path2D();
     const posts = [];
-    for (let y = 0; y < map.height; y++) {
-      for (let x = 0; x < map.width; x++) {
-        const who = terr.ownerAt(x, y);
+    // walked in the turned map's own cells, so each edge faces the way it is drawn
+    const { w: VW, h: VH } = viewSize();
+    const ownerAt = (rx, ry) => { const [x, y] = fromView(rx, ry); return terr.ownerAt(x, y); };
+    for (let y = 0; y < VH; y++) {
+      for (let x = 0; x < VW; x++) {
+        const who = ownerAt(x, y);
         if (who === 0) continue;
-        const p = toWorld(x, y);
+        const p = rawToWorld(x, y);
         const top = [p.x, p.y - TILE_H / 2];
         const right = [p.x + TILE_W / 2, p.y];
         const bottom = [p.x, p.y + TILE_H / 2];
         const left = [p.x - TILE_W / 2, p.y];
-        if (map.isGrass(x, y)) {
+        const [gx, gy] = fromView(x, y);
+        if (map.isGrass(gx, gy)) {
           const t = who === 1 ? tint : who === 3 ? allyTint : enemyTint;
           t.moveTo(top[0], top[1]);
           t.lineTo(right[0], right[1]);
@@ -312,7 +333,7 @@ export class Renderer {
         }
         const edges = [[-1, 0, left, top], [0, -1, top, right], [1, 0, right, bottom], [0, 1, bottom, left]];
         for (const [dx, dy, a, b] of edges) {
-          if (terr.ownerAt(x + dx, y + dy) === who) continue;
+          if (ownerAt(x + dx, y + dy) === who) continue;
           const path = who === 1 ? border : who === 3 ? allyBorder : enemyBorder;
           path.moveTo(a[0], a[1]);
           path.lineTo(b[0], b[1]);
