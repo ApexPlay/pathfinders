@@ -1175,6 +1175,7 @@ export const STYLES = {
   stronghold: { hw: 30, h: 28, roof: 22, wall: [0.4, 0.4, 0.46], roofCol: [0.2, 0.3, 0.7], tex: 'stone' },
   archery_range: { hw: 25, h: 13, roof: 13, wall: [0.68, 0.54, 0.34], roofCol: [0.28, 0.44, 0.24], tex: 'plank' },
   watchtower: { hw: 13, h: 46, roof: 16, wall: [0.6, 0.43, 0.26], roofCol: [0.3, 0.44, 0.24], tex: 'log' },
+  monument: { hw: 26, h: 52, roof: 28, wall: [0.9, 0.88, 0.82], roofCol: [0.86, 0.7, 0.24], tex: 'stone' },
   guard_tower: { hw: 15, h: 42, roof: 0, wall: [0.74, 0.72, 0.68], roofCol: [0.5, 0.5, 0.5], tex: 'stone' },
 };
 // Buildings are drawn bigger than the sizes above, mostly taller, so that a settler
@@ -1687,7 +1688,12 @@ export function drawBuilding(ctx, x, y, b, t, selected) {
   stamp(ctx, buildingSprite(b.typeId), x, y);
   const a = anchorsOf(b.typeId);
   const gust = gustAt(t, x);
+  if (b.level > 0) drawUpgrade(ctx, x, y, st, b.level, t);
   switch (b.typeId) {
+    case 'monument':
+      drawFlag(ctx, x + a.flag[0], y + a.flag[1] - 8, t, b.player, gust);
+      softGlow(ctx, x, y - st.h - st.roof * 0.6, 26 + Math.sin(t * 2) * 3, 0.45);
+      break;
     case 'stronghold':
       drawFlag(ctx, x + a.flag[0], y + a.flag[1], t, b.player, gust);
       drawSmoke(ctx, x + a.chimney[0], y + a.chimney[1], t, 0, gust);
@@ -1743,6 +1749,31 @@ export function drawBuilding(ctx, x, y, b, t, selected) {
         i++;
       }
     }
+  }
+}
+
+/** What an upgrade adds: a gold band round the walls, then a gold-capped banner pole for level 2. */
+function drawUpgrade(ctx, x, y, st, level, t) {
+  const hw = st.hw;
+  const hh = hw / 2;
+  const gold = css([0.92, 0.76, 0.26]);
+  const dark = css([0.6, 0.42, 0.1]);
+  const top = st.h * 0.82;
+  for (const [p0, p1] of [[[x - hw, y - LIFT], [x, y - LIFT + hh]], [[x, y - LIFT + hh], [x + hw, y - LIFT]]]) {
+    line(ctx, p0[0], p0[1] - top, p1[0], p1[1] - top, gold, level > 1 ? 3 : 2);
+    line(ctx, p0[0], p0[1] - top + 2, p1[0], p1[1] - top + 2, dark, 1);
+  }
+  // a pip of gold for each level, on the front corner
+  for (let k = 0; k < level; k++) poly(ctx, [[x - 5 + k * 10 - 3, y + hh - LIFT - top * 0.45 + 1.5], [x - 5 + k * 10, y + hh - LIFT - top * 0.45 - 3],
+    [x - 5 + k * 10 + 3, y + hh - LIFT - top * 0.45 + 1.5], [x - 5 + k * 10, y + hh - LIFT - top * 0.45 + 6]], gold);
+  if (level > 1) {
+    const px = x + hw * 0.62;
+    const py = y + hh * 0.55;
+    line(ctx, px, py, px, py - st.h - st.roof * 0.9, css([0.4, 0.28, 0.14]), 2);
+    circle(ctx, px, py - st.h - st.roof * 0.9, 2.6, gold);
+    const fy = py - st.h - st.roof * 0.9 + 3;
+    const wave = Math.sin(t * 4) * 1.2;
+    poly(ctx, [[px + 1, fy], [px + 13, fy + 3 + wave], [px + 1, fy + 7]], css([0.8, 0.2, 0.18]));
   }
 }
 

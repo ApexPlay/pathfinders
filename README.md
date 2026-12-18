@@ -27,6 +27,10 @@ maps, text and interface. Never use or trace assets from the original games.
 - Buildings:
   - **Storage:** (3 planks) holds up to 25 surplus items.
   - **House:** (3 planks, 2 stone) raises the settler limit by 10.
+  - **Monument:** (40 planks, 40 stone, 10 iron, 6 copper, 6 gold; slow to build) wins the game for you
+    when it is finished. So does a town of 200 settlers. The computer never builds one.
+  - **Upgrades:** select a finished woodcutter, farm, mill and so on and press Upgrade (twice at most): it works
+    20% faster per level. A Storage holds 15 more, a Guard Tower one more soldier, a Watchtower shoots 2 tiles further.
   - **Woodcutter:** cuts trees for logs.
   - **Forester:** plants new trees.
   - **Stonecutter:** breaks rocks for stone.
