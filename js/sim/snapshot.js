@@ -105,6 +105,7 @@ export function restore(snap, World) {
   if (!w.tally) w.tally = { ...newTally(), end: w.result ? -1 : 0 };
   if (w.seasonStart === undefined) w.seasonStart = w.tick; // a town from before the seasons starts its spring now
   if (!w.events) w.events = newEvents(w.tick);
+  if (!w.festival) w.festival = { until: {}, ready: {} };
   if (w.resultReason === undefined) w.resultReason = ''; // fields added to the World later
   w.map.occupied = (i) => w.occupancy.has(i);
   return w;

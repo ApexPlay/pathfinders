@@ -2483,6 +2483,65 @@ section('Upgrades and peaceful wins');
   check(crowd.result === 'won' && crowd.resultReason === 'population', 'a town of 200 settlers wins the game');
 }
 
+section('Decorations and festivals');
+{
+  const { FESTIVAL_TICKS, DECORATION_TICKS, FESTIVAL_PACE, MAX_DECORATIONS, festivalLeft, festivalLength, canFestival } = await import('../js/sim/festival.js');
+  const { takeSnapshot, restore } = await import('../js/sim/snapshot.js');
+  const done = (world, type) => {
+    const spot = findSpot(world, type);
+    world.place(type, spot[0], spot[1]);
+    const b = world.buildings[world.buildings.length - 1];
+    b.delivered = { ...b.cost };
+    b.constructed = true;
+    return b;
+  };
+  const w = new World(20261212);
+  const hq = w.hq();
+  hq.stockOut.bread = 0;
+  hq.stockOut.honey = 0;
+  check(canFestival(w, 1) !== '', 'a festival needs bread and honey');
+  w.queue({ type: 'festival' });
+  w.step();
+  check(festivalLeft(w, 1) === 0, 'and is refused without them');
+  hq.stockOut.bread = 20;
+  hq.stockOut.honey = 5;
+  w.queue({ type: 'festival' });
+  w.step();
+  check(festivalLeft(w, 1) > FESTIVAL_TICKS - 5 && hq.stockOut.bread === 15 && hq.stockOut.honey === 3, 'a festival takes bread and honey and starts the clock');
+  const person = w.settlers[0];
+  check(w.workTime(person, 100) === Math.round(100 * FESTIVAL_PACE), 'people work faster during a festival');
+  check(w.workTime({ player: 2 }, 100) === 100, 'but only the side that holds it');
+  check(canFestival(w, 1) === 'A festival is already on', 'one festival at a time');
+  for (let i = 0; i < FESTIVAL_TICKS + 5; i++) w.step();
+  check(festivalLeft(w, 1) === 0 && w.workTime(person, 100) === 100, 'a festival ends');
+  check(canFestival(w, 1).includes('rest'), 'and the people rest before the next');
+
+  // decorations make it last longer, up to a point
+  const d = new World(20261212);
+  check(festivalLength(d, 1) === FESTIVAL_TICKS, 'with no decorations it is the plain length');
+  done(d, 'bench');
+  done(d, 'fountain');
+  check(festivalLength(d, 1) === FESTIVAL_TICKS + 2 * DECORATION_TICKS, 'each decoration adds to it');
+  for (let i = 0; i < 12; i++) done(d, 'flower_bed');
+  check(festivalLength(d, 1) === FESTIVAL_TICKS + MAX_DECORATIONS * DECORATION_TICKS, 'only so many count');
+
+  // a decoration is built by carriers like anything else, and needs no worker
+  const b = new World(20261212);
+  const spot = findSpot(b, 'bench');
+  b.place('bench', spot[0], spot[1]);
+  const bench = b.buildings[b.buildings.length - 1];
+  for (let i = 0; i < 4000 && !bench.constructed; i++) b.step();
+  check(bench.constructed && bench.kind === 'decoration', 'carriers build a bench');
+
+  // saves keep a festival, and old ones open without one
+  const snap = JSON.parse(JSON.stringify(takeSnapshot(w)));
+  check(restore(snap, World).festival.ready[1] === w.festival.ready[1], 'a saved town keeps its festival');
+  const old = JSON.parse(JSON.stringify(takeSnapshot(w)));
+  for (const node of old.nodes) if (node[0] === 'World') delete node[1].festival;
+  const reopened = restore(old, World);
+  check(reopened.festival && festivalLeft(reopened, 1) === 0, 'a town saved before festivals opens without one');
+}
+
 finish('sim');
 
 section('Turning the map');

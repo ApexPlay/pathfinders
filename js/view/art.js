@@ -901,7 +901,7 @@ function drawPerson(ctx, x, y, s, t, mapWidth, detail) {
   const moving = s.isMoving();
   const phase = t * 11 + s.id * 1.7;
   const swing = moving ? Math.sin(phase) * 3 : 0;
-  const bob = moving ? Math.abs(Math.sin(phase)) * 1.3 : 0;
+  const bob = moving ? Math.abs(Math.sin(phase)) * 1.3 : party && s.player === viewer ? Math.abs(Math.sin(t * 6 + s.id)) * 2.2 : 0;
   // a soldier's coat is red by trade: blue's and green's stay their colour on their own screen
   const marching = s.home < 0 && (s.role === 'soldier' || s.role === 'archer'); // one of an army
   const bySide = s.player !== viewer || (marching && viewer !== 1);
@@ -1269,6 +1269,10 @@ export const STYLES = {
   stronghold: { hw: 30, h: 28, roof: 22, wall: [0.4, 0.4, 0.46], roofCol: [0.2, 0.3, 0.7], tex: 'stone' },
   archery_range: { hw: 25, h: 13, roof: 13, wall: [0.68, 0.54, 0.34], roofCol: [0.28, 0.44, 0.24], tex: 'plank' },
   watchtower: { hw: 13, h: 46, roof: 16, wall: [0.6, 0.43, 0.26], roofCol: [0.3, 0.44, 0.24], tex: 'log' },
+  bench: { hw: 12, h: 8, roof: 0, wall: [0.55, 0.38, 0.22], roofCol: [0.5, 0.35, 0.2], tex: 'plank', deco: 'bench' },
+  lamp_post: { hw: 9, h: 28, roof: 0, wall: [0.25, 0.22, 0.22], roofCol: [0.4, 0.3, 0.2], tex: 'stone', deco: 'lamp' },
+  flower_bed: { hw: 14, h: 5, roof: 0, wall: [0.4, 0.28, 0.16], roofCol: [0.5, 0.3, 0.3], tex: 'plank', deco: 'flowers' },
+  fountain: { hw: 18, h: 18, roof: 0, wall: [0.72, 0.72, 0.72], roofCol: [0.5, 0.6, 0.8], tex: 'stone', deco: 'fountain' },
   monument: { hw: 26, h: 52, roof: 28, wall: [0.9, 0.88, 0.82], roofCol: [0.86, 0.7, 0.24], tex: 'stone' },
   guard_tower: { hw: 15, h: 42, roof: 0, wall: [0.74, 0.72, 0.68], roofCol: [0.5, 0.5, 0.5], tex: 'stone' },
 };
@@ -1515,8 +1519,71 @@ function battlements(c, hw, hh, top, wall) {
   }
 }
 
+let party = false; // a festival is on for the viewer: bunting on the headquarters, people hopping
+export const setParty = (on) => { party = on; };
+
+/** The small pretty things you can put in a town. They have no walls, so they are drawn by hand. */
+function decoBody(c, kind) {
+  ellipse(c, 0, 1, 15, 6, 'rgba(10,22,12,0.28)');
+  const wood = css([0.58, 0.4, 0.22]), woodDark = css([0.38, 0.25, 0.14]), woodLight = css([0.72, 0.52, 0.3]);
+  if (kind === 'bench') {
+    line(c, -8, -1, -8, -6, woodDark, 2); line(c, 8, -4, 8, -9, woodDark, 2);
+    poly(c, [[-12, -6], [8, -10], [12, -8], [-8, -4]], woodLight);
+    poly(c, [[-12, -6], [8, -10], [8, -16], [-12, -12]], wood);
+    line(c, -12, -9, 8, -13, woodDark, 0.8);
+  } else if (kind === 'lamp') {
+    ellipse(c, 0, 0, 4, 2, css([0.3, 0.28, 0.28]));
+    line(c, 0, -1, 0, -26, css([0.2, 0.18, 0.18]), 2.2);
+    poly(c, [[-4, -26], [4, -26], [3, -34], [-3, -34]], 'rgb(255,214,120)');
+    poly(c, [[-5, -34], [5, -34], [0, -39]], css([0.2, 0.18, 0.18]));
+    softGlow(c, 0, -30, 14, 0.28);
+  } else if (kind === 'flowers') {
+    ellipse(c, 0, -1, 13, 6.5, css([0.34, 0.22, 0.12]));
+    ellipse(c, 0, -2, 11, 5, css([0.3, 0.2, 0.1]));
+    const cols = ['rgb(236,80,96)', 'rgb(250,210,70)', 'rgb(240,240,250)', 'rgb(170,110,230)', 'rgb(250,150,60)'];
+    for (let i = 0; i < 11; i++) {
+      const a = i * 2.4, r = 2 + (i % 4) * 2.2;
+      const fx = Math.cos(a) * r * 1.15, fy = -2 + Math.sin(a) * r * 0.55;
+      line(c, fx, fy, fx, fy - 3.5, 'rgb(60,130,60)', 0.9);
+      circle(c, fx, fy - 4, 1.9, cols[i % cols.length]);
+    }
+  } else {
+    // fountain: a round stone basin, water, a pillar and a small bowl
+    ellipse(c, 0, 1, 17, 8.5, css([0.62, 0.62, 0.6]));
+    ellipse(c, 0, -2, 17, 8.5, css([0.78, 0.78, 0.76]));
+    ellipse(c, 0, -2.6, 14, 6.8, css([0.36, 0.62, 0.84]));
+    rect(c, -2, -17, 4, 14, css([0.74, 0.74, 0.72]));
+    ellipse(c, 0, -17, 7, 3, css([0.8, 0.8, 0.78]));
+    ellipse(c, 0, -17.6, 5.6, 2.2, css([0.4, 0.66, 0.88]));
+  }
+}
+
+/** Spray rising from a fountain's top bowl and falling into the basin. */
+function drawSpray(ctx, x, y, t) {
+  for (let i = 0; i < 7; i++) {
+    const ph = (t * 1.6 + i / 7) % 1;
+    const dir = (i % 2 ? 1 : -1) * (0.4 + (i % 3) * 0.3);
+    circle(ctx, x + dir * ph * 11, y - 19 - Math.sin(ph * Math.PI) * 9 + ph * ph * 9, 1.1, 'rgba(210,235,255,0.85)');
+  }
+}
+
+/** A string of little flags across the front of a building while a festival is on. */
+function drawBunting(ctx, x, y, t, st) {
+  const colors = ['rgb(236,80,96)', 'rgb(250,210,70)', 'rgb(80,170,230)', 'rgb(120,200,100)'];
+  const x0 = x - st.hw * 0.95, x1 = x + st.hw * 0.95, yy = y - st.h * 0.55;
+  const sag = (k) => 5 * Math.sin(k * Math.PI);
+  const at = (k) => [x0 + (x1 - x0) * k, yy + (k - 0.5) * 6 + sag(k)];
+  for (let i = 0; i < 12; i++) {
+    const [ax, ay] = at(i / 12), [bx, by] = at((i + 1) / 12);
+    line(ctx, ax, ay, bx, by, 'rgba(60,40,30,0.8)', 0.8);
+    const wave = Math.sin(t * 3 + i) * 0.8;
+    poly(ctx, [[ax, ay], [bx, by], [(ax + bx) / 2 + wave, (ay + by) / 2 + 6]], colors[i % colors.length]);
+  }
+}
+
 function buildingBody(c, typeId, cast) {
   const st = styleOf(typeId);
+  if (st.deco) { decoBody(c, st.deco); return; }
   const hw = st.hw;
   const hh = hw / 2;
   const wall = st.wall;
@@ -1788,6 +1855,9 @@ export function drawBuilding(ctx, x, y, b, t, selected) {
       drawFlag(ctx, x + a.flag[0], y + a.flag[1] - 8, t, b.player, gust);
       softGlow(ctx, x, y - st.h - st.roof * 0.6, 26 + Math.sin(t * 2) * 3, 0.45);
       break;
+    case 'fountain':
+      drawSpray(ctx, x, y, t);
+      break;
     case 'stronghold':
       drawFlag(ctx, x + a.flag[0], y + a.flag[1], t, b.player, gust);
       drawSmoke(ctx, x + a.chimney[0], y + a.chimney[1], t, 0, gust);
@@ -1796,6 +1866,7 @@ export function drawBuilding(ctx, x, y, b, t, selected) {
       if (b.workTimer > 0) drawSmoke(ctx, x + a.chimney[0], y + a.chimney[1], t, b.id, gust);
       break;
     case 'headquarters':
+      if (party && b.player === viewer) drawBunting(ctx, x, y, t, st);
       drawFlag(ctx, x + a.flag[0], y + a.flag[1], t, b.player, gust);
       drawSmoke(ctx, x + a.chimney[0], y + a.chimney[1], t, 0, gust);
       break;

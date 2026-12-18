@@ -8,6 +8,7 @@ import { nextUpgrade, canUpgrade } from '../sim/upgrade.js';
 import { awayFrom, spareHorses } from '../sim/military.js';
 import { TICKS_PER_SECOND, SPARE_TOOL_TICKS } from '../sim/world.js';
 import { seasonInfo, weatherOf } from '../sim/seasons.js';
+import { FESTIVAL_COST, canFestival, festivalLeft, festivalLength } from '../sim/festival.js';
 import { buildIcon, goodIcon, pictureIcon } from './icons.js';
 
 const SPEEDS = [1, 2, 4];
@@ -21,7 +22,7 @@ const GROUPS = [
   ['Army', ['weaponsmith', 'barracks', 'guard_tower', 'archery_range', 'watchtower']],
   ['Magic', ['mage_hut', 'healer']],
   ['Transport', ['horse_stable', 'camel_stable', 'carriage_works']],
-  ['Town', ['house', 'storage', 'monument']],
+  ['Town', ['house', 'storage', 'monument', 'bench', 'lamp_post', 'flower_bed', 'fountain']],
 ];
 const STOCK_GROUPS = STORE_GROUPS;
 const ALWAYS_SHOWN = ['log', 'plank', 'stone', 'iron_tool', 'soldier'];
@@ -78,6 +79,7 @@ export class Hud {
       if (this.selected) this.tapDemolish(this.selected);
     });
     $('star').addEventListener('click', () => { if (this.selected) this.onCommand({ type: 'star', id: this.selected.id }); });
+    $('festival').addEventListener('click', () => this.onCommand({ type: 'festival' }));
     $('upgradebtn').addEventListener('click', () => { if (this.selected) this.onCommand({ type: 'upgrade', id: this.selected.id }); });
     $('pausebtn').addEventListener('click', () => { if (this.selected) this.onCommand({ type: 'pause', id: this.selected.id }); });
     $('enemy').addEventListener('click', () => onShowEnemy());
@@ -545,8 +547,26 @@ export class Hud {
       + `<div class="kinds">${rows || 'No buildings yet.'}</div>`;
   }
 
+  /** The Festival button: its cost when you could hold one, the time left while it is on, or why not. */
+  _festivalButton(w) {
+    const btn = $('festival');
+    const left = festivalLeft(w, this.me);
+    const err = canFestival(w, this.me);
+    const sec = Math.ceil(left / TICKS_PER_SECOND);
+    const text = left > 0 ? `Festival ${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, '0')}` : 'Festival';
+    if (btn.textContent !== text) btn.textContent = text;
+    btn.classList.toggle('on', left > 0);
+    btn.classList.toggle('dim', left === 0 && !!err);
+    const cost = Object.entries(FESTIVAL_COST).map(([g, n]) => `${n} ${goodName(g).toLowerCase()}`).join(' and ');
+    const minutes = Math.round(festivalLength(w, this.me) / TICKS_PER_SECOND / 6) / 10;
+    const tip = `Hold a festival for ${cost}: everyone works 20% faster for ${minutes} minutes (30 seconds more for each decoration).`;
+    const title = left > 0 ? 'The people are celebrating' : err ? `${tip} ${err}.` : tip;
+    if (btn.title !== title) btn.title = title;
+  }
+
   update(dt) {
     const w = this.world;
+    this._festivalButton(w);
     while (w.messages.length > 0) this.showMessage(w.messages.shift());
     if (this.messageLeft > 0) {
       this.messageLeft -= dt;
@@ -630,7 +650,7 @@ export class Hud {
   waitingKind(b) {
     if (b.player !== this.me || !b.constructed || b.demolished || b.razed || b.isStorage) return '';
     if (b.kind === 'military' || b.kind === 'watch') return b.workerId === -1 ? 'worker' : '';
-    if (b.workerId < -1 || b.kind === 'housing') return ''; // a House has no worker to wait for
+    if (b.workerId < -1 || b.kind === 'housing' || b.kind === 'decoration') return ''; // a House has no worker to wait for
     const text = this.workerStatus(b);
     if (text.startsWith('Needs a tool')) return 'tool';
     if (text.startsWith('Needs a') || text.startsWith('Waiting for a free')) return 'worker';
@@ -765,6 +785,7 @@ export class Hud {
     if (b.paused) return 'Paused. It takes nothing in and makes nothing. Tap Resume to start it again.';
     if (b.cutOff > this.world.tick) return "Carriers can't reach this. Clear a way to its door.";
     if (b.kind === 'housing') return `Room for ${b.def.housing} more settlers.`;
+    if (b.kind === 'decoration') return 'It makes the town prettier, and every festival you hold lasts 30 seconds longer.';
     if (b.workerId === -1 && b.noTool && b.needs === 'archer') return 'Needs a trained archer. Archers come from an Archery Range (2 planks + bread).';
     if (b.workerId === -1 && b.noTool && b.needs === 'soldier') return 'Needs a trained soldier. Soldiers come from a Barracks (sword + bread).';
     if (b.workerId === -1 && b.noTool) return `Needs a tool for the ${b.def.worker}. The headquarters is forging a spare; a Toolsmith (iron or copper, and planks) makes them faster.`;

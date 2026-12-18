@@ -22,6 +22,7 @@
 //   effect   - (on a convert building's recipe or definition) instead of making a good, it does
 //              something when the work is done: 'heal' mends wounded defenders within `radius`
 //   housing  - no worker; each finished one raises the settler cap by `housing`
+//   decoration - no worker; only prettier. Each finished one makes a festival last longer.
 //   monument - no worker; the player who finishes one wins the game (see MONUMENT_WIN in sim/world.js).
 //              `buildTicks` is how long it takes once every material is there (others take BUILD_TICKS)
 
@@ -50,6 +51,11 @@ export const BUILDINGS = {
   },
   storage: { name: 'Storage', kind: 'storage', cost: { plank: 3 }, capacity: 25 },
   house: { name: 'House', kind: 'housing', cost: { plank: 3, stone: 2 }, housing: 10 },
+  // Pretty things for the town. No worker. Each finished one makes a festival last longer (see sim/festival.js).
+  bench: { name: 'Bench', kind: 'decoration', cost: { plank: 1 } },
+  lamp_post: { name: 'Lamp Post', kind: 'decoration', cost: { plank: 1, stone: 1 } },
+  flower_bed: { name: 'Flower Bed', kind: 'decoration', cost: { plank: 1 } },
+  fountain: { name: 'Fountain', kind: 'decoration', cost: { stone: 4 } },
   fisher: {
     name: 'Fisher', kind: 'gather', cost: { plank: 2 }, worker: 'fisher',
     resource: 'fish', output: 'fish', radius: 7, workTicks: 45, restTicks: 10,

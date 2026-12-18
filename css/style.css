@@ -399,3 +399,5 @@ button.on { background: #3f7a3a; border-color: #7bd06f; }
 #end td + td { text-align: right; font-weight: 700; }
 #end .row { display: flex; gap: 10px; justify-content: center; }
 #mute { min-width: 74px; }
+#festival.on { background: #8a5a9e; border-color: #ffe9a8; }
+#festival.dim { opacity: 0.6; }

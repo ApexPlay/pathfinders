@@ -13,6 +13,7 @@ import { turnedWorld } from './turned.js';
 import { Paths } from './paths.js';
 import { Ground, DEEP_WATER } from './ground.js';
 import * as art from './art.js';
+import { festivalLeft } from '../sim/festival.js';
 import { sprite, stamp, setFar } from './sprites.js';
 import { petOf, petAt } from './looks.js';
 import { drawDaylight } from './daylight.js';
@@ -158,6 +159,7 @@ export class Renderer {
     this._drawCursor(ctx, ui);
     this._drawOrdered(ctx);
 
+    art.setParty(festivalLeft(world, world.viewer) > 0);
     const items = [];
     // trees and stones shudder as the blows land
     const struck = new Set();

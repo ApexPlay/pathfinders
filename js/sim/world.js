@@ -24,6 +24,7 @@ import { sitePriority } from './priority.js';
 import { Wear, FAINT } from './wear.js';
 import { demolish, claimsLand, cancelDeliveries, releaseWorker, returnTool, claimOrder, returnCarried } from './demolish.js';
 import { upgrade } from './upgrade.js';
+import { newFestival, startFestival, festivalLeft, FESTIVAL_PACE } from './festival.js';
 import { updateEnemyTown } from './enemy.js';
 import { newTally, updateTally } from './tally.js';
 import { cropGrowth, announceSeasons } from './seasons.js';
@@ -100,6 +101,7 @@ export class World {
     this.hqIds = [-1, -1, -1, -1]; // headquarters of each player (1 = you, 2 = the enemy, 3 = your ally)
     this.enemy = null;          // set by placeEnemy: { hqId, raids, nextRaid, nextBuild }
     this.result = '';           // '', 'won' or 'lost'
+    this.festival = newFestival(); // when each player's festival ends, and when they may hold the next
     this.resultReason = '';     // how it ended in peace: '', 'monument' or 'population'
     this.fieldTimers = new Map(); // cell -> ticks until the crop is ripe
     this.plantTimers = new Map(); // cell -> ticks until a picked wild plant is ripe again
@@ -311,7 +313,8 @@ export class World {
 
   /** How long `ticks` of work takes this settler with the tool in hand. */
   workTime(s, ticks) {
-    return Math.round(ticks * (s?.tool === 'copper_tool' ? COPPER_TOOL_TIME : 1));
+    const party = s && festivalLeft(this, s.player) > 0 ? FESTIVAL_PACE : 1; // a festival makes everyone brisk
+    return Math.round(ticks * (s?.tool === 'copper_tool' ? COPPER_TOOL_TIME : 1) * party);
   }
 
   dist2(a, b) {
@@ -391,6 +394,7 @@ export class World {
       else if (c.type === 'reinforce') err = reinforce(this, c.id, player);
       else if (c.type === 'pause') err = this.setPaused(c.id, player);
       else if (c.type === 'upgrade') err = upgrade(this, c.id, player);
+      else if (c.type === 'festival') err = startFestival(this, player);
       else if (c.type === 'star') err = this.toggleStar(c.id, player);
       else if (c.type === 'storefilter') err = this.setStoreFilter(c.id, c.group, !!c.on, player);
       if (err) this.say(player, err);
