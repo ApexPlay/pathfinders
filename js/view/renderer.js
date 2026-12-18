@@ -13,6 +13,7 @@ import { Paths } from './paths.js';
 import { Ground, DEEP_WATER } from './ground.js';
 import * as art from './art.js';
 import { sprite, stamp, setFar } from './sprites.js';
+import { petOf, petAt } from './looks.js';
 import { drawDaylight } from './daylight.js';
 
 const BORDER_C = [0.86, 0.18, 0.14];
@@ -23,7 +24,7 @@ export const BACKGROUND = art.css(DEEP_WATER);
 const TREE = 0;
 const ROCK = 1;
 const BUILDING = 2;
-const SETTLER = 3, PLANT = 4, DECOR = 5, DEER = 9;
+const SETTLER = 3, PLANT = 4, DECOR = 5, DEER = 9, PET = 10;
 
 /** A carved boundary stone with a band of the owner's colour. */
 function postBody(c, color = BORDER_C) {
@@ -179,6 +180,13 @@ export class Renderer {
       const p = toWorld(b.x, b.y);
       if (p.x < view.x0 || p.x > view.x1 || p.y < view.y0 || p.y > view.y1) continue;
       items.push([b.x + b.y + 0.2, BUILDING, b, p.x, p.y]);
+      if (!far && b.constructed && b.def.kind === 'housing') {
+        const pet = petOf(b); // a dog or cat that lives there, drawn only
+        if (pet) {
+          const at = petAt(pet, time);
+          items.push([b.x + b.y + 0.9, PET, { pet, at }, p.x + at.x, p.y + at.y]);
+        }
+      }
     }
     for (const st of world.settlers) {
       if (st.state === S.INSIDE || st.retired) continue;
@@ -218,6 +226,9 @@ export class Renderer {
           art.drawGrazingAnimal(ctx, 0, 0, it[2], time, far);
           ctx.restore();
           break;
+        case PET:
+          art.drawPet(ctx, it[3], it[4], it[2].pet, it[2].at, time);
+          break;
         case BUILDING:
           art.drawBuilding(ctx, it[3], it[4], it[2], time, it[2].id === ui.selectedId);
           if (ui.marked.has(it[2].id)) markForDemolition(ctx, it[3], it[4]);
@@ -228,7 +239,7 @@ export class Renderer {
           ctx.save();
           ctx.translate(it[3], it[4]);
           ctx.scale(PEOPLE, PEOPLE);
-          art.drawSettler(ctx, 0, 0, it[2], time, map.width);
+          art.drawSettler(ctx, 0, 0, it[2], time, map.width, !far);
           ctx.restore();
       }
     }

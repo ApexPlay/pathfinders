@@ -1,5 +1,7 @@
 // Details of the tree, rock, seam or other resource under the pointer.
+import { describeSettler } from '../view/looks.js';
 import { BUILDINGS } from '../data.js';
+import { S } from '../sim/settler.js';
 import { APPLE, BERRY, PUMPKIN, MELON, COAL, IRON, COPPER, GOLD, MOUNTAIN, TREE_LOGS, ROCK_STONE } from '../sim/map.js';
 
 const SEAMS = { [COAL]: 'Coal seam', [IRON]: 'Iron seam', [COPPER]: 'Copper seam', [GOLD]: 'Gold seam' };
@@ -25,6 +27,18 @@ export function describeCell(world, i) {
   return null;
 }
 
+/** The settler standing on, or just in front of, the cell under the pointer. */
+function settlerAt(world, x, y) {
+  const m = world.map;
+  for (const s of world.settlers) {
+    if (s.retired || s.state === S.INSIDE) continue;
+    const cx = s.cell % m.width;
+    const cy = (s.cell / m.width) | 0;
+    if ((cx === x && cy === y) || (cx === x + 1 && cy === y + 1)) return describeSettler(s);
+  }
+  return null;
+}
+
 /** A small card that follows the mouse, or stays where a finger tapped. */
 export class Inspect {
   constructor(canvas) {
@@ -43,7 +57,8 @@ export class Inspect {
     const m = world.map;
     let info = null;
     if (!off && c && m.inBounds(c.x, c.y) && ui.buildMode !== 'demolish') {
-      info = describeCell(world, m.idx(c.x, c.y));
+      info = settlerAt(world, c.x, c.y);
+      if (!info) info = describeCell(world, m.idx(c.x, c.y));
       // a tree stands taller than its cell, so the pointer on its crown is a cell further back
       const base = m.inBounds(c.x + 1, c.y + 1) ? m.idx(c.x + 1, c.y + 1) : -1;
       if (!info && base >= 0 && m.trees[base]) info = describeCell(world, base);

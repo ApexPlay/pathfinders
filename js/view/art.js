@@ -5,6 +5,7 @@
 // comes from this file, so it can later be swapped for image files.
 import { gustAt } from './wind.js';
 import { S } from '../sim/settler.js';
+import { looksOf, DIRTY_TRADES } from './looks.js';
 import { diamond } from './iso.js';
 import { sprite, stamp } from './sprites.js';
 import { APPLE, BERRY, MELON, WHEAT, FLOWERS, MUSHROOMS, REEDS, LILY } from '../sim/map.js';
@@ -809,6 +810,35 @@ export function drawCow(c, x, y, way) {
   circle(c, x + 11 * way, y - 13, 0.8, '#201008');
 }
 
+/** A small dog or cat near its house, for show only. `p` is where it is (see petAt). */
+const PET_COATS = [[0.78, 0.6, 0.38], [0.3, 0.22, 0.16], [0.9, 0.88, 0.82], [0.6, 0.42, 0.26]];
+export function drawPet(ctx, x, y, pet, p, t) {
+  const coat = css(PET_COATS[pet.tone]);
+  const dark = css(darken(PET_COATS[pet.tone], 0.3));
+  const w = p.way;
+  const step = p.rest ? 0 : Math.sin(t * 12 + pet.seed) * 1.2;
+  ellipse(ctx, x, y + 0.6, 4.6, 1.5, 'rgba(0,0,0,0.25)');
+  if (p.rest) { // sitting
+    ellipse(ctx, x, y - 2.2, 2.6, 2.6, coat);
+    circle(ctx, x + 1.6 * w, y - 5.2, 1.7, coat);
+    if (pet.kind === 'dog') ellipse(ctx, x + 2.6 * w, y - 5.6, 0.9, 1.6, dark); else poly(ctx, [[x + 0.8 * w, y - 6.4], [x + 1.2 * w, y - 8], [x + 2 * w, y - 6.6]], coat);
+    line(ctx, x - 2.4 * w, y - 0.6, x - 5 * w, y - 1.4, dark, 0.9);
+    return;
+  }
+  line(ctx, x - 2 * w, y - 2, x - 2 * w + step, y, dark, 0.9);
+  line(ctx, x + 2 * w, y - 2, x + 2 * w - step, y, dark, 0.9);
+  ellipse(ctx, x, y - 2.8, 3.6, 1.8, coat);
+  circle(ctx, x + 3.4 * w, y - 4, 1.6, coat);
+  if (pet.kind === 'dog') {
+    ellipse(ctx, x + 3.6 * w, y - 5.2, 0.8, 1.5, dark);
+    ellipse(ctx, x + 5 * w, y - 3.6, 1, 0.7, dark);
+    line(ctx, x - 3.4 * w, y - 3.4, x - 5.4 * w, y - 5.2 + Math.sin(t * 14) * 0.8, coat, 0.9);
+  } else {
+    poly(ctx, [[x + 2.4 * w, y - 5], [x + 2.8 * w, y - 6.6], [x + 3.6 * w, y - 5.2]], coat);
+    line(ctx, x - 3.4 * w, y - 3.2, x - 5.6 * w, y - 6.6, coat, 0.9); // tail up
+  }
+}
+
 // --- Settlers ---------------------------------------------------------------------
 const SIDE_COLORS = { 1: [0.72, 0.16, 0.14], 2: [0.22, 0.32, 0.76], 3: [0.2, 0.56, 0.24] };
 const FLAG_COLORS = { 1: [0.86, 0.2, 0.15], 2: [0.2, 0.32, 0.86], 3: [0.22, 0.66, 0.26] };
@@ -844,17 +874,30 @@ export const ROLE_COLORS = {
   toolsmith: [0.2, 0.42, 0.55],
 };
 const roleColor = (role) => ROLE_COLORS[role] || ROLE_COLORS.carrier;
-const SKIN = css([0.94, 0.77, 0.6]);
+export { looksOf } from './looks.js';
 
-const HAIR = [[0.2, 0.13, 0.08], [0.42, 0.26, 0.12], [0.86, 0.7, 0.34], [0.12, 0.1, 0.1], [0.66, 0.28, 0.12]];
-
-/** Settlers are men and women; which is fixed by their id, so each one keeps the same look. */
-export function looksOf(id) {
-  const h = Math.imul(id + 1, 2654435761) >>> 0;
-  return { woman: ((h >>> 12) & 1) === 1, hair: HAIR[(h >>> 16) % HAIR.length], beard: ((h >>> 20) % 5) < 2 };
+/** How grimy each settler has got: they pick up soot while working and slowly wash it off. */
+const grime = new Map();
+function grimeOf(s, t, dirtyTrade) {
+  let g = grime.get(s.id);
+  if (!g) grime.set(s.id, (g = { v: 0, t }));
+  const dt = Math.min(1, Math.max(0, t - g.t));
+  g.t = t;
+  g.v = Math.min(1, Math.max(0, g.v + (s.state === S.WORKING ? dt * (dirtyTrade ? 0.04 : 0.012) : -dt * 0.004)));
+  return g.v;
 }
 
-export function drawSettler(ctx, x, y, s, t, mapWidth) {
+export function drawSettler(ctx, x, y, s, t, mapWidth, detail = true) {
+  const size = looksOf(s.id, s.role).size;
+  if (size === 1) return drawPerson(ctx, x, y, s, t, mapWidth, detail);
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.scale(size, size);
+  drawPerson(ctx, 0, 0, s, t, mapWidth, detail);
+  ctx.restore();
+}
+
+function drawPerson(ctx, x, y, s, t, mapWidth, detail) {
   const moving = s.isMoving();
   const phase = t * 11 + s.id * 1.7;
   const swing = moving ? Math.sin(phase) * 3 : 0;
@@ -893,16 +936,32 @@ export function drawSettler(ctx, x, y, s, t, mapWidth) {
     line(ctx, x + 2, y - 7 - bob, x + 2 - swing, y, pants, 2.8);
   }
   const bodyY = y - 12.5 - bob;
-  const look = looksOf(s.id);
+  const look = looksOf(s.id, s.role);
   const standing = !driving && !ride;
+  const bw = look.build === 0 ? 0.88 : look.build === 2 ? 1.16 : 1; // slim or stocky
+  const elder = look.age === 2;
+  const skin = css(look.skin);
+  const skinShade = css(darken(look.skin, 0.08));
+  const tunic = look.shade ? [col[0] + look.shade, col[1] + look.shade, col[2] + look.shade] : col;
+  const dirty = detail ? grimeOf(s, t, DIRTY_TRADES.has(s.role)) : 0;
   // a dark rim so people stand out from the ground
-  ellipse(ctx, x, bodyY, 6, 7.6, INK);
+  ellipse(ctx, x, bodyY, 6 * bw, 7.6, INK);
   circle(ctx, x, y - 21.5 - bob, 5, INK);
   // arms swing opposite to the legs
-  line(ctx, x - 4, bodyY - 2, x - 5 - swing * 0.5, bodyY + 3, css(darken(col, 0.2)), 2.2);
-  ellipse(ctx, x, bodyY, 4.8, 6.4, css(darken(col, 0.18)));
-  ellipse(ctx, x - 0.6, bodyY - 0.4, 4.1, 5.9, css(col));
-  rect(ctx, x - 4.2, bodyY + 1.6, 8.4, 1.3, css([0.3, 0.2, 0.12]));
+  line(ctx, x - 4 * bw, bodyY - 2, x - 5 * bw - swing * 0.5, bodyY + 3, css(darken(tunic, 0.2)), 2.2);
+  ellipse(ctx, x, bodyY, 4.8 * bw, 6.4, css(darken(tunic, 0.18)));
+  ellipse(ctx, x - 0.6, bodyY - 0.4, 4.1 * bw, 5.9, css(tunic));
+  rect(ctx, x - 4.2 * bw, bodyY + 1.6, 8.4 * bw, 1.3, css(look.trim));
+  if (detail && s.role !== 'weaponsmith') {
+    if (look.outfit === 1) poly(ctx, [[x - 3 * bw, bodyY - 4], [x - 0.4, bodyY - 5], [x - 0.4, bodyY + 1.6], [x - 3.4 * bw, bodyY + 1.6]], css(darken(tunic, 0.22)));
+    else if (look.outfit === 2) rect(ctx, x - 4 * bw, bodyY - 2.4, 8 * bw, 1, css(lighten(tunic, 0.35)));
+    else if (look.outfit === 3) rect(ctx, x + 0.6, bodyY - 0.6, 2.4, 2.2, css(mix(tunic, [0.7, 0.6, 0.4], 0.5)));
+  }
+  if (detail && dirty > 0.05) {
+    // soot and dust on the front of the tunic, thicker the longer they have worked
+    ellipse(ctx, x + 0.4, bodyY + 3.2, 3.6 * bw, 2.4, `rgba(30,24,20,${(dirty * 0.5).toFixed(2)})`);
+    circle(ctx, x - 1.8, bodyY - 1.4, 1.1 + dirty, `rgba(30,24,20,${(dirty * 0.4).toFixed(2)})`);
+  }
   if (s.role === 'weaponsmith') {
     // a leather apron over the charcoal tunic
     poly(ctx, [[x - 3.6, bodyY - 3], [x + 3.6, bodyY - 3], [x + 4.4, bodyY + 5.4], [x - 4.4, bodyY + 5.4]], css([0.6, 0.4, 0.2]));
@@ -910,29 +969,64 @@ export function drawSettler(ctx, x, y, s, t, mapWidth) {
   }
   if (look.woman && standing) {
     // a skirt in the tunic's colour, swaying as she walks
-    poly(ctx, [[x - 4.4, bodyY + 2.6], [x + 4.4, bodyY + 2.6], [x + 6.2 + swing * 0.35, y - 2.4], [x - 6.2 + swing * 0.35, y - 2.4]], css(darken(col, 0.1)));
-    line(ctx, x - 6.2 + swing * 0.35, y - 2.4, x + 6.2 + swing * 0.35, y - 2.4, css(darken(col, 0.3)), 1);
+    poly(ctx, [[x - 4.4, bodyY + 2.6], [x + 4.4, bodyY + 2.6], [x + 6.2 + swing * 0.35, y - 2.4], [x - 6.2 + swing * 0.35, y - 2.4]], css(darken(tunic, 0.1)));
+    line(ctx, x - 6.2 + swing * 0.35, y - 2.4, x + 6.2 + swing * 0.35, y - 2.4, css(darken(tunic, 0.3)), 1);
   }
-  line(ctx, x + 4, bodyY - 2, x + 5 + swing * 0.5, bodyY + 3, css(darken(col, 0.05)), 2.2);
-  const headY = y - 21.5 - bob;
+  line(ctx, x + 4 * bw, bodyY - 2, x + 5 * bw + swing * 0.5, bodyY + 3, css(darken(tunic, 0.05)), 2.2);
+  if (detail) { // bare hands
+    circle(ctx, x - 5 * bw - swing * 0.5, bodyY + 3.2, 1.1, skin);
+    circle(ctx, x + 5 * bw + swing * 0.5, bodyY + 3.2, 1.1, skin);
+  }
+  if (elder && standing && !s.held().length && s.state !== S.WORKING && s.role !== 'soldier') {
+    // a walking stick
+    line(ctx, x + 6 * bw + swing * 0.5, bodyY + 3, x + 7 * bw + swing * 0.3, y, 'rgb(110,76,42)', 1.3);
+  }
+  const lean = elder ? 1.1 : 0; // elders stoop a little
+  const headY = y - 21.5 - bob + (elder ? 1 : 0);
+  const hx = x + lean;
   const hair = css(look.hair);
-  if (look.woman) ellipse(ctx, x, headY + 2.6, 4.7, 6.2, hair); // long hair behind the head
-  circle(ctx, x, headY, 3.9, SKIN);
-  circle(ctx, x + 1.2, headY + 0.6, 3.2, css([0.88, 0.7, 0.54]));
-  circle(ctx, x - 0.4, headY - 0.2, 3.4, SKIN);
+  if (look.woman && look.style === 0) ellipse(ctx, hx, headY + 2.6, 4.7, 6.2, hair); // long hair behind the head
+  if (look.woman && look.style === 2) line(ctx, hx - 3, headY + 1, hx - 4.6, headY + 8, hair, 2); // a plait
+  circle(ctx, hx, headY, 3.9, skin);
+  circle(ctx, hx + 1.2, headY + 0.6, 3.2, skinShade);
+  circle(ctx, hx - 0.4, headY - 0.2, 3.4, skin);
   if (look.woman) {
-    ellipse(ctx, x - 0.2, headY - 2.4, 4, 1.9, hair); // fringe
-    line(ctx, x - 3.8, headY - 1.4, x - 4.2, headY + 4.6, hair, 1.8);
-    line(ctx, x + 3.8, headY - 1.4, x + 4.2, headY + 4.6, hair, 1.8);
+    ellipse(ctx, hx - 0.2, headY - 2.4, 4, 1.9, hair); // fringe
+    if (look.style === 0) {
+      line(ctx, hx - 3.8, headY - 1.4, hx - 4.2, headY + 4.6, hair, 1.8);
+      line(ctx, hx + 3.8, headY - 1.4, hx + 4.2, headY + 4.6, hair, 1.8);
+    } else if (look.style === 1) circle(ctx, hx - 2.8, headY - 4.4, 1.9, hair); // a bun
+    else if (look.style === 3) ellipse(ctx, hx, headY + 0.6, 4.4, 3.4, hair);
+    else line(ctx, hx + 3.8, headY - 1.4, hx + 4.2, headY + 3, hair, 1.6);
   } else {
-    ellipse(ctx, x - 0.2, headY - 2.6, 3.9, 1.7, hair); // short hair
-    if (look.beard) ellipse(ctx, x, headY + 2.8, 2.9, 1.9, hair);
+    if (look.style !== 2 || elder) ellipse(ctx, hx - 0.2, headY - 2.6, 3.9, look.style === 1 ? 2.3 : 1.7, hair); // short hair
+    if (look.style === 1) line(ctx, hx - 3.6, headY - 1.4, hx - 3.8, headY + 1.4, hair, 1.4);
+    if (look.beard) ellipse(ctx, hx, headY + 2.8, 2.9, 1.9, hair);
   }
-  drawHat(ctx, x, headY, s.role);
+  if (detail) {
+    // eyes, and a mouth that shows the mood
+    const ex = look.age === 0 ? 1.5 : 1.3;
+    circle(ctx, hx - ex + 1, headY + 0.2, 0.55, '#1c120c');
+    circle(ctx, hx + ex + 1, headY + 0.2, 0.55, '#1c120c');
+    const my = headY + 2.1;
+    if (look.mood === 'cheerful' && s.state !== S.WORKING) {
+      ctx.strokeStyle = '#5a2a22'; ctx.lineWidth = 0.6; ctx.beginPath(); ctx.arc(hx + 1, my - 0.6, 1.1, 0.2, Math.PI - 0.2); ctx.stroke();
+    } else if (look.mood === 'tired' || dirty > 0.6) {
+      line(ctx, hx + 0.1, my + 0.4, hx + 1.9, my + 0.4, '#5a2a22', 0.6);
+      line(ctx, hx - ex + 0.4, headY - 0.7, hx - ex + 1.8, headY - 0.3, 'rgba(60,40,30,0.7)', 0.5); // heavy lids
+      line(ctx, hx + ex + 0.4, headY - 0.3, hx + ex + 1.8, headY - 0.7, 'rgba(60,40,30,0.7)', 0.5);
+    } else line(ctx, hx + 0.2, my, hx + 1.8, my, '#5a2a22', 0.55);
+    if (dirty > 0.25) circle(ctx, hx - 1.6, headY + 1.6, 0.9 + dirty * 0.5, `rgba(40,30,24,${(dirty * 0.5).toFixed(2)})`); // a sooty cheek
+  }
+  drawHat(ctx, hx, headY, s.role);
   // a mounted soldier is a knight, with a plume on the helmet
   if (ride && s.role === 'soldier') poly(ctx, [[x - 1, headY - 6], [x - 7 * way, headY - 13], [x + 2, headY - 8]], 'rgb(232,188,62)');
   if (s.state === S.WORKING) drawTool(ctx, x, bodyY, s.role, t, s.id);
   if (s.role === 'archer') drawBow(ctx, x, bodyY);
+  if (detail && s.role === 'soldier' && look.rank > 0) {
+    // chevrons on the sleeve, one to three by rank
+    for (let k = 0; k < look.rank; k++) poly(ctx, [[x - 4.6, bodyY - 3.2 + k * 1.7], [x - 2.4, bodyY - 2.2 + k * 1.7], [x - 0.2, bodyY - 3.2 + k * 1.7], [x - 0.2, bodyY - 2.4 + k * 1.7], [x - 2.4, bodyY - 1.4 + k * 1.7], [x - 4.6, bodyY - 2.4 + k * 1.7]], 'rgb(238,200,70)');
+  }
   if (s.role === 'soldier') drawSword(ctx, x, bodyY, s.state === S.FIGHTING || s.state === S.SKIRMISH, t + s.id);
   // a load is stacked side by side, then on top
   if (!driving) s.held().forEach((good, k, all) => {
