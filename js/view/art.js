@@ -5,7 +5,7 @@
 // comes from this file, so it can later be swapped for image files.
 import { gustAt } from './wind.js';
 import { S } from '../sim/settler.js';
-import { diamond } from './iso.js';
+import { diamond, toWorld } from './iso.js';
 import { sprite, stamp } from './sprites.js';
 import { APPLE, BERRY, MELON, WHEAT, FLOWERS, MUSHROOMS, REEDS, LILY } from '../sim/map.js';
 
@@ -951,7 +951,7 @@ export function drawSettler(ctx, x, y, s, t, mapWidth) {
 function facing(s, mapWidth) {
   const [ax, ay] = s.visual(0, mapWidth);
   const [bx, by] = s.visual(1, mapWidth);
-  return (bx - ax) - (by - ay) < 0 ? -1 : 1;
+  return toWorld(bx, by).x - toWorld(ax, ay).x < 0 ? -1 : 1; // on screen, so the turn of the map counts
 }
 
 function drawSword(ctx, x, bodyY, fighting, t) {

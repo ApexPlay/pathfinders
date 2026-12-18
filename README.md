@@ -125,6 +125,7 @@ all), then everything else, oldest first.
 |---|---|---|
 | Move the map | Drag with one finger | Drag, or two-finger scroll on a trackpad |
 | Zoom | Pinch | Mouse wheel or trackpad pinch |
+| Turn the map | The ↺ ↻ buttons under the minimap | Q and E |
 | Place a building | Tap its button, then tap the map | Click the button, then click the map |
 | See what a button is and costs | Tap it, or press and hold it | Hover over it |
 | Change build group | Tap a tab; tap it again to close | Click a tab |
@@ -208,6 +209,7 @@ js/
     paths.js            draws the worn dirt trails
     art.js              every picture in the game, drawn in code
     camera.js           pan, zoom, tap (touch, mouse and trackpad)
+    turned.js           a quarter-turned copy of what the ground and trails read
     iso.js              grid <-> isometric screen math
   net/link.js           the connection between two players, through a public relay
   net/mqtt.js           the little of MQTT the relay needs
