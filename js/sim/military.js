@@ -460,7 +460,7 @@ function shoot(world) {
 // --- Sorties ----------------------------------------------------------------------
 const INCOMING = [S.ATTACKING, S.FIGHTING, S.SHOOTING, S.SKIRMISH];
 /** An enemy soldier on the attack (not one of another tower's defenders, nor one going home). */
-const isIntruder = (world, s, player) => isTroopOut(s) && world.foes(s.player, player) && s.post < 0 && INCOMING.includes(s.state);
+const isIntruder = (world, s, player) => isTroopOut(s) && !s.boat && world.foes(s.player, player) && s.post < 0 && INCOMING.includes(s.state);
 
 function sendSorties(world) {
   for (const b of world.buildings) {
