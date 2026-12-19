@@ -220,17 +220,38 @@ export class Renderer {
       if (p.x < view.x0 - 40 || p.x > view.x1 + 40 || p.y < view.y0 - 60 || p.y > view.y1 + 40) continue;
       items.push([1e9, PING, g, p.x, p.y]);
     }
+    const cellCount = new Map();
+    const cellIndex = new Map();
+    for (const st of world.settlers) {
+      if (st.state === S.INSIDE || st.retired || st.isMoving() || st.state === S.WORKING) continue;
+      const c = st.fromCell;
+      cellIndex.set(st.id, cellCount.get(c) || 0);
+      cellCount.set(c, (cellCount.get(c) || 0) + 1);
+    }
     for (const st of world.settlers) {
       if (st.state === S.INSIDE || st.retired) continue;
       const [vx, vy] = st.visual(alpha, W);
       const p = toWorld(vx, vy);
-      let px = p.x + (((st.id * 7) % 9) - 4) * 2;
-      let py = p.y + (((st.id * 5) % 7) - 3) * 1.2;
-      // someone at work stands beside what they are working on, facing it, and in front of its neighbours
+      let ox = (((st.id * 7) % 9) - 4) * 1.4;
+      let oy = (((st.id * 5) % 7) - 3) * 0.9;
       const working = st.state === S.WORKING;
-      if (working) { px = p.x - 12; py = p.y + 5; }
+      if (working) {
+        ox = -12;
+        oy = 5;
+      } else if (!st.isMoving()) {
+        const total = cellCount.get(st.fromCell) || 1;
+        if (total > 1) {
+          const idx = cellIndex.get(st.id) || 0;
+          const angle = idx * 2.399963 + (st.fromCell % 7) * 0.5;
+          const radius = Math.sqrt((idx + 0.5) / total) * Math.min(26, 9 + total * 2.2);
+          ox = Math.cos(angle) * radius;
+          oy = Math.sin(angle) * radius * 0.52;
+        }
+      }
+      const px = p.x + ox;
+      const py = p.y + oy;
       if (px < view.x0 || px > view.x1 || py < view.y0 || py > view.y1) continue;
-      items.push([depth(vx, vy) + (working ? 1.3 : 0.3), SETTLER, st, px, py]);
+      items.push([depth(vx, vy) + (working ? 1.3 : 0.3 + oy * 0.01), SETTLER, st, px, py]);
       if (working) chips.push([px + 12, py - 3, st]);
     }
     items.sort((a, b) => a[0] - b[0]);
