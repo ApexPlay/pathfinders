@@ -26,8 +26,12 @@ export function setupFog(w, on) {
   w.exploredVersion = 0;
   w.scouts = [];
   if (!on) return;
-  const shared = new Uint8Array(n);
-  for (const p of w.humans) w.explored[p] = w.coop ? shared : new Uint8Array(n);
+  const seen = new Map(); // allies share one array
+  for (const p of w.humans) {
+    const key = w.party ? w.teamOf(p) : w.coop ? 'coop' : p;
+    if (!seen.has(key)) seen.set(key, new Uint8Array(n));
+    w.explored[p] = seen.get(key);
+  }
   updateFog(w, true);
 }
 

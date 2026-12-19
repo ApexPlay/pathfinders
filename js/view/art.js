@@ -1150,10 +1150,10 @@ function drawPetAt(ctx, x, y, pet, p, t) {
 }
 
 // --- Settlers ---------------------------------------------------------------------
-const SIDE_COLORS = { 1: [0.72, 0.16, 0.14], 2: [0.22, 0.32, 0.76], 3: [0.2, 0.56, 0.24] };
+const SIDE_COLORS = { 1: [0.72, 0.16, 0.14], 2: [0.22, 0.32, 0.76], 3: [0.2, 0.56, 0.24], 4: [0.8, 0.58, 0.08] };
 let townFlag = null; // { rgb, emblem, name }: how the viewer's own town is dressed (see ui/town.js)
 export const setTownFlag = (f) => { townFlag = f; };
-const FLAG_COLORS = { 1: [0.86, 0.2, 0.15], 2: [0.2, 0.32, 0.86], 3: [0.22, 0.66, 0.26] };
+const FLAG_COLORS = { 1: [0.86, 0.2, 0.15], 2: [0.2, 0.32, 0.86], 3: [0.22, 0.66, 0.26], 4: [0.94, 0.7, 0.1] };
 let viewer = 1; // whose screen this is: their settlers are coloured by trade, the others by side
 export const setViewer = (player) => { viewer = player; };
 export const ROLE_COLORS = {

@@ -102,8 +102,9 @@ const hud = new Hud({
   },
   onCommand(c) { order(c); },
   onShowEnemy() {
-    // the computer, or in a game against a friend, the friend
-    const e = world.hq(world.foes(world.viewer, 2) ? 2 : 1);
+    // the computer, or in a game against a friend, the friend; with several foes, each tap goes to the next
+    const foes = world.players.filter((p) => world.foes(world.viewer, p) && !world.out[p] && world.hq(p));
+    const e = world.hq(foes.length ? foes[(world.enemyTap = (world.enemyTap || 0) + 1) % foes.length] : world.viewer);
     if (view.centerOnCell) view.centerOnCell(e.x, e.y);
     ui.selectedId = e.id;
     hud.select(e);

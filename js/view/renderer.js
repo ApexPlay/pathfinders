@@ -360,7 +360,7 @@ export class Renderer {
   _drawTraders(ctx, time) {
     const w = this.world;
     for (const v of (w.rescue && w.rescue.visits) || []) {
-      if (v.player !== w.viewer && !(w.coop && w.humans.includes(v.player))) continue;
+      if (v.player !== w.viewer && !(w.allyOf(w.viewer) === v.player && w.humans.includes(v.player))) continue;
       const hq = w.hq(v.player);
       const p = toWorld(hq.x + 3, hq.y + 2);
       art.drawTrader(ctx, p.x, p.y, time, v.good);
@@ -371,7 +371,7 @@ export class Renderer {
   _drawScouts(ctx) {
     const W = this.world.map.width;
     for (const s of this.world.scouts || []) {
-      if (s.player !== this.world.viewer && !(this.world.coop && this.world.humans.includes(s.player))) continue;
+      if (s.player !== this.world.viewer && !(this.world.allyOf(this.world.viewer) === s.player && this.world.humans.includes(s.player))) continue;
       const at = toWorld(s.cell % W, (s.cell / W) | 0);
       ctx.save();
       ctx.translate(at.x, at.y);

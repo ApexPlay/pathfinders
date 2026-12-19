@@ -16,6 +16,7 @@ import { FESTIVAL_COST, canFestival, festivalLeft, festivalLength } from '../sim
 import { buildIcon, goodIcon, pictureIcon } from './icons.js';
 import { roleSummary, placeNote } from './tips.js';
 import { Help } from './help.js';
+import { didWin } from './names.js';
 
 const SPEEDS = [1, 2, 4];
 const ALL_OF_THEM = 999;
@@ -633,7 +634,7 @@ export class Hud {
     const me = this.me;
     const foes = w.buildings.filter((b) => !b.demolished && b.player && w.foes(b.player, me));
     if (text.includes('pushed its border')) return foes.filter((b) => b.kind === 'military').pop() || null;
-    if (text.includes('fortifying')) return w.hq(2);
+    if (text.includes('fortifying')) return w.hq(w.aiPlayers.find((p) => w.foes(p, me)) || 2);
     if (text.includes('spare tool')) return w.hq(me);
     if (text.includes('marching on')) {
       const army = w.settlers.filter((s) => !s.retired && (s.state === S.ATTACKING || s.state === S.SHOOTING) && w.foes(s.player, me));
@@ -830,10 +831,12 @@ export class Hud {
       this.resultShown = ending;
       const el = $('result');
       // `result` is told from player 1's side, and an ally is on player 1's
-      const won = (w.result === 'won') === (w.teamOf(this.me) === 1);
-      if (!w.result) el.textContent = 'Your headquarters has fallen. Watch your ally fight on.';
+      const won = didWin(w, this.me);
+      if (!w.result && w.party) el.textContent = 'Your town has fallen. Watch the others fight on.';
+      else if (!w.result) el.textContent = 'Your headquarters has fallen. Watch your ally fight on.';
       else if (w.resultReason === 'monument') el.textContent = won ? 'Victory! A Monument stands finished: your people will be remembered.' : 'Defeat. Your rivals finished their Monument first.';
       else if (w.resultReason === 'population') el.textContent = won ? 'Victory! Your town has grown to 200 settlers.' : 'Defeat. Your rivals grew a town of 200 settlers.';
+      else if (w.party) el.textContent = won ? (w.allyOf(this.me) ? 'Victory! Your team is the last one standing.' : 'Victory! Your town is the last one standing.') : 'Defeat. Another side is the last one standing.';
       else if (w.coop) el.textContent = won ? 'Victory! You and your ally captured the enemy stronghold.' : 'Defeat. Both your headquarters have fallen.';
       else el.textContent = won ? `Victory! You captured the enemy ${w.versus ? 'headquarters' : 'stronghold'}.` : 'Defeat. Your headquarters has fallen.';
       el.hidden = false;

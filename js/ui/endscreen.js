@@ -2,6 +2,7 @@
 // It only reads the world (see sim/tally.js and world.stats); nothing in the game reads it.
 import { GOODS } from '../data.js';
 import { TICKS_PER_SECOND } from '../sim/world.js';
+import { townName, didWin } from './names.js';
 
 export const clock = (ticks) => {
   const s = Math.floor(ticks / TICKS_PER_SECOND);
@@ -14,10 +15,14 @@ export function summary(world, me) {
   const mine = world.statsOf(me);
   const produced = Object.keys(GOODS).reduce((n, g) => n + (mine[g] || 0), 0);
   const settlers = world.settlers.filter((s) => !s.retired && s.player === me).length;
-  const left = world.teamOf(me) === 1 ? 'yourKilled' : 'enemyKilled';
-  const took = world.teamOf(me) === 1 ? 'enemyKilled' : 'yourKilled';
+  const left = world.teamOf(me) === world.teamOf(1) ? 'yourKilled' : 'enemyKilled';
+  const took = world.teamOf(me) === world.teamOf(1) ? 'enemyKilled' : 'yourKilled';
   const t = world.tally;
+  const standing = world.party && world.winner
+    ? [['Winner', world.players.filter((p) => world.teamOf(p) === world.winner).map((p) => townName(world, p, me)).join(' and ')]]
+    : [];
   return [
+    ...standing,
     ['Time played', clock(t.end > 0 ? t.end : world.tick)],
     ['Settlers', settlers],
     ['Buildings built', t.built[me] || 0],
@@ -39,7 +44,7 @@ export class EndScreen {
   update(world, me) {
     if (!world.result || this.shown) return;
     this.shown = true;
-    const won = (world.result === 'won') === (world.teamOf(me) === 1);
+    const won = didWin(world, me);
     const rows = summary(world, me).map(([k, v]) => `<tr><td>${k}</td><td>${v}</td></tr>`).join('');
     this.el.className = `panel ${won ? 'won' : 'lost'}`;
     this.el.innerHTML = `<h2>${won ? 'Victory!' : 'Defeat'}</h2><table>${rows}</table>`

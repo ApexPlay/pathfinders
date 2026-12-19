@@ -3424,6 +3424,17 @@ section('Parties of up to four towns');
   c.queue({ type: 'attack', target: c.hq(2).id, count: 40 });
   for (let i = 0; i < 9000 && !c.out[2]; i++) c.step();
   check(c.out[2] && !c.out[1] && !c.result, 'capturing a computer town knocks it out, and the others play on');
+  const { townName, didWin } = await import('../js/ui/names.js');
+  const { summary } = await import('../js/ui/endscreen.js');
+  check(townName(c, 1, 1) === 'You' && townName(c, 3, 1) === 'Computer 3' && townName(teams, 2, 1) === 'Player 2', 'towns are called You, Player n or Computer n');
+  const fogTeams = new Real(7, { fog: true, party: { seats: ['human', 'human', 'human', 'ai'], teams: [1, 1, 2, 3] } });
+  check(fogTeams.explored[1] === fogTeams.explored[2] && fogTeams.explored[1] !== fogTeams.explored[3], 'team mates share what they have explored; others do not');
+  const done = party(['human', 'ai', 'ai'], [1, 2, 3]);
+  done.out[2] = true; done.out[3] = true; checkLastTeam(done);
+  check(didWin(done, 1) && summary(done, 1)[0][0] === 'Winner' && summary(done, 1)[0][1] === 'You', 'the end screen names the winner');
+  const lost = party(['human', 'ai', 'ai'], [1, 2, 3]);
+  lost.out[1] = true; lost.out[3] = true; checkLastTeam(lost);
+  check(!didWin(lost, 1) && summary(lost, 1)[0][1] === 'Computer 2', 'and shows a defeat when another town is left');
 }
 
 finish('sim');

@@ -7,7 +7,7 @@ import { TILE_W, TILE_H, toWorld, viewSize } from './iso.js';
 import { S } from '../sim/settler.js';
 
 const REDRAW_MS = 500; // how often the island itself is repainted
-const SIDES = { 1: ['#c4372f', '#ff6a5c'], 2: ['#3a56c8', '#7f9bff'], 3: ['#338f3c', '#6fd47a'] }; // land, buildings
+const SIDES = { 1: ['#c4372f', '#ff6a5c'], 2: ['#3a56c8', '#7f9bff'], 3: ['#338f3c', '#6fd47a'], 4: ['#b9820c', '#ffd24a'] }; // land, buildings
 
 export class Minimap {
   constructor(canvas, camera) {
