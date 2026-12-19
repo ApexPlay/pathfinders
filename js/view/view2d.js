@@ -56,6 +56,19 @@ export class View2D {
     return [r.left + r.width / 2 + (p.x - this.cam.x) * this.cam.zoom, r.top + r.height / 2 + (p.y - this.cam.y) * this.cam.zoom];
   }
 
+  /** The pet under a screen point, if any. */
+  petNearScreen(sx, sy) {
+    const spots = this.renderer.petSpots;
+    if (!spots || !spots.length) return null;
+    const r = this.canvas.getBoundingClientRect();
+    const wx = this.cam.x + (sx - r.left - r.width / 2) / this.cam.zoom;
+    const wy = this.cam.y + (sy - r.top - r.height / 2) / this.cam.zoom;
+    for (const [pet, px, py] of spots) {
+      if (Math.abs(wx - px) <= 9 && Math.abs(wy - (py - 4)) <= 8) return pet;
+    }
+    return null;
+  }
+
   settlerNearScreen(sx, sy) {
     const spots = this.renderer.settlerSpots;
     if (!spots || !spots.length) return null;

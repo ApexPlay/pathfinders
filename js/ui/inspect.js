@@ -1,5 +1,5 @@
 // Details of the tree, rock, seam or other resource under the pointer.
-import { describeSettler } from '../view/looks.js';
+import { describeSettler, describePet } from '../view/looks.js';
 import { BUILDINGS } from '../data.js';
 import { S } from '../sim/settler.js';
 import { APPLE, BERRY, PUMPKIN, MELON, COAL, IRON, COPPER, GOLD, MOUNTAIN, TREE_LOGS, ROCK_STONE } from '../sim/map.js';
@@ -63,7 +63,8 @@ export class Inspect {
         if (why) info = [BUILDINGS[ui.buildMode].name, why];
       } else {
         const near = this.view?.settlerNearScreen?.(this.x, this.y);
-        info = near ? describeSettler(near) : settlerAt(world, c.x, c.y);
+        const pet = near ? null : this.view?.petNearScreen?.(this.x, this.y);
+        info = near ? describeSettler(near) : pet ? describePet(pet) : settlerAt(world, c.x, c.y);
         if (!info) info = describeCell(world, m.idx(c.x, c.y));
         // a tree stands taller than its cell, so the pointer on its crown is a cell further back
         const base = m.inBounds(c.x + 1, c.y + 1) ? m.idx(c.x + 1, c.y + 1) : -1;

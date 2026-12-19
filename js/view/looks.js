@@ -49,7 +49,7 @@ export function looksOf(id, role = 'carrier') {
     shade: (((h >>> 2) & 7) - 3.5) * 0.025, // each tunic a touch lighter or darker than its trade's colour
     outfit: (g >>> 16) % 4, // 0 plain, 1 vest, 2 stripe, 3 patch
     rank: military ? ((h >>> 5) % 100 < 55 ? 0 : (h >>> 5) % 100 < 85 ? 1 : (h >>> 5) % 100 < 96 ? 2 : 3) : 0,
-    size: age === 0 ? 0.76 : age === 2 ? 0.93 : 1,
+    size: age === 0 ? 0.68 : age === 2 ? 0.93 : 1,
   };
   cache.set(key, l);
   return l;
@@ -73,11 +73,18 @@ export function describeSettler(s) {
 }
 
 // --- Pets: purely for show, never part of the world -------------------------------
-/** The pet at a house, or null. About one house in three has a dog or a cat. */
+const PET_NAMES = ['Biscuit', 'Pepper', 'Maple', 'Barley', 'Button', 'Nutmeg', 'Clover', 'Sooty', 'Mochi', 'Rusty', 'Pip', 'Bramble', 'Hazel', 'Tansy', 'Moss', 'Ember'];
+
+/** The pet at a house, or null. About one house in two has a dog or a cat. */
 export function petOf(b) {
   const h = mixBits(b.id ?? (b.x * 977 + b.y), 9);
-  if (h % 3 !== 0) return null;
-  return { kind: (h >>> 4) & 1 ? 'dog' : 'cat', tone: (h >>> 8) % 4, seed: h >>> 12 };
+  if (h % 2 !== 0) return null;
+  return { kind: (h >>> 4) & 1 ? 'dog' : 'cat', tone: (h >>> 8) % 4, seed: h >>> 12, name: PET_NAMES[(h >>> 14) % PET_NAMES.length] };
+}
+
+/** [name, line] for the hover card of a pet. */
+export function describePet(pet) {
+  return [pet.name, `A ${['ginger', 'grey', 'white', 'tan'][pet.tone]} ${pet.kind}, lives in the house nearby`];
 }
 
 /** Where a pet is, as an offset from its house in world units, and which way it faces. */
