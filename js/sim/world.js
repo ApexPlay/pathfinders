@@ -35,6 +35,7 @@ import { newEvents, updateEvents } from './events.js';
 import { placeEnemy, updateMilitary, heal, woundedNear, attack, reinforce, arrive, retire, returnToPost, DEFENDER_HP, ARCHER_HP, MILITIA } from './military.js';
 import { islandId } from './islands.js';
 import { setupFog, updateFog, uncovered, sendScout } from './fog.js';
+import { newRescue, updateRescue } from './rescue.js';
 import { openSea, placeSeaFish, seaPathfinder, updateBoats, dockAt, sendFishingBoat, seaAttack } from './boats.js';
 
 export const TICKS_PER_SECOND = 10;
@@ -185,6 +186,7 @@ export class World {
     this.sea = openSea(this.map);
     placeSeaFish(this.map, this.sea, (i) => chance(this.seed, i, 91));
     this.seaPaths = seaPathfinder(this);
+    this.rescue = newRescue();  // the trader who helps a town that is stuck (see rescue.js)
     this.fleet = [];     // fishing boats at sea (see boats.js)
     this.fleetSeq = 0;
     setupFog(this, fog);
@@ -362,6 +364,7 @@ export class World {
     this._updateSettlers();
     updateFog(this);
     updateBoats(this);
+    updateRescue(this);
     this._spawnCarriers();
     updateMilitary(this);
     if (this.tick % 20 === 0 && !this.result) this._checkPeacefulWin();

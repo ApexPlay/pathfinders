@@ -344,12 +344,24 @@ export class Renderer {
     }
     for (const [x, y, st] of chips) art.drawChips(ctx, x, y, st, time);
     this._drawScouts(ctx);
+    this._drawTraders(ctx, time);
     this.fog.draw(ctx, world);
     drawDaylight(ctx, world, alpha, view);
     this.weather.draw(ctx, world, time, this.canvas.width, this.canvas.height, Math.max(0, time - this.weatherTime) || 1 / 60);
     this.weatherTime = time;
     this._drawArrows(ctx, time);
     this._drawDust(ctx, time);
+  }
+
+  /** The rescue trader's cart, at the headquarters of the town it came to help. */
+  _drawTraders(ctx, time) {
+    const w = this.world;
+    for (const v of (w.rescue && w.rescue.visits) || []) {
+      if (v.player !== w.viewer && !(w.coop && w.humans.includes(v.player))) continue;
+      const hq = w.hq(v.player);
+      const p = toWorld(hq.x + 3, hq.y + 2);
+      art.drawTrader(ctx, p.x, p.y, time, v.good);
+    }
   }
 
   /** A scout on the road: a small figure in a green cap, with a spyglass held up when it stops. */
