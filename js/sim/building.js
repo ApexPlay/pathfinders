@@ -67,6 +67,10 @@ export class Building {
   get speed() { return (this.upgrade?.speed ?? 1) ** this.level; }
   /** People it holds or goods it stores, with its upgrades. */
   get capacity() { return this.def.capacity === undefined ? undefined : this.def.capacity + (this.upgrade?.capacity || 0) * this.level; }
+  /** How far a healer reaches, with its upgrades. */
+  get radius() { return this.def.radius === undefined ? undefined : this.def.radius + (this.upgrade?.radius || 0) * this.level; }
+  /** The extra hit points its upgrades give everyone it trains. */
+  get veteran() { return (this.upgrade?.veteran || 0) * this.level; }
   /** How far its archers shoot, with its upgrades. */
   get range() { return this.def.range === undefined ? undefined : this.def.range + (this.upgrade?.range || 0) * this.level; }
 

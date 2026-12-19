@@ -20,7 +20,7 @@ import { attackPoints, arrowFor } from '../js/ui/threats.js';
 import { seasonOf, weatherOf, seasonInfo, cropGrowth, YEAR_TICKS, SEASONS } from '../js/sim/seasons.js';
 import { FIRST_EVENT } from '../js/sim/events.js';
 import { ISLAND_IDS } from '../js/sim/islands.js';
-import { attack, spareHorses, retire, ATTACKER_HP, ARCHER_HP, MOUNT_HP, BOW_RANGE } from '../js/sim/military.js';
+import { attack, spareHorses, veteranHp, retire, ATTACKER_HP, ARCHER_HP, MOUNT_HP, BOW_RANGE } from '../js/sim/military.js';
 
 const ticks = (seconds) => seconds * TICKS_PER_SECOND;
 
@@ -3025,6 +3025,65 @@ section('Boats');
   rw.hq().stockOut.archer = 1;
   rw.step();
   check(said(rw, 'coast') || said(rw, 'bowshot'), 'a building far from the sea cannot be attacked by boat');
+}
+
+section('More upgrades, and veterans');
+{
+  const { UPGRADES } = await import('../js/data.js');
+  const stock = (w, goods) => { for (const g in goods) w.hq().stockOut[g] = (w.hq().stockOut[g] || 0) + goods[g]; };
+  const finished = (w, type) => {
+    const spot = findSpot(w, type);
+    w.place(type, spot[0], spot[1]);
+    const b = w.buildings[w.buildings.length - 1];
+    b.delivered = { ...b.cost };
+    b.constructed = true;
+    return b;
+  };
+  // every upgrade is for a real building, buys a real thing, and gives something
+  let sane = true;
+  for (const [id, up] of Object.entries(UPGRADES)) {
+    const gives = ['speed', 'capacity', 'range', 'radius', 'veteran'].filter((k) => up[k]);
+    if (!BUILDINGS[id] || up.costs.length !== 2 || gives.length === 0 || up.costs.some((c) => Object.keys(c).some((g) => !GOODS_OK(g)))) { sane = false; note(`    ${id}: ${JSON.stringify(up)}`); }
+    if (up.veteran && !['soldier', 'archer'].includes(BUILDINGS[id].output)) { sane = false; note(`    ${id}: veterans from a building that trains nobody`); }
+  }
+  function GOODS_OK(g) { return ['plank', 'stone', 'iron', 'gold', 'log'].includes(g); }
+  check(sane, 'every upgrade is for a real building, with two levels of real goods, and gives something');
+  const workshops = ['forester', 'coal_mine', 'iron_mine', 'copper_mine', 'gold_mine', 'beekeeper', 'dairy', 'butcher', 'weaponsmith', 'mage_hut', 'shipyard', 'horse_stable', 'camel_stable', 'carriage_works', 'barracks', 'archery_range', 'healer'];
+  check(workshops.every((t) => !!UPGRADES[t]), 'mines, workshops, stables, the shipyard and the military buildings can all be upgraded');
+  const w = new World(20261212);
+  const fresh = (type, level) => { const b = new Building(0, type, BUILDINGS[type], 5, 5, w.map.width); b.level = level; return b; };
+  check(Math.abs(fresh('coal_mine', 2).speed - 0.64) < 1e-9 && Math.abs(fresh('shipyard', 1).speed - 0.8) < 1e-9, 'an upgraded mine or shipyard works faster');
+  check(fresh('healer', 0).radius === 12 && fresh('healer', 2).radius === 20, 'an upgraded healer reaches further');
+
+  // veterans
+  const barracks = finished(w, 'barracks');
+  const range = finished(w, 'archery_range');
+  check(veteranHp(w, 1, 'soldier') === 0 && veteranHp(w, 1, 'archer') === 0, 'with no upgrades there are no veterans');
+  stock(w, { plank: 40, stone: 40, iron: 20, gold: 4 });
+  for (let k = 0; k < 2; k++) w.upgrade(barracks.id, 1);
+  w.upgrade(range.id, 1);
+  check(barracks.level === 2 && range.level === 1, 'the training buildings were upgraded');
+  check(veteranHp(w, 1, 'soldier') === 2 && veteranHp(w, 1, 'archer') === 1, 'a barracks at level 2 gives soldiers 2 more hit points, a range at level 1 gives archers 1');
+  check(veteranHp(w, 2, 'soldier') === 0, "your rival's soldiers are not made tougher by your barracks");
+  barracks.constructed = false;
+  check(veteranHp(w, 1, 'soldier') === 0, 'a barracks being rebuilt gives nothing');
+  barracks.constructed = true;
+  w.hq().stockOut.soldier = 3;
+  w.hq().stockOut.archer = 2;
+  w.hq().stockOut.horse = 0;
+  w.hq().stockOut.gold = 0; // a spare piece of gold would toughen a soldier too
+  w.queue({ type: 'attack', target: w.hq(2).id, soldiers: 3, archers: 2 });
+  w.step();
+  const sent = w.settlers.filter((s) => !s.retired && (s.role === 'soldier' || s.role === 'archer') && s.player === 1 && s.state === S.ATTACKING);
+  check(sent.filter((s) => s.role === 'soldier').every((s) => s.hp === ATTACKER_HP + 2) && sent.filter((s) => s.role === 'archer').every((s) => s.hp === ARCHER_HP + 1) && sent.length === 5, 'soldiers and archers sent out carry their veteran hit points');
+  const plain = new World(20261212);
+  plain.hq().stockOut.soldier = 3;
+  plain.queue({ type: 'attack', target: plain.hq(2).id, soldiers: 3 });
+  plain.step();
+  check(plain.settlers.filter((s) => s.role === 'soldier' && s.state === S.ATTACKING).every((s) => s.hp === ATTACKER_HP), 'and without upgrades they carry the usual');
+  const save = JSON.parse(JSON.stringify(makeSave(w)));
+  const back = loadSave({ ...save, v: save.v - 1 });
+  check(veteranHp(back, 1, 'soldier') === 2, 'a saved town keeps its upgrades');
 }
 
 finish('sim');

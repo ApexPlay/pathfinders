@@ -159,6 +159,15 @@ function takeHorse(world, player) {
  * Sends soldiers and archers from the headquarters against `target`, mounting as many as
  * there are horses for, soldiers first. Returns those who set out: none if there is no way.
  */
+/** The extra hit points an upgraded Barracks (soldiers) or Archery Range (archers) gives each of that kind you send out. */
+export function veteranHp(world, player, role) {
+  let best = 0;
+  for (const b of world.buildings) {
+    if (b.player === player && b.constructed && !b.demolished && !b.razed && b.def.output === role) best = Math.max(best, b.veteran);
+  }
+  return best;
+}
+
 function march(world, player, target, counts) {
   const hq = world.hq(player);
   const path = world.paths.find(hq.door, target.door);
@@ -168,7 +177,7 @@ function march(world, player, target, counts) {
     for (let k = 0; k < counts[role]; k++) {
       const s = world._spawn(hq.door, player);
       s.role = role;
-      s.hp = ATTACK_HP[role];
+      s.hp = ATTACK_HP[role] + veteranHp(world, player, role);
       s.target = target.id;
       s.state = S.ATTACKING;
       if (takeHorse(world, player)) {
@@ -218,7 +227,7 @@ export function woundedNear(world, from, radius) {
 /** One healer's work: every wounded defender nearby gets a hit point back. Returns how many were mended. */
 export function heal(world, healer) {
   let n = 0;
-  for (const b of woundedNear(world, healer, healer.def.radius || 12)) {
+  for (const b of woundedNear(world, healer, healer.radius || 12)) {
     b.garrison = b.garrison.map((hp) => {
       if (hp >= fullHp(b)) return hp;
       n++;
@@ -280,7 +289,7 @@ export function reinforce(world, id, player = 1) {
   if (b.garrison.length + awayFrom(world, b) >= b.capacity) return 'The tower is full';
   if (hq.availableOut(troop) <= 0) return `No ${troop}s in the headquarters`;
   add(hq.stockOut, troop, -1);
-  b.garrison.push((troop === 'archer' ? ARCHER_HP : DEFENDER_HP) + pay(world, player));
+  b.garrison.push((troop === 'archer' ? ARCHER_HP : DEFENDER_HP) + pay(world, player) + veteranHp(world, player, troop));
   return '';
 }
 
