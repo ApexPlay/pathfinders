@@ -90,14 +90,19 @@
         <button id="continue" type="button">Continue your town</button>
         <button id="solo" type="button">Play against the computer</button>
         <button id="friend" type="button">Play with a friend</button>
-        <button id="islandbtn" class="quiet" type="button"></button>
-        <p id="islandnote" class="small"></p>
-        <button id="fogbtn" class="quiet" type="button"></button>
-        <p id="fognote" class="small"></p>
-        <button id="awake" class="quiet" type="button" hidden></button>
-        <button id="townbtn" class="quiet" type="button">Your town: name and flag</button>
-        <button id="photobtn" class="quiet" type="button" hidden>Photo mode</button>
-        <button id="showlog" class="quiet" type="button">Match log</button>
+        <section class="setup" aria-label="Your next game">
+          <h2>Your next game</h2>
+          <div id="islands" class="chips" role="radiogroup" aria-label="Island"></div>
+          <p id="islandnote" class="small"></p>
+          <button id="fogbtn" class="toggle" type="button" role="switch" aria-checked="false"><span>Fog of war</span><i></i></button>
+          <p id="fognote" class="small"></p>
+        </section>
+        <div class="more">
+          <button id="townbtn" class="quiet" type="button">Your town</button>
+          <button id="awake" class="quiet" type="button" hidden></button>
+          <button id="photobtn" class="quiet" type="button" hidden>Photo mode</button>
+          <button id="showlog" class="quiet" type="button">Match log</button>
+        </div>
       </div>
       <div data-page="town" hidden>
         <div id="townform"></div>
