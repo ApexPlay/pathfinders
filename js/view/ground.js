@@ -178,6 +178,20 @@ export class Ground {
       }
       ctx.stroke();
     }
+    // subtle shoreline shimmer dashes at the waterline
+    ctx.strokeStyle = 'rgba(225,248,255,0.34)';
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    for (const s of this.shore) {
+      if (s.x < view.x0 || s.x > view.x1 || s.y < view.y0 || s.y > view.y1) continue;
+      const sh = Math.sin(time * 2.4 + s.ph * 6.283);
+      if (sh < 0.2) continue;
+      const u0 = 0.28 + sh * 0.12;
+      const u1 = u0 + 0.34;
+      ctx.moveTo(s.a[0] + (s.b[0] - s.a[0]) * u0 + s.ox * 0.12, s.a[1] + (s.b[1] - s.a[1]) * u0 + s.oy * 0.12);
+      ctx.lineTo(s.a[0] + (s.b[0] - s.a[0]) * u1 + s.ox * 0.12, s.a[1] + (s.b[1] - s.a[1]) * u1 + s.oy * 0.12);
+    }
+    ctx.stroke();
     ctx.globalAlpha = 1;
   }
 
@@ -260,7 +274,23 @@ export class Ground {
       ctx.ellipse(s.x, s.y, 3.2 + a * 2, 0.9, 0, 0, 6.283);
       ctx.fill();
     }
+    // subtle animated water ripple dashes, batched into one path
     ctx.globalAlpha = 1;
+    ctx.strokeStyle = 'rgba(225,246,255,0.24)';
+    ctx.lineWidth = 1;
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    for (const s of this.sparkles) {
+      if (s.x < view.x0 || s.x > view.x1 || s.y < view.y0 || s.y > view.y1) continue;
+      const w = Math.sin(time * s.sp * 0.8 + s.ph * 1.7);
+      if (w < 0.3) continue;
+      const len = 3.5 + w * 3;
+      const rx = s.x + Math.sin(time * 0.6 + s.ph) * 2;
+      const ry = s.y + 1.8;
+      ctx.moveTo(rx - len, ry);
+      ctx.quadraticCurveTo(rx, ry - 1.1, rx + len, ry);
+    }
+    ctx.stroke();
   }
 
   // --- Painting one chunk -----------------------------------------------------------
