@@ -12,6 +12,7 @@ import { currentQuest, rewardText } from '../sim/quests.js';
 import { BOATS_PER_RAID } from '../sim/boats.js';
 import { FESTIVAL_COST, canFestival, festivalLeft, festivalLength } from '../sim/festival.js';
 import { buildIcon, goodIcon, pictureIcon } from './icons.js';
+import { Help } from './help.js';
 
 const SPEEDS = [1, 2, 4];
 const ALL_OF_THEM = 999;
@@ -175,9 +176,19 @@ export class Hud {
     this.openTab(open === null ? this.tabs[0].title : open);
     this._bindMessage();
     this._bindOverview();
+    this.help = new Help($('help'), {
+      onShowBuilding,
+      onOpen: () => { $('overview').hidden = true; this.help.update(this.world, this.me, this); },
+      onClose: () => {},
+    });
     $('pause').addEventListener('click', () => this.togglePause());
     $('speed').addEventListener('click', () => this.setSpeed((this.speedIndex + 1) % SPEEDS.length));
     $('newgame').addEventListener('click', () => onNewGame());
+  }
+
+  toggleHelp() {
+    this.help.toggle();
+    if (this.help.isOpen) this.help.update(this.world, this.me, this);
   }
 
   togglePause() {
@@ -619,14 +630,14 @@ export class Hud {
     const left = festivalLeft(w, this.me);
     const err = canFestival(w, this.me);
     const sec = Math.ceil(left / TICKS_PER_SECOND);
-    const text = left > 0 ? `Festival ${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, '0')}` : 'Festival';
+    const text = left > 0 ? `Festival +20% \u00b7 ${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, '0')}` : 'Festival';
     if (btn.textContent !== text) btn.textContent = text;
     btn.classList.toggle('on', left > 0);
     btn.classList.toggle('dim', left === 0 && !!err);
     const cost = Object.entries(FESTIVAL_COST).map(([g, n]) => `${n} ${goodName(g).toLowerCase()}`).join(' and ');
     const minutes = Math.round(festivalLength(w, this.me) / TICKS_PER_SECOND / 6) / 10;
     const tip = `Hold a festival for ${cost}: everyone works 20% faster for ${minutes} minutes (30 seconds more for each decoration).`;
-    const title = left > 0 ? 'The people are celebrating' : err ? `${tip} ${err}.` : tip;
+    const title = left > 0 ? 'Festival active: everyone works 20% faster' : err ? `${tip} ${err}.` : tip;
     if (btn.title !== title) btn.title = title;
   }
 
@@ -676,6 +687,7 @@ export class Hud {
     this.refreshLeft = 0.25;
     this._updateActions();
     this._updateCounts();
+    if (this.help.isOpen) this.help.update(w, this.me, this);
     // the top bar grows with the goods, so what hangs under it has to be told how tall it is
     document.documentElement.style.setProperty('--top-h', `${$('top').offsetHeight}px`);
     this._remember(); // after the messages above, so they can see what changed
@@ -863,6 +875,9 @@ export class Hud {
       if (up.capacity) gains.push(`holds ${up.capacity} more`);
       const gain = gains.join(' and ');
       lines.push(b.level ? `Upgraded to level ${b.level} of ${up.costs.length}` : `Can be upgraded ${up.costs.length} times: each level ${gain}.`);
+    }
+    if (b.player === this.me && b.constructed && b.def.worker && festivalLeft(this.world, this.me) > 0) {
+      lines.push('Festival boost: +20% work speed');
     }
     if (b.kind === 'monument' && b.constructed) lines.push('Your Monument is finished.');
     if (b.kind === 'monument' && !b.constructed && b.player === this.me) lines.push('Finish it to win the game peacefully. So does a town of 200 settlers.');
