@@ -40,3 +40,34 @@ export function upgrade(world, id, player = 1) {
   world.say(player, `${b.name} upgraded to level ${b.level}`);
   return '';
 }
+
+/** Upgrades as many finished buildings of `typeId` as the player can afford, lowest level first. */
+export function upgradeGroup(world, typeId, player = 1) {
+  if (world.result) return 'The game is over';
+  if (!UPGRADES[typeId]) return "That can't be upgraded";
+  const targets = world.buildings
+    .filter((b) => b.player === player && b.typeId === typeId && b.constructed && !b.demolished && !b.razed && nextUpgrade(b) !== null)
+    .sort((a, b) => a.level - b.level || a.id - b.id);
+  if (!targets.length) return 'None ready to upgrade';
+  let count = 0;
+  let firstErr = '';
+  let last = null;
+  for (const b of targets) {
+    const err = canUpgrade(world, b.id, player);
+    if (err) {
+      if (!firstErr) firstErr = err;
+      continue;
+    }
+    const cost = nextUpgrade(b);
+    for (const good in cost) {
+      for (let n = 0; n < cost[good]; n++) add(world.sourceOf(good, player).stockOut, good, -1);
+    }
+    b.level++;
+    count++;
+    last = b;
+  }
+  if (count === 0) return firstErr;
+  world.buildingsVersion++;
+  world.say(player, count === 1 ? `${last.name} upgraded to level ${last.level}` : `Upgraded ${count} ${last.name}s`);
+  return '';
+}

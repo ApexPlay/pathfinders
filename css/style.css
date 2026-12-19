@@ -277,7 +277,7 @@ button.on { background: #3f7a3a; border-color: #7bd06f; }
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12);
   color: #fff; font: 600 14px system-ui, sans-serif;
 }
-#actions button#upgradebtn { background: linear-gradient(180deg, #3c7a48, #2a5934); border-color: #7bd06f; }
+#actions button#upgradebtn, #actions button#upgradeallbtn { background: linear-gradient(180deg, #3c7a48, #2a5934); border-color: #7bd06f; }
 #actions button#demolish { background: linear-gradient(180deg, #7a2d28, #591e1a); border-color: rgba(255, 130, 120, 0.55); }
 #actions button#addsoldier { background: linear-gradient(180deg, #3678c8, #235390); border-color: rgba(140, 195, 255, 0.5); }
 #actions button:disabled { opacity: 0.55; }
@@ -395,6 +395,9 @@ button.on { background: #3f7a3a; border-color: #7bd06f; }
 #overview tr.short th, #overview tr.short td, #overview em { color: #ff8a7a; font-style: normal; }
 #overview .kinds { display: flex; flex-direction: column; gap: 4px; margin-top: 10px; }
 #overview .kinds button { display: flex; justify-content: space-between; gap: 10px; align-items: center; min-height: 40px; font-size: 14px; }
+#overview .kind-row { display: flex; gap: 6px; align-items: stretch; }
+#overview .kind-row .kind-jump { flex: 1 1 auto; }
+#overview .kind-row .kind-up { flex: 0 0 auto; background: linear-gradient(180deg, #3c7a48, #2a5934); border-color: #7bd06f; font-size: 13px; padding: 0 10px; }
 
 /* Help & stuck clues */
 #help {
