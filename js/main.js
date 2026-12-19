@@ -199,6 +199,7 @@ function start(w) {
   hud.world = w;
   hud.select(null);
   hud.disarm();
+  hud.resetWaiting();
   hud.resultShown = '';
   endScreen.reset();
   document.getElementById('result').hidden = true;
@@ -248,7 +249,7 @@ window.addEventListener('keydown', (e) => {
   if (e.key === 'Escape') {
     hud.setMode('');
     hud.help.close();
-    document.getElementById('overview').hidden = true;
+    hud.showOverview(false);
   }
   if (e.target.matches?.('input, textarea') || menu.isOpen || inPhoto()) return;
   const k = panKeyName(e);

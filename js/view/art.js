@@ -2370,7 +2370,7 @@ export function drawBuilding(ctx, x, y, b, t, selected) {
   const hh = hw / 2;
   if (selected) outline(ctx, diamond(x, y, (hw / 28) * 1.1), 'rgba(255,230,80,1)', 2.5);
   if (!b.constructed) {
-    drawSite(ctx, x, y, b, st);
+    drawSite(ctx, x, y, b, st, t);
     return;
   }
   stamp(ctx, buildingSprite(b.typeId), x, y);
@@ -2611,7 +2611,104 @@ function drawSteam(ctx, x, y, t, seed, gust = 0) {
   }
 }
 
-function drawSite(ctx, x, y, b, st) {
+function drawSiteBuilder(ctx, x, y, id, t, way) {
+  const p = swingPhase(id, t);
+  const rawAngle = p < 0.72 ? 0.35 - (p / 0.72) * 2.5 : -2.15 + ((p - 0.72) / 0.28) * 2.5;
+  const angle = way > 0 ? rawAngle : Math.PI - rawAngle;
+  const lean = p < 0.72 ? -0.6 * (p / 0.72) : 1.1 * (1 - (p - 0.72) / 0.28);
+  const bob = p < 0.25 ? 0.8 * (1 - p / 0.25) : 0;
+
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.scale(0.82, 0.82);
+
+  // ground shadow
+  ellipse(ctx, 0.5, 0.5, 5.2, 2.1, `rgba(${SHADE},0.35)`);
+
+  // legs and boots
+  const bootCol = css([0.26, 0.17, 0.1]);
+  const pants = css([0.28, 0.25, 0.34]);
+  const pantsDark = css([0.2, 0.18, 0.26]);
+  for (const [lx, pCol] of [[-1.9 * way, pantsDark], [1.9 * way, pants]]) {
+    line(ctx, lx, -7.2 + bob, lx, 0.2, INK, 4.2);
+    line(ctx, lx, -7.2 + bob, lx, -0.3, pCol, 2.6);
+    ellipse(ctx, lx + 0.6 * way, 0.1, 2.2, 1.3, INK);
+    ellipse(ctx, lx + 0.6 * way, -0.2, 1.6, 0.9, bootCol);
+  }
+
+  // torso & carpenter's apron
+  const bodyY = -12.0 + bob;
+  const bx = lean * way;
+  const shirt = [0.76, 0.68, 0.54];
+  const tunicPts = [[bx - 4.0, bodyY - 5.0], [bx + 4.0, bodyY - 5.0], [bx + 4.7, bodyY + 4.0], [bx - 4.7, bodyY + 4.0]];
+  poly(ctx, tunicPts, css(shirt));
+  outline(ctx, tunicPts, INK, 1.3);
+
+  const apron = [[bx - 3.2, bodyY - 2.6], [bx + 3.2, bodyY - 2.6], [bx + 4.0, bodyY + 5.0], [bx - 4.0, bodyY + 5.0]];
+  poly(ctx, apron, css([0.56, 0.36, 0.18]));
+  outline(ctx, apron, INK, 1.0);
+  rect(ctx, bx - 3.3, bodyY - 2.9, 6.6, 1.0, css([0.38, 0.24, 0.11]));
+
+  // head & carpenter's cap
+  const headY = -20.5 + bob;
+  const hx = bx + 0.4 * way;
+  const skin = css([0.92, 0.74, 0.58]);
+  const skinShade = css([0.82, 0.63, 0.48]);
+  ellipse(ctx, hx, headY, 4.7, 4.9, INK);
+  ellipse(ctx, hx, headY, 3.8, 4.0, skin);
+  ellipse(ctx, hx - 0.8 * way, headY + 0.5, 2.9, 3.0, skinShade);
+  ellipse(ctx, hx + 0.4 * way, headY - 0.3, 3.2, 3.4, skin);
+  circle(ctx, hx + 1.8 * way, headY - 0.3, 0.7, INK);
+
+  const cap = [[hx - 4.3, headY - 2.0], [hx - 3.5, headY - 5.4], [hx + 3.5, headY - 5.4], [hx + 4.3, headY - 2.0]];
+  poly(ctx, cap, css([0.46, 0.32, 0.19]));
+  outline(ctx, cap, INK, 1.0);
+  ellipse(ctx, hx + 2.4 * way, headY - 2.1, 3.4, 1.2, INK);
+  ellipse(ctx, hx + 2.4 * way, headY - 2.2, 2.8, 0.85, css([0.36, 0.24, 0.14]));
+
+  // swinging arm & hammer
+  const sx = bx + 3.2 * way;
+  const sy = bodyY - 2.4;
+  const handX = sx + Math.cos(angle) * 5.2;
+  const handY = sy + Math.sin(angle) * 5.2;
+  line(ctx, sx, sy, handX, handY, INK, 3.3);
+  line(ctx, sx, sy, handX, handY, css(shirt), 1.9);
+  circle(ctx, handX, handY, 1.2, INK);
+  circle(ctx, handX, handY, 0.9, skin);
+
+  const tipX = handX + Math.cos(angle) * 10.5;
+  const tipY = handY + Math.sin(angle) * 10.5;
+  line(ctx, handX, handY, tipX, tipY, INK, 3.4);
+  line(ctx, handX, handY, tipX, tipY, css([0.56, 0.38, 0.18]), 1.9);
+
+  const nx = -Math.sin(angle) * way;
+  const ny = Math.cos(angle) * way;
+  const at = (along, across) => [tipX + Math.cos(angle) * along + nx * across, tipY + Math.sin(angle) * along + ny * across];
+  const head = [at(-1.8, -3.6), at(1.6, -3.6), at(1.6, 3.2), at(-1.8, 3.2)];
+  poly(ctx, head, css([0.74, 0.77, 0.82]));
+  outline(ctx, head, INK, 1.0);
+
+  // tiny wood/dust sparks when the hammer strike lands
+  if (p < 0.35) {
+    const sp = p / 0.35;
+    const strikeAngle = way > 0 ? 0.35 : Math.PI - 0.35;
+    const ix = sx + Math.cos(strikeAngle) * 15.5;
+    const iy = sy + Math.sin(strikeAngle) * 15.5;
+    const alpha = (1 - sp).toFixed(2);
+    for (let j = 0; j < 5; j++) {
+      const dir = (hash01(id, j, 401) - 0.5) * 2.2 - 0.4 * way;
+      const lift = (0.5 + hash01(id, j, 402) * 0.9) * 12;
+      const px = ix + dir * 13 * sp;
+      const py = iy - lift * Math.sin(sp * Math.PI) + sp * sp * 6;
+      const col = j % 2 === 0 ? `rgba(244,206,132,${alpha})` : `rgba(232,224,205,${alpha})`;
+      rect(ctx, px - 1.1, py - 1.1, 2.2, 2.2, col);
+    }
+  }
+
+  ctx.restore();
+}
+
+function drawSite(ctx, x, y, b, st, t = 0) {
   const hw = st.hw;
   const hh = hw / 2;
   const frac = b.constructionFraction();
@@ -2645,6 +2742,14 @@ function drawSite(ctx, x, y, b, st) {
     for (let k = 0; k < Math.min(b.delivered[good], 4); k++) {
       drawGood(ctx, x - hw - 6, y + hh - i * 4, good);
       i++;
+    }
+  }
+  if (b.materialsComplete()) {
+    const spots = hw >= 24
+      ? [[x + hw * 0.55, y + hh * 0.55 + 2, -1], [x - hw * 0.35, y + hh * 0.72 + 2, 1]]
+      : [[x + hw * 0.52, y + hh * 0.58 + 2, -1]];
+    for (let k = 0; k < spots.length; k++) {
+      drawSiteBuilder(ctx, spots[k][0], spots[k][1], b.id + k, t, spots[k][2]);
     }
   }
   const bx = x - 18;

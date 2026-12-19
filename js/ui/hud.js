@@ -178,7 +178,7 @@ export class Hud {
     this._bindOverview();
     this.help = new Help($('help'), {
       onShowBuilding,
-      onOpen: () => { $('overview').hidden = true; this.help.update(this.world, this.me, this); },
+      onOpen: () => { this.showOverview(false); this.help.update(this.world, this.me, this); },
       onClose: () => {},
     });
     $('pause').addEventListener('click', () => this.togglePause());
@@ -586,6 +586,7 @@ export class Hud {
   }
 
   showOverview(open) {
+    if (open) this.help.close();
     this.overview.hidden = !open;
     $('overviewbtn').classList.toggle('on', open);
     this.overviewHtml = '';
@@ -687,7 +688,6 @@ export class Hud {
     this.refreshLeft = 0.25;
     this._updateActions();
     this._updateCounts();
-    if (this.help.isOpen) this.help.update(w, this.me, this);
     // the top bar grows with the goods, so what hangs under it has to be told how tall it is
     document.documentElement.style.setProperty('--top-h', `${$('top').offsetHeight}px`);
     this._remember(); // after the messages above, so they can see what changed
@@ -707,6 +707,7 @@ export class Hud {
       return `<span class="grp">${head}${items.join('')}</span>`;
     }).join('');
     this._updateWaiting();
+    if (this.help.isOpen) this.help.update(w, this.me, this);
     const secs = Math.floor(w.tick / TICKS_PER_SECOND);
     const clock = `${Math.floor(secs / 60)}:${String(secs % 60).padStart(2, '0')}`;
     const percent = this.forging();
@@ -774,11 +775,23 @@ export class Hud {
     this.waitingBtn.title = `${summary} — click or press N to jump to each`;
   }
 
+  /** Clears waiting-building state when switching worlds. */
+  resetWaiting() {
+    this.waitingIds = [];
+    this.waiting = new Set();
+    this.waitingNext = 0;
+    this.waitWorld = null;
+    this.waitSince = new Map();
+    if (this.waitingBtn) this.waitingBtn.hidden = true;
+  }
+
   /** Each tap on the amber button selects the next waiting building and brings it into view. */
   cycleWaiting() {
+    if (this.waitWorld !== this.world) this._updateWaiting();
     if (this.waitingIds.length === 0) return;
     this.waitingNext %= this.waitingIds.length;
     const b = this.world.buildings[this.waitingIds[this.waitingNext++]];
+    if (!b || b.demolished) return;
     this.onShowBuilding(b);
   }
 
