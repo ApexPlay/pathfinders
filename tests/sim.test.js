@@ -2191,7 +2191,7 @@ section('Knights and attacking archers');
   // ... with soldiers along, the tower falls, and a knight moving in leaves the horse behind
   const t = fresh();
   const prize = enemyTower(t);
-  Object.assign(t.hq().stockOut, { soldier: 6, archer: 4, horse: 6 });
+  Object.assign(t.hq().stockOut, { soldier: 6, archer: 4, horse: 6, fruit: 6 });
   t.queue({ type: 'attack', target: prize.id, soldiers: 6, archers: 4 });
   for (let i = 0; i < ticks(150); i++) t.step();
   check(prize.player === 1 && prize.garrison.every((hp) => hp <= ATTACKER_HP), 'a mixed army takes the tower');
