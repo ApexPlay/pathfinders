@@ -569,6 +569,7 @@ export class World {
     if (!def || def.placeable === false) return "Can't build that";
     const locked = lockedText(this, player, typeId);
     if (locked) return locked;
+    if (typeId === 'library' && this.buildings.some((b) => b.typeId === 'library' && b.player === player && !b.demolished && !b.razed)) return 'One Library is enough: upgrade it to research faster';
     const m = this.map;
     if (def.onMountain && !(m.inBounds(x, y) && m.terrain[m.idx(x, y)] === MOUNTAIN)) return def.deposit ? 'Mines go on the mountainside' : 'A quarry goes on the mountainside';
     if (def.deposit && m.deposits[m.idx(x, y)] !== def.deposit) return `Build on ${def.seam}`;

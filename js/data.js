@@ -264,8 +264,11 @@ export const UPGRADES = {
   pig_farm: FASTER(), cattle_farm: FASTER(), goat_farm: FASTER(), chicken_coop: FASTER(), smelter: FASTER(), toolsmith: FASTER(),
   forester: FASTER(), beekeeper: FASTER(), olive_grove: FASTER(), oil_press: FASTER(), dairy: FASTER(), cheesery: FASTER(), butcher: FASTER(),
   coal_mine: FASTER(), iron_mine: FASTER(), copper_mine: FASTER(), gold_mine: FASTER(),
-  weaponsmith: FASTER(), library: FASTER(), mage_hut: FASTER(), shipyard: FASTER(),
+  weaponsmith: FASTER(), mage_hut: FASTER(), shipyard: FASTER(),
   horse_stable: FASTER(), camel_stable: FASTER(), carriage_works: FASTER(),
+  // One library is enough: instead of more of them, upgrade it. Each level takes 30% off the time per point
+  // (25 s, then 17, 12 and 9 s).
+  library: { costs: [{ plank: 6, stone: 4 }, { plank: 8, stone: 6, iron: 2 }, { plank: 10, stone: 8, iron: 4 }], speed: 0.7 },
   barracks: TRAINING, archery_range: TRAINING,
   healer: { costs: [{ plank: 4, stone: 3 }, { plank: 6, stone: 5, iron: 2 }], speed: 0.8, radius: 4 },
   storage: { costs: [{ plank: 5, stone: 3 }, { plank: 8, stone: 6 }], capacity: 15 },

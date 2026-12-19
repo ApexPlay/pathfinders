@@ -941,7 +941,7 @@ export class Hud {
       if (b.typeId === 'olive_grove') lines.push('Grows olives for the Oil Press.');
       if (b.typeId === 'oil_press') lines.push('Presses olives into olive oil for the Healer.');
       if (b.typeId === 'shipyard') lines.push('Builds boats from planks; they wait at the headquarters. Send one fishing in the open sea, or with an archer to shoot an enemy building on the coast.');
-      if (b.typeId === 'library') lines.push('Its scholar makes a research point about every 25 seconds. Spend them under Research to unlock buildings, goods and tools.');
+      if (b.typeId === 'library') lines.push('Its scholar makes research points: about one every 25 seconds, and each upgrade makes it faster. Spend them under Research to unlock buildings, goods and tools.');
       if (b.typeId === 'mage_hut') lines.push('Brews gold and honey into spells. Each spell shields 3 soldiers or archers you send to attack.');
       if (b.typeId === 'healer') lines.push('Spends honey or olive oil to mend wounded defenders in towers within 12 tiles.');
       const tool = b.workerId >= 0 ? this.world.settlers[b.workerId].tool : '';

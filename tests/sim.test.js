@@ -13,7 +13,7 @@ import { toWorld, toCell } from '../js/view/iso.js';
 import { Hud } from '../js/ui/hud.js';
 import { GRASS, WATER, MOUNTAIN, COAL, IRON, COPPER, GOLD, GOLD_SEAMS, START_SEAMS, START_ROCKS, APPLE, BERRY, PUMPKIN, MELON, START_FRUIT } from '../js/sim/map.js';
 import { S, Settler, STEP_TICKS } from '../js/sim/settler.js';
-import { BUILDINGS, CAPACITY, recipesOf } from '../js/data.js';
+import { BUILDINGS, CAPACITY, UPGRADES, recipesOf } from '../js/data.js';
 import { Wear, TREAD, MAX_WEAR, FADE_TICKS, FAINT, TRAIL, TRAIL_WEAR, FAINT_WEAR, SHADES } from '../js/sim/wear.js';
 
 import { sitePriority, STAR_BONUS } from '../js/sim/priority.js';
@@ -3057,11 +3057,11 @@ section('More upgrades, and veterans');
   let sane = true;
   for (const [id, up] of Object.entries(UPGRADES)) {
     const gives = ['speed', 'capacity', 'range', 'radius', 'veteran'].filter((k) => up[k]);
-    if (!BUILDINGS[id] || up.costs.length !== 2 || gives.length === 0 || up.costs.some((c) => Object.keys(c).some((g) => !GOODS_OK(g)))) { sane = false; note(`    ${id}: ${JSON.stringify(up)}`); }
+    if (!BUILDINGS[id] || up.costs.length !== (id === "library" ? 3 : 2) || gives.length === 0 || up.costs.some((c) => Object.keys(c).some((g) => !GOODS_OK(g)))) { sane = false; note(`    ${id}: ${JSON.stringify(up)}`); }
     if (up.veteran && !['soldier', 'archer'].includes(BUILDINGS[id].output)) { sane = false; note(`    ${id}: veterans from a building that trains nobody`); }
   }
   function GOODS_OK(g) { return ['plank', 'stone', 'iron', 'gold', 'log'].includes(g); }
-  check(sane, 'every upgrade is for a real building, with two levels of real goods, and gives something');
+  check(sane, 'every upgrade is for a real building, with two levels of real goods (three for the library), and gives something');
   const workshops = ['forester', 'coal_mine', 'iron_mine', 'copper_mine', 'gold_mine', 'beekeeper', 'dairy', 'butcher', 'weaponsmith', 'mage_hut', 'shipyard', 'horse_stable', 'camel_stable', 'carriage_works', 'barracks', 'archery_range', 'healer'];
   check(workshops.every((t) => !!UPGRADES[t]), 'mines, workshops, stables, the shipyard and the military buildings can all be upgraded');
   const w = new World(20261212);
@@ -3308,6 +3308,14 @@ section('Research');
   v.queue({ type: 'place', building: 'library', x: spot[0], y: spot[1] });
   for (let i = 0; i < ticks(5 * 60); i++) v.step();
   check(v.research[1].points >= 8 && v.research[1].points <= 14, `one library makes about a point every 25 seconds (${v.research[1].points} in 5 minutes)`);
+
+  const again = findSpot(v, 'library');
+  check(v.canPlace('library', (again || spot)[0], (again || spot)[1]) === 'One Library is enough: upgrade it to research faster', 'a second Library is refused: upgrade the first');
+  const lib = v.buildings.find((b) => b.typeId === 'library');
+  check(UPGRADES.library.costs.length === 3 && lib.speed === 1, 'the Library has three levels');
+  lib.level = 3;
+  check(Math.abs(lib.speed - 0.343) < 0.001, 'at level 3 it takes about a third of the time per point');
+  lib.level = 0;
 
   // the copper recipes wait for Copper working, even with the ore at hand
   check(recipesOf(BUILDINGS.toolsmith).some((r) => r.tech === 'copper') && recipesOf(BUILDINGS.smelter).some((r) => r.tech === 'copper'), 'copper recipes are marked as research');

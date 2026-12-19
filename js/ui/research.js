@@ -46,8 +46,8 @@ export class ResearchPanel {
         + `<small>Opens ${t.gives}.</small><small>${names(t.unlocks)}. ${done ? '' : need}</small></div>${state}</div>`;
     }).join('');
     const intro = libraries.length === 0
-      ? '<p>Build a Library (under Town). Its scholar makes a research point about every 25 seconds; spend the points here.</p>'
-      : `<p>${working} of your ${libraries.length} librar${libraries.length === 1 ? 'y is' : 'ies are'} working. Each scholar makes a point about every 25 seconds.</p>`;
+      ? '<p>Build a Library (under Town). Its scholar makes a research point about every 25 seconds; spend the points here. Upgrade the Library, up to three times, to research faster.</p>'
+      : `<p>${working ? 'Your scholar is working' : 'Your Library has no scholar yet'}: ${Math.round(25 * (0.7 ** libraries[0].level))} seconds a point (level ${libraries[0].level} of 3). Upgrade the Library to go faster.</p>`;
     return intro + rows;
   }
 
