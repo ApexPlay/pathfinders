@@ -60,6 +60,11 @@ export class Camera {
     this._clamp();
   }
 
+  zoomBy(factor) {
+    const r = this.canvas.getBoundingClientRect();
+    this.zoomAt(this.zoom * factor, r.left + r.width / 2, r.top + r.height / 2);
+  }
+
   _clamp() {
     if (this.bx0 === undefined) return;
     this.x = Math.min(this.bx1 + TILE_W, Math.max(this.bx0 - TILE_W, this.x));
