@@ -287,6 +287,7 @@ button.on { background: #3f7a3a; border-color: #7bd06f; }
 #actions button#demolish { background: linear-gradient(180deg, #7a2d28, #591e1a); border-color: rgba(255, 130, 120, 0.55); }
 #actions button#addsoldier { background: linear-gradient(180deg, #3678c8, #235390); border-color: rgba(140, 195, 255, 0.5); }
 #actions button:disabled { opacity: 0.55; }
+#actions button#upgradebtn[hidden], #actions button#upgradeallbtn[hidden] { display: none; }
 #army { display: flex; flex-wrap: wrap; gap: 6px 14px; justify-content: center; flex-basis: 100%; }
 #army[hidden] { display: none; }
 #army .troop { display: flex; align-items: center; gap: 4px; padding: 3px; border-radius: 12px; background: rgba(20, 28, 46, 0.92); }
