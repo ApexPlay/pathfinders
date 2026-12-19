@@ -317,7 +317,7 @@ export function reinforce(world, id, player = 1) {
 export const REINFORCE_EVERY = 30; // ticks between one soldier or archer arriving at a tower under attack
 const THREAT_RANGE = 10;           // cells: foes this close to a tower count as an attack on it
 
-export const HQ_RESERVE = 2; // soldiers kept at headquarters when border auto-fill is on
+export const HQ_RESERVE = 0; // auto-reinforce towers through the game to full by default
 
 /** Nearest squared distance from a building to any enemy building (or Infinity if none). */
 function enemyDist2(world, b) {
@@ -414,10 +414,9 @@ export function autoReinforce(world) {
     }
   }
 
-  // 2. Proactive border auto-fill when enabled for a human player
-  if (!world.posture) return;
+  // 2. Proactive tower auto-fill to full (default on unless player sets posture to 'threat')
   for (const player of world.humans) {
-    if (world.out[player] || world.posture[player] !== 'border') continue;
+    if (world.out[player] || world.posture?.[player] === 'threat') continue;
     const hq = world.hq(player);
     if (!hq) continue;
     const needers = world.buildings

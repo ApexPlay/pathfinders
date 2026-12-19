@@ -106,7 +106,7 @@ export class Hud {
       if (this.selected) this.onCommand({ type: 'recall', id: this.selected.id });
     });
     $('posturebtn').addEventListener('click', () => {
-      const cur = this.world?.posture?.[this.me] === 'border' ? 'border' : 'threat';
+      const cur = this.world?.posture?.[this.me] === 'threat' ? 'threat' : 'border';
       this.onCommand({ type: 'posture', mode: cur === 'border' ? 'threat' : 'border' });
     });
     this.stock = $('stock');
@@ -509,8 +509,8 @@ export class Hud {
     this.actions.hidden = kind === '' && !removable && !stocking && !mineNow && !isHq;
     $('posturebtn').hidden = !isHq;
     if (isHq) {
-      const border = w.posture?.[me] === 'border';
-      $('posturebtn').textContent = border ? 'Border auto-fill: On' : 'Border auto-fill: Off';
+      const border = w.posture?.[me] !== 'threat';
+      $('posturebtn').textContent = border ? 'Auto-fill towers: On' : 'Auto-fill towers: Off';
       $('posturebtn').classList.toggle('on', border);
     }
     const button = $('demolish');

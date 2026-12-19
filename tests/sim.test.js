@@ -1322,6 +1322,7 @@ section('Archers and watchtowers');
 {
   const w = new World(20261212);
   w.enemy.nextRaid = Infinity;
+  w.posture[1] = 'threat';
   const hq = w.hq();
   const run = (s) => { for (let i = 0; i < ticks(s); i++) w.step(); };
   const put = (type) => {
@@ -1377,6 +1378,7 @@ section('Sorties');
     const w = new World(20261212);
     w.enemy.nextRaid = Infinity;
     w.enemy.nextBuild = Infinity;
+    w.posture[1] = 'threat';
     const spot = findSpot(w, 'guard_tower');
     w.place('guard_tower', spot[0], spot[1]);
     const tower = w.buildings[w.buildings.length - 1];
@@ -1627,6 +1629,7 @@ section('Settler cap');
 section('Demolishing');
 {
   const w = new World(20261212);
+  w.posture[1] = 'threat';
   const hq = w.hq();
   const run = (s) => { for (let i = 0; i < ticks(s); i++) w.step(); };
   const put = (type) => {
@@ -2150,6 +2153,7 @@ section('Knights and attacking archers');
   const fresh = () => {
     const w = new World(20261212);
     w.enemy.nextRaid = Infinity;
+    w.posture[1] = 'threat';
     return w;
   };
   const army = (w, player = 1) => w.settlers.filter((s) => !s.retired && s.player === player && s.home < 0 && (s.role === 'soldier' || s.role === 'archer') && s.post < 0);
@@ -3140,6 +3144,7 @@ section('Armor and reinforcements');
   t.delivered = { ...t.cost }; t.constructed = true; t.claimed = true; t.garrison = [DEFENDER_HP];
   v.hq().stockOut.soldier = 5;
   v.hq().stockOut.armor = 0;
+  v.posture[1] = 'threat';
   const call = () => { v.tick = Math.ceil((v.tick + 1) / REINFORCE_EVERY) * REINFORCE_EVERY; autoReinforce(v); };
   call();
   check(t.garrison.length === 1 && v.hq().stockOut.soldier === 5, 'with nobody coming, no one is sent to the tower');
@@ -3508,16 +3513,12 @@ section('Turning the map');
     w.step();
     check(t1.garrison.length === 1 && hq.stockOut.soldier === 1, 'recall returns extra defenders above 1 back to HQ');
 
-    // 4. Border auto-fill sends spare HQ soldiers above HQ_RESERVE to under-strength towers
+    // 4. By default, auto-reinforce fills towers through the game to full
     a2.retired = true; a3.retired = true;
     t1.garrison = [DEFENDER_HP]; t2.garrison = [DEFENDER_HP];
-    hq.stockOut.soldier = HQ_RESERVE + 2;
-    w.queue({ type: 'posture', mode: 'border' }, 1);
-    w.step();
+    hq.stockOut.soldier = HQ_RESERVE + 4;
     w.tick = Math.ceil((w.tick + 1) / REINFORCE_EVERY) * REINFORCE_EVERY;
-    autoReinforce(w);
-    w.tick += REINFORCE_EVERY;
-    autoReinforce(w);
-    check(hq.stockOut.soldier === HQ_RESERVE && t1.garrison.length + t2.garrison.length === 4, 'border auto-fill allocates spare HQ soldiers while keeping HQ reserve');
+    for (let i = 0; i < 4; i++) { autoReinforce(w); w.tick += REINFORCE_EVERY; }
+    check(hq.stockOut.soldier === HQ_RESERVE && t1.garrison.length === 3 && t2.garrison.length === 3, 'by default, auto-reinforce fills towers to full');
   }
 }
