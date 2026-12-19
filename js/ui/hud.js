@@ -716,7 +716,9 @@ export class Hud {
         : '';
       return `<div class="kind-row"><button type="button" class="kind-jump" data-type="${type}"><b>${k.name} \u00d7${k.total}</b><span>${notes || 'all well'}</span></button>${upBtn}</div>`;
     }).join('');
-    return `<p>Settlers ${w.population(me)}/${w.maxSettlers(me)} \u00b7 ${w.idleCarriers(me).length} free carriers \u00b7 ${cnt(w.hq(me).stockOut, 'soldier')} soldiers ready</p>`
+    const inTowers = w.buildings.reduce((n, b) => n + (b.player === me && !b.demolished && !b.razed && b.claimed && troopOf(b.def) === 'soldier' ? b.garrison.length : 0), 0);
+    const onGround = cnt(w.hq(me).stockOut, 'soldier') + w.settlers.filter((s) => !s.retired && s.player === me && s.role === 'soldier').length;
+    return `<p>Settlers ${w.population(me)}/${w.maxSettlers(me)} \u00b7 ${w.idleCarriers(me).length} free carriers \u00b7 ${onGround} soldiers on ground, ${inTowers} in towers</p>`
       + `<table><thead><tr><th>Goods</th><td>Stored</td><td>Sites need</td><td>Made</td></tr></thead><tbody>${goods}</tbody></table>`
       + (chains ? `<div class="chains">${chains}</div>` : '')
       + `<div class="kinds">${rows || 'No buildings yet.'}</div>`;
@@ -797,13 +799,32 @@ export class Hud {
     this._sampleStock();
     const known = new Set(STOCK_GROUPS.flatMap(([, ids]) => ids));
     const groups = [...STOCK_GROUPS, ['Other', Object.keys(GOODS).filter((g) => !known.has(g))]];
+    const inTower = (g) => w.buildings.reduce((n, b) => n + (b.player === me && !b.demolished && !b.razed && b.claimed && troopOf(b.def) === g ? b.garrison.length : 0), 0);
+    const onGround = (g) => w.stored(g, me) + w.settlers.filter((s) => !s.retired && s.player === me && s.role === g).length;
     const goods = groups.map(([title, ids]) => {
-      const shown = ids.filter((g) => g in GOODS && (w.stored(g, me) > 0 || (w.statsOf(me)[g] || 0) > 0 || ALWAYS_SHOWN.includes(g)));
+      const shown = ids.filter((g) => g in GOODS && (w.stored(g, me) > 0 || (w.statsOf(me)[g] || 0) > 0 || ALWAYS_SHOWN.includes(g) || ((g === 'soldier' || g === 'archer') && inTower(g) > 0)));
       if (shown.length === 0) return '';
       const head = `<i>${title}</i>`;
-      const items = shown.map((g) => `<span class="it" data-tip="${goodName(g)}${this.rateText(g)}"><img src="${goodIcon(g)}" alt="${goodName(g)}">${w.stored(g, me)}</span>`);
+      const items = shown.map((g) => {
+        if (g === 'soldier' || g === 'archer') {
+          const ground = onGround(g);
+          const towers = inTower(g);
+          const low = g === 'soldier' && ground < 6;
+          const label = towers > 0 ? `${ground}<small>+${towers}</small>` : `${ground}`;
+          const tip = `${goodName(g)}: ${ground} on ground, ${towers} in towers${low ? ' (low reserve: under 6)' : ''}${this.rateText(g)}`;
+          return `<span class="it${low ? ' short' : ''}" data-tip="${tip}"><img src="${goodIcon(g)}" alt="${goodName(g)}">${label}</span>`;
+        }
+        return `<span class="it" data-tip="${goodName(g)}${this.rateText(g)}"><img src="${goodIcon(g)}" alt="${goodName(g)}">${w.stored(g, me)}</span>`;
+      });
       return `<span class="grp">${head}${items.join('')}</span>`;
     }).join('');
+    const groundSoldiers = onGround('soldier');
+    if (groundSoldiers < 6 && !this.lowSoldiersWarned && w.tick > 0) {
+      this.lowSoldiersWarned = true;
+      this.showMessage(`Low army reserve: only ${groundSoldiers} soldier${groundSoldiers === 1 ? '' : 's'} on the ground`);
+    } else if (groundSoldiers >= 6) {
+      this.lowSoldiersWarned = false;
+    }
     this._updateWaiting();
     if (this.help.isOpen) this.help.update(w, this.me, this);
     const secs = Math.floor(w.tick / TICKS_PER_SECOND);
