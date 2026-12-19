@@ -297,12 +297,17 @@ export class Renderer {
     const W = this.world.map.width;
     for (const s of this.world.scouts || []) {
       if (s.player !== this.world.viewer && !(this.world.coop && this.world.humans.includes(s.player))) continue;
-      const p = toWorld(s.cell % W, (s.cell / W) | 0);
+      const at = toWorld(s.cell % W, (s.cell / W) | 0);
+      ctx.save();
+      ctx.translate(at.x, at.y);
+      ctx.scale(1.5, 1.5); // drawn a size up, like the people
+      const p = { x: 0, y: 0 };
       art.ellipse(ctx, p.x, p.y + 1, 7, 2.6, 'rgba(10,22,12,0.35)');
       art.poly(ctx, [[p.x - 3.4, p.y], [p.x - 2.6, p.y - 12], [p.x + 2.6, p.y - 12], [p.x + 3.4, p.y]], 'rgb(150,112,64)');
       art.circle(ctx, p.x, p.y - 15, 3.2, 'rgb(236,200,160)');
       art.poly(ctx, [[p.x - 4.4, p.y - 16], [p.x, p.y - 22], [p.x + 4.4, p.y - 16]], 'rgb(52,130,70)');
       if (s.pos >= s.path.length && !s.home) art.line(ctx, p.x + 2, p.y - 11, p.x + 8, p.y - 15, 'rgb(60,50,40)', 2);
+      ctx.restore();
     }
   }
 
