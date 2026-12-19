@@ -100,6 +100,13 @@ export class Hud {
     $('addsoldier').addEventListener('click', () => {
       if (this.selected) this.onCommand({ type: 'reinforce', id: this.selected.id });
     });
+    $('recallbtn').addEventListener('click', () => {
+      if (this.selected) this.onCommand({ type: 'recall', id: this.selected.id });
+    });
+    $('posturebtn').addEventListener('click', () => {
+      const cur = this.world?.posture?.[this.me] === 'border' ? 'border' : 'threat';
+      this.onCommand({ type: 'posture', mode: cur === 'border' ? 'threat' : 'border' });
+    });
     this.stock = $('stock');
     this.waitingBtn = $('waiting');
     // a name tip for the pictures in the stock bar: on hover with a mouse, on tap with a finger
@@ -496,7 +503,14 @@ export class Hud {
       $('seasend').textContent = crew ? `By sea: ${crew} boat${crew > 1 ? 's' : ''}, an archer in each` : 'By sea (needs a boat and an archer)';
       $('seasend').disabled = crew === 0;
     }
-    this.actions.hidden = kind === '' && !removable && !stocking && !mineNow;
+    const isHq = !!b && !w.result && b.player === me && b.id === w.hqIds[me];
+    this.actions.hidden = kind === '' && !removable && !stocking && !mineNow && !isHq;
+    $('posturebtn').hidden = !isHq;
+    if (isHq) {
+      const border = w.posture?.[me] === 'border';
+      $('posturebtn').textContent = border ? 'Border auto-fill: On' : 'Border auto-fill: Off';
+      $('posturebtn').classList.toggle('on', border);
+    }
     const button = $('demolish');
     button.hidden = !removable;
     const armed = removable && !!this.armed && this.armed.id === b.id;
@@ -507,6 +521,7 @@ export class Hud {
       $('send').hidden = kind !== 'attack';
       $('army').hidden = kind !== 'attack';
       $('addsoldier').hidden = kind !== 'reinforce';
+      $('recallbtn').hidden = kind !== 'reinforce';
     }
     if (kind === 'attack') {
       let total = 0;
@@ -523,7 +538,11 @@ export class Hud {
       $('send').textContent = `Send ${total}`;
       $('send').disabled = total === 0;
     }
-    if (kind === 'reinforce') $('addsoldier').textContent = `Add ${troopOf(b.def)} (${b.garrison.length + awayFrom(w, b)}/${b.capacity})`;
+    if (kind === 'reinforce') {
+      $('addsoldier').textContent = `Add ${troopOf(b.def)} (${b.garrison.length + awayFrom(w, b)}/${b.capacity})`;
+      $('recallbtn').disabled = b.garrison.length <= 1;
+      $('recallbtn').textContent = b.garrison.length > 1 ? `Recall extras (${b.garrison.length - 1})` : 'Recall extras';
+    }
   }
 
   showMessage(text) {

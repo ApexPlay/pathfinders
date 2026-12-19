@@ -3466,3 +3466,58 @@ section('Turning the map');
     check((w.stats.egg || 0) >= 2 && (w.stats.chicken || 0) >= 1, 'chicken coop produces eggs and chickens from grain');
   }
 }
+
+// --- Military auto-allocation (most need + border auto-fill + recall extras) ----
+{
+  const { autoReinforce, REINFORCE_EVERY, DEFENDER_HP, HQ_RESERVE } = await import('../js/sim/military.js');
+  const w = new World(20261214);
+  const hq = w.hq(1);
+  const spots = [];
+  for (let r = 3; r < 14 && spots.length < 2; r++) {
+    for (let dy = -r; dy <= r && spots.length < 2; dy++) {
+      for (let dx = -r; dx <= r && spots.length < 2; dx++) {
+        if (w.canPlace('guard_tower', hq.x + dx, hq.y + dy, 1) === '') {
+          const b = w._addBuilding('guard_tower', w.map.idx(hq.x + dx, hq.y + dy));
+          b.constructed = true; b.claimed = true; b.garrison = [DEFENDER_HP];
+          spots.push(b);
+        }
+      }
+    }
+  }
+  if (spots.length === 2) {
+    const [t1, t2] = spots;
+    // 1. When both are attacked, the tower with the greater deficit (more attackers) gets the 1 available HQ soldier first
+    hq.stockOut.soldier = 1;
+    const a1 = w._spawn(t1.door, 2); a1.role = 'soldier'; a1.hp = 4; a1.target = t1.id; a1.state = S.ATTACKING;
+    const a2 = w._spawn(t2.door, 2); a2.role = 'soldier'; a2.hp = 4; a2.target = t2.id; a2.state = S.ATTACKING;
+    const a3 = w._spawn(t2.door, 2); a3.role = 'soldier'; a3.hp = 4; a3.target = t2.id; a3.state = S.ATTACKING;
+    w.tick = REINFORCE_EVERY;
+    autoReinforce(w);
+    check(t2.garrison.length === 2 && t1.garrison.length === 1, 'under attack, the tower with the greatest need gets the available HQ soldier first');
+
+    // 2. If HQ is empty, a safe unthreatened tower lends an extra defender to the tower under attack
+    a1.retired = true;
+    t1.garrison = [DEFENDER_HP, DEFENDER_HP, DEFENDER_HP];
+    hq.stockOut.soldier = 0;
+    w.tick += REINFORCE_EVERY;
+    autoReinforce(w);
+    check(t2.garrison.length === 3 && t1.garrison.length === 2, 'when HQ is empty, a safe tower lends an extra defender to the tower under attack');
+
+    // 3. Recall extras returns all defenders above 1 back to HQ
+    w.queue({ type: 'recall', id: t1.id }, 1);
+    w.step();
+    check(t1.garrison.length === 1 && hq.stockOut.soldier === 1, 'recall returns extra defenders above 1 back to HQ');
+
+    // 4. Border auto-fill sends spare HQ soldiers above HQ_RESERVE to under-strength towers
+    a2.retired = true; a3.retired = true;
+    t1.garrison = [DEFENDER_HP]; t2.garrison = [DEFENDER_HP];
+    hq.stockOut.soldier = HQ_RESERVE + 2;
+    w.queue({ type: 'posture', mode: 'border' }, 1);
+    w.step();
+    w.tick = Math.ceil((w.tick + 1) / REINFORCE_EVERY) * REINFORCE_EVERY;
+    autoReinforce(w);
+    w.tick += REINFORCE_EVERY;
+    autoReinforce(w);
+    check(hq.stockOut.soldier === HQ_RESERVE && t1.garrison.length + t2.garrison.length === 4, 'border auto-fill allocates spare HQ soldiers while keeping HQ reserve');
+  }
+}

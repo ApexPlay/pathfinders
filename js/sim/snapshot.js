@@ -112,6 +112,7 @@ export function restore(snap, World) {
   if (w.seasonStart === undefined) w.seasonStart = w.tick; // a town from before the seasons starts its spring now
   if (!w.events) w.events = newEvents(w.tick);
   if (!w.festival) w.festival = { until: {}, ready: {} };
+  if (!w.posture) w.posture = {};
   if (!w.quests) w.quests = { done: {} };
   if (!w.finds) w.finds = [];
   if (!w.signals) w.signals = { pings: [], trades: [], next: 0 };

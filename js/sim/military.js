@@ -317,25 +317,121 @@ export function reinforce(world, id, player = 1) {
 export const REINFORCE_EVERY = 30; // ticks between one soldier or archer arriving at a tower under attack
 const THREAT_RANGE = 10;           // cells: foes this close to a tower count as an attack on it
 
+export const HQ_RESERVE = 2; // soldiers kept at headquarters when border auto-fill is on
+
+/** Nearest squared distance from a building to any enemy building (or Infinity if none). */
+function enemyDist2(world, b) {
+  let best = Infinity;
+  for (const o of world.buildings) {
+    if (o.demolished || o.razed || !o.player || !world.foes(b.player, o.player)) continue;
+    const d2 = world.dist2(b.cell, o.cell);
+    if (d2 < best) best = d2;
+  }
+  return best;
+}
+
 /**
- * Your towers with foes on their way or at the door get help from the headquarters: while there is room
- * and troops in store, one more defender joins every half second or so. Only for the players, not the computer.
+ * Pulls one spare defender (keeping at least 1 to hold the land) from the safest unthreatened
+ * tower of the same troop type, and moves them into `target`. Returns true if moved.
+ */
+function pullFromSafeTower(world, target, threatenedIds) {
+  const troop = troopOf(target.def);
+  const donors = world.buildings
+    .filter((b) => b.id !== target.id && b.player === target.player && !b.demolished && !b.razed
+      && b.claimed && troopOf(b.def) === troop && b.garrison.length > 1 && !threatenedIds.has(b.id))
+    .sort((a, b) => enemyDist2(world, b) - enemyDist2(world, a) || b.garrison.length - a.garrison.length || a.id - b.id);
+  const donor = donors[0];
+  if (!donor) return false;
+  // keep the healthiest defender at the donor tower, send the next one
+  donor.garrison.sort((x, y) => x - y);
+  const hp = donor.garrison.shift();
+  target.garrison.push(hp);
+  return true;
+}
+
+/** Player command: return all extra defenders (above 1) from a tower back to the headquarters. */
+export function recallExtras(world, id, player = 1) {
+  const b = world.buildings[id];
+  const hq = world.hq(player);
+  const troop = b ? troopOf(b.def) : '';
+  if (!b || b.player !== player || !troop || !b.claimed) return 'Only manned towers can recall troops';
+  if (b.garrison.length <= 1) return 'Needs at least 1 defender to hold the land';
+  const extra = b.garrison.length - 1;
+  b.garrison.sort((x, y) => y - x); // keep the strongest defender
+  b.garrison.length = 1;
+  add(hq.stockOut, troop, extra);
+  return '';
+}
+
+/** Player command: switch between 'threat' (reinforce only when attacked) and 'border' (auto-fill frontier towers). */
+export function setPosture(world, player = 1, mode = 'border') {
+  if (!world.posture) world.posture = {};
+  world.posture[player] = mode === 'border' ? 'border' : 'threat';
+  return '';
+}
+
+/**
+ * Allocates military troops where they are needed most:
+ * 1. Towers under attack are reinforced in order of greatest need (attacker count vs defenders,
+ *    then closest attacker). If the headquarters is empty, spare defenders are pulled from safe
+ *    interior towers (keeping 1 to hold their land).
+ * 2. When a player turns on Border auto-fill, spare troops above HQ_RESERVE fill frontier towers
+ *    closest to enemy territory first.
  */
 export function autoReinforce(world) {
   if (world.tick % REINFORCE_EVERY !== 0 || world.result) return;
-  const threatened = new Set();
+  const threats = new Map(); // building id -> { foes, minDist2 }
   for (const s of world.settlers) {
     if (!isTroopOut(s) || s.target < 0 || (s.state !== S.ATTACKING && s.state !== S.FIGHTING && s.state !== S.SHOOTING)) continue;
     const b = world.buildings[s.target];
-    if (b && troopOf(b.def) && b.claimed && world.foes(s.player, b.player) && world.dist2(s.cell, b.door) <= THREAT_RANGE ** 2) threatened.add(b.id);
+    if (!b || !troopOf(b.def) || !b.claimed || !world.foes(s.player, b.player)) continue;
+    const d2 = world.dist2(s.cell, b.door);
+    if (d2 > THREAT_RANGE ** 2) continue;
+    const cur = threats.get(b.id) || { foes: 0, minDist2: Infinity };
+    cur.foes += 1;
+    if (d2 < cur.minDist2) cur.minDist2 = d2;
+    threats.set(b.id, cur);
   }
-  for (const id of [...threatened].sort((a, b) => a - b)) {
-    const b = world.buildings[id];
+
+  // 1. Emergency reinforcement: highest deficit (foes - defenders) and closest attacker first
+  const threatenedIds = new Set(threats.keys());
+  const urgent = [...threats.entries()]
+    .map(([id, info]) => {
+      const b = world.buildings[id];
+      const defenders = b.garrison.length + awayFrom(world, b);
+      return { b, need: info.foes - defenders, minDist2: info.minDist2, defenders };
+    })
+    .sort((x, y) => y.need - x.need || x.minDist2 - y.minDist2 || x.defenders - y.defenders || x.b.id - y.b.id);
+
+  for (const { b } of urgent) {
     if (!world.humans.includes(b.player) || world.out[b.player]) continue;
-    if (reinforce(world, id, b.player) === '') {
+    if (b.garrison.length + awayFrom(world, b) >= b.capacity) continue;
+    const sent = reinforce(world, b.id, b.player) === '' || pullFromSafeTower(world, b, threatenedIds);
+    if (sent) {
       world.stats.reinforced = (world.stats.reinforced || 0) + 1;
       if (world.tick - (world.stats.helpSaid ?? -1e9) > 600) world.say(b.player, `Reinforcements are on their way to your ${b.name}!`);
       world.stats.helpSaid = world.tick;
+    }
+  }
+
+  // 2. Proactive border auto-fill when enabled for a human player
+  if (!world.posture) return;
+  for (const player of world.humans) {
+    if (world.out[player] || world.posture[player] !== 'border') continue;
+    const hq = world.hq(player);
+    if (!hq) continue;
+    const needers = world.buildings
+      .filter((b) => b.player === player && !b.demolished && !b.razed && b.claimed && troopOf(b.def)
+        && b.garrison.length + awayFrom(world, b) < b.capacity && !threatenedIds.has(b.id))
+      .sort((a, b) => (b.starred ? 1 : 0) - (a.starred ? 1 : 0)
+        || enemyDist2(world, a) - enemyDist2(world, b)
+        || a.garrison.length - b.garrison.length
+        || a.id - b.id);
+    for (const b of needers) {
+      const troop = troopOf(b.def);
+      const reserve = troop === 'soldier' ? HQ_RESERVE : 0;
+      if (hq.availableOut(troop) <= reserve) continue;
+      if (reinforce(world, b.id, player) === '') break; // one per tick cadence per player
     }
   }
 }

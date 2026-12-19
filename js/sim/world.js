@@ -32,7 +32,7 @@ import { updateEnemyTown } from './enemy.js';
 import { newTally, updateTally } from './tally.js';
 import { cropGrowth, announceSeasons, chance } from './seasons.js';
 import { newEvents, updateEvents } from './events.js';
-import { placeEnemy, updateMilitary, heal, woundedNear, attack, reinforce, arrive, retire, returnToPost, DEFENDER_HP, ARCHER_HP, MILITIA } from './military.js';
+import { placeEnemy, updateMilitary, heal, woundedNear, attack, reinforce, recallExtras, setPosture, arrive, retire, returnToPost, DEFENDER_HP, ARCHER_HP, MILITIA } from './military.js';
 import { islandId } from './islands.js';
 import { setupFog, updateFog, uncovered, sendScout } from './fog.js';
 import { newRescue, updateRescue } from './rescue.js';
@@ -113,6 +113,7 @@ export class World {
     this.finds = [];               // ruins, treasure, caves and wrecks to find (see finds.js)
     this.quests = newQuests();     // how many goals each player has finished (see quests.js)
     this.festival = newFestival(); // when each player's festival ends, and when they may hold the next
+    this.posture = {};             // military posture per player ('threat' or 'border')
     this.resultReason = '';     // how it ended in peace: '', 'monument' or 'population'
     this.fieldTimers = new Map(); // cell -> ticks until the crop is ripe
     this.plantTimers = new Map(); // cell -> ticks until a picked wild plant is ripe again
@@ -423,6 +424,8 @@ export class World {
       else if (c.type === 'attack') err = attack(this, c.target, { soldier: c.soldiers ?? c.count, archer: c.archers }, player);
       else if (c.type === 'demolish') err = demolish(this, c.id, player);
       else if (c.type === 'reinforce') err = reinforce(this, c.id, player);
+      else if (c.type === 'recall') err = recallExtras(this, c.id, player);
+      else if (c.type === 'posture') err = setPosture(this, player, c.mode);
       else if (c.type === 'pause') err = this.setPaused(c.id, player);
       else if (c.type === 'upgrade') err = upgrade(this, c.id, player);
       else if (c.type === 'upgradeGroup') err = upgradeGroup(this, c.building, player);
