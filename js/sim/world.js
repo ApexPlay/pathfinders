@@ -437,11 +437,11 @@ export class World {
     return BASE_SETTLERS + this.buildings.reduce((n, b) => n + (b.constructed && b.player === player ? (b.def.housing || 0) : 0), 0);
   }
 
-  /** A finished Monument, or a population of MONUMENT_POPULATION, wins the game for that player's side. */
+  /** A Monument upgraded to level 2, or a population of MONUMENT_POPULATION, wins the game for that player's side. */
   _checkPeacefulWin() {
     for (const player of this.players) {
       if (this.out[player]) continue;
-      const monument = this.buildings.some((b) => b.kind === 'monument' && b.constructed && !b.demolished && b.player === player);
+      const monument = this.buildings.some((b) => b.kind === 'monument' && b.constructed && !b.demolished && b.level >= 2 && b.player === player);
       if (!monument && this.population(player) < MONUMENT_POPULATION) continue;
       this.result = this.teamOf(player) === 1 ? 'won' : 'lost';
       this.resultReason = monument ? 'monument' : 'population';
@@ -571,6 +571,7 @@ export class World {
     const locked = lockedText(this, player, typeId);
     if (locked) return locked;
     if (typeId === 'library' && this.buildings.some((b) => b.typeId === 'library' && b.player === player && !b.demolished && !b.razed)) return 'One Library is enough: upgrade it to research faster';
+    if (def.minSettlers && this.population(player) < def.minSettlers) return `Needs ${def.minSettlers} settlers (${this.population(player)}/${def.minSettlers})`;
     const m = this.map;
     if (def.onMountain && !(m.inBounds(x, y) && m.terrain[m.idx(x, y)] === MOUNTAIN)) return def.deposit ? 'Mines go on the mountainside' : 'A quarry goes on the mountainside';
     if (def.deposit && m.deposits[m.idx(x, y)] !== def.deposit) return `Build on ${def.seam}`;
