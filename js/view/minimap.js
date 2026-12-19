@@ -27,6 +27,7 @@ export class Minimap {
     this.painted = -Infinity;
   }
 
+
   /** `gameCanvas` is the main view, for how much of the island is on screen. */
   draw(gameCanvas) {
     const c = this.canvas;
@@ -99,12 +100,14 @@ export class Minimap {
     const { map, territory, buildings } = this.world;
     const g = this.cells.getContext('2d');
     const mini = lookOf(this.world.island).mini;
+    const dark = this.world.fogOn && this.world.explored[this.world.viewer];
     for (let y = 0; y < map.height; y++) {
       for (let x = 0; x < map.width; x++) {
         const i = map.idx(x, y);
         const t = map.terrain[i];
         g.fillStyle = map.ford[i] ? '#d9c48c' : t === WATER ? mini[0] : t !== GRASS ? mini[1] : map.trees[i] ? mini[2] : mini[3];
         g.fillRect(x, y, 1, 1);
+        if (dark && !dark[i]) { g.fillStyle = '#0c121e'; g.fillRect(x, y, 1, 1); continue; }
         const who = territory.ownerAt(x, y);
         if (!who || t === WATER) continue;
         const edge = territory.ownerAt(x - 1, y) !== who || territory.ownerAt(x + 1, y) !== who
