@@ -153,7 +153,12 @@ export const BUILDINGS = {
   },
   weaponsmith: {
     name: 'Weaponsmith', kind: 'convert', cost: { plank: 3, stone: 3 }, worker: 'weaponsmith',
-    input: { iron: 1, coal: 1 }, output: 'sword', workTicks: 70, hqLimit: 12,
+    output: 'sword', workTicks: 70,
+    // swords for the Barracks, and armor that gives each soldier sent out (or put in a tower) more hit points
+    recipes: [
+      { input: { iron: 1, coal: 1 }, output: 'sword', hqLimit: 12 },
+      { input: { iron: 2, coal: 1 }, output: 'armor', hqLimit: 8 },
+    ],
   },
   barracks: {
     name: 'Barracks', kind: 'convert', cost: { plank: 4, stone: 4 }, worker: 'trainer',
@@ -252,6 +257,7 @@ export const GOODS = {
   iron_tool: { name: 'Iron tools', start: 12 },
   copper_tool: { name: 'Copper tools', start: 0 },
   sword: { name: 'Swords', start: 0 },
+  armor: { name: 'Armor', start: 0 },
   soldier: { name: 'Soldiers', start: 4 },
   archer: { name: 'Archers', start: 0 },
   horse: { name: 'Horses', start: 0 },
@@ -290,7 +296,7 @@ export const isTroop = (good) => TROOPS.includes(good);
 
 // Troops, riding animals and carriages are kept at the headquarters only, and never lose
 // any of their number when a building is demolished.
-export const staysAtHq = (good) => isTroop(good) || MOUNTS.includes(good) || good === 'spell' || good === 'boat';
+export const staysAtHq = (good) => isTroop(good) || MOUNTS.includes(good) || good === 'spell' || good === 'boat' || good === 'armor';
 
 /** The troop that mans a building of this kind, or '' for an ordinary building. */
 export const troopOf = (def) => (def.kind === 'military' ? 'soldier' : def.kind === 'watch' ? 'archer' : '');
@@ -306,6 +312,6 @@ export const STORE_GROUPS = [
   ['Food', ['fish', 'fruit', 'grain', 'flour', 'bread', 'pig', 'cow', 'milk', 'butter', 'meat', 'honey']],
   ['Metal', ['coal', 'ore', 'iron', 'copper', 'copper_ingot', 'gold']],
   ['Tools', ['iron_tool', 'copper_tool']],
-  ['Army', ['sword', 'soldier', 'archer', 'spell']],
+  ['Army', ['sword', 'armor', 'soldier', 'archer', 'spell']],
   ['Transport', ['horse', 'camel', 'carriage', 'boat']],
 ];

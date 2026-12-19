@@ -901,6 +901,13 @@ export function goodBody(c, good) {
       }
       break;
     }
+    case 'armor': {
+      softShadow(c, 0, 4, 8, 2.8, 0.26);
+      poly(c, [[-6, -4], [-3, -6], [3, -6], [6, -4], [5, 4], [0, 6], [-5, 4]], 'rgb(150,158,176)');
+      line(c, 0, -5, 0, 5, 'rgb(205,210,222)', 1.2);
+      line(c, -4, -1, 4, -1, 'rgb(110,116,132)', 1);
+      break;
+    }
     case 'sword': {
       softShadow(c, 0, 3, 8, 2.6, 0.26);
       line(c, -5, 4, 5, -6, 'rgb(205,210,222)', 2.2);

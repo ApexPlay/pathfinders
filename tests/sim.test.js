@@ -3088,6 +3088,49 @@ section('More upgrades, and veterans');
   check(veteranHp(back, 1, 'soldier') === 2, 'a saved town keeps its upgrades');
 }
 
+section('Armor and reinforcements');
+{
+  const { autoReinforce, ARMOR_HP, REINFORCE_EVERY, DEFENDER_HP } = await import('../js/sim/military.js');
+  const { recipesOf } = await import('../js/data.js');
+  check(recipesOf(BUILDINGS.weaponsmith).map((r) => r.output).join() === 'sword,armor', 'the weaponsmith makes swords and armor');
+  const w = new World(20261213);
+  w.hq().stockOut.soldier = 5;
+  w.hq().stockOut.horse = 0;
+  w.hq().stockOut.gold = 0;
+  w.hq().stockOut.armor = 2;
+  w.queue({ type: 'attack', target: w.hq(2).id, soldiers: 3 });
+  w.step();
+  const hps = w.settlers.filter((s) => s.role === 'soldier' && s.player === 1 && s.state === S.ATTACKING).map((s) => s.hp).sort();
+  check(hps.length === 3 && hps.filter((h) => h === ATTACKER_HP + ARMOR_HP).length === 2 && hps.filter((h) => h === ATTACKER_HP).length === 1, 'two pieces of armor dress two of three soldiers sent out (+2 hit points each)');
+  check((w.hq().stockOut.armor || 0) === 0, 'the armor is used up');
+
+  // reinforcements
+  const v = new World(20261214);
+  const spot = findSpot(v, 'guard_tower');
+  v.place('guard_tower', spot[0], spot[1]);
+  const t = v.buildings[v.buildings.length - 1];
+  t.delivered = { ...t.cost }; t.constructed = true; t.claimed = true; t.garrison = [DEFENDER_HP];
+  v.hq().stockOut.soldier = 5;
+  v.hq().stockOut.armor = 0;
+  const call = () => { v.tick = Math.ceil((v.tick + 1) / REINFORCE_EVERY) * REINFORCE_EVERY; autoReinforce(v); };
+  call();
+  check(t.garrison.length === 1 && v.hq().stockOut.soldier === 5, 'with nobody coming, no one is sent to the tower');
+  const foe = v._spawn(t.door, 2);
+  foe.role = 'soldier'; foe.hp = 4; foe.target = t.id; foe.state = S.ATTACKING;
+  call();
+  check(t.garrison.length === 2 && v.hq().stockOut.soldier === 4, 'when foes arrive, a soldier from the headquarters joins the tower');
+  call(); call();
+  check(t.garrison.length === 3 && v.hq().stockOut.soldier === 3, 'one more each round until the tower is full, and no more');
+  v.hq().stockOut.soldier = 0;
+  t.garrison = [DEFENDER_HP];
+  call();
+  check(t.garrison.length === 1, 'with nobody at the headquarters nothing happens');
+  foe.retired = true;
+  v.hq().stockOut.soldier = 4;
+  call();
+  check(t.garrison.length === 1, 'when the foe is gone, no more come');
+}
+
 section('The rescue trader');
 {
   const { stuckGoods, STUCK_TICKS, RESCUE_GAP, RESCUE, VISIT_TICKS } = await import('../js/sim/rescue.js');
