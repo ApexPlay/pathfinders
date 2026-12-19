@@ -3318,3 +3318,70 @@ section('Turning the map');
     check(w.signals.trades.length === 0, 'recipient can decline a trade');
   }
 }
+
+// --- Goats, cheese (for army too), and olive oil -> healer ------------------------
+{
+  const w = new World(20261212);
+  const hq = w.hq(1);
+  // 1. Goat Farm + Cheesery + Barracks (with cheese, no bread)
+  hq.stockOut.milk = 3;
+  hq.stockOut.sword = 2;
+  hq.stockOut.bread = 0;
+  hq.stockOut.cheese = 0;
+  const spot = (ox, oy) => {
+    for (let r = 3; r < 10; r++) {
+      for (let dy = -r; dy <= r; dy++) {
+        for (let dx = -r; dx <= r; dx++) {
+          if (w.canPlace('cheesery', hq.x + dx + ox, hq.y + dy + oy, 1) === '') return [hq.x + dx + ox, hq.y + dy + oy];
+        }
+      }
+    }
+    return null;
+  };
+  const cPos = spot(0, 0);
+  if (cPos) {
+    const ch = w._addBuilding('cheesery', w.map.idx(cPos[0], cPos[1]));
+    ch.constructed = true;
+    const bPos = spot(2, 2);
+    if (bPos) {
+      const br = w._addBuilding('barracks', w.map.idx(bPos[0], bPos[1]));
+      br.constructed = true;
+      const beforeSoldiers = w.stats.soldier || 0;
+      for (let i = 0; i < 600; i++) w.step();
+      check((w.stats.cheese || 0) >= 1, 'cheesery turns milk into cheese');
+      check((w.stats.soldier || 0) > beforeSoldiers, 'barracks can train soldiers using cheese');
+    }
+  }
+
+  // 2. Olive Grove + Oil Press + Healer (with olive oil, no honey)
+  const w2 = new World(20261212);
+  const hq2 = w2.hq(1);
+  hq2.stockOut.honey = 0;
+  hq2.stockOut.olive = 4;
+  const gt = w2.buildings.find((b) => b.player === 1 && b.typeId === 'guard_tower') || w2._addBuilding('guard_tower', w2.map.idx(hq2.x + 2, hq2.y + 2));
+  gt.constructed = true;
+  gt.garrison = [1];
+  const findSpot = (typeId) => {
+    for (let r = 3; r < 10; r++) {
+      for (let dy = -r; dy <= r; dy++) {
+        for (let dx = -r; dx <= r; dx++) {
+          if (w2.canPlace(typeId, hq2.x + dx, hq2.y + dy, 1) === '') return [hq2.x + dx, hq2.y + dy];
+        }
+      }
+    }
+    return null;
+  };
+  const opPos = findSpot('oil_press');
+  if (opPos) {
+    const op = w2._addBuilding('oil_press', w2.map.idx(opPos[0], opPos[1]));
+    op.constructed = true;
+    const hPos = findSpot('healer');
+    if (hPos) {
+      const hl = w2._addBuilding('healer', w2.map.idx(hPos[0], hPos[1]));
+      hl.constructed = true;
+      for (let i = 0; i < 600; i++) w2.step();
+      check((w2.stats.olive_oil || 0) >= 1, 'oil press turns olives into olive oil');
+      check(gt.garrison[0] > 1, 'healer mends wounded defenders using olive oil');
+    }
+  }
+}

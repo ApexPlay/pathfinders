@@ -786,6 +786,24 @@ export function goodBody(c, good) {
       line(c, -4.2, 0.5, 4.2, 0.5, 'rgba(120,90,60,0.35)', 0.8);
       break;
     }
+    case 'olive': {
+      softShadow(c, 0, 3, 7, 2.4, 0.25);
+      line(c, -4, -3, 4, -5, 'rgb(94,124,64)', 1.3);
+      ellipse(c, -2.2, 0.5, 2.8, 2.2, 'rgb(104,138,52)');
+      ellipse(c, 2.0, 1.2, 2.7, 2.1, 'rgb(74,98,38)');
+      ellipse(c, 0.4, -1.6, 2.6, 2.0, 'rgb(126,160,64)');
+      circle(c, -2.8, -0.2, 0.7, 'rgba(255,255,255,0.45)');
+      break;
+    }
+    case 'olive_oil': {
+      softShadow(c, 0, 3, 6.5, 2.3, 0.26);
+      ellipse(c, 0, -0.6, 4.4, 4.8, 'rgb(186,154,48)');
+      ellipse(c, -1.2, -1.4, 2.6, 3.0, 'rgb(228,196,74)');
+      rect(c, -1.6, -7.2, 3.2, 2.6, 'rgb(176,142,42)');
+      rect(c, -1.2, -8.4, 2.4, 1.4, 'rgb(132,92,52)'); // cork
+      outline(c, [[-3.8, -2], [-1.6, -7.2], [1.6, -7.2], [3.8, -2], [3.2, 3.2], [-3.2, 3.2]], INK, 0.9);
+      break;
+    }
     case 'honey': {
       softShadow(c, 0, 2.6, 6, 2.2, 0.26);
       poly(c, [[-4.6, 2.4], [-5.2, -2.6], [-3, -4.6], [3, -4.6], [5.2, -2.6], [4.6, 2.4]], 'rgb(232,160,28)');
@@ -847,6 +865,13 @@ export function goodBody(c, good) {
       drawCow(c, -1, 8, 1);
       c.restore();
       break;
+    case 'goat': {
+      c.save();
+      c.scale(0.74, 0.74);
+      drawGoat(c, -1, 7, 1);
+      c.restore();
+      break;
+    }
     case 'milk': {
       // a metal churn
       softShadow(c, 0, 3, 6, 2.2, 0.26);
@@ -860,6 +885,18 @@ export function goodBody(c, good) {
       poly(c, [[-6, 2.6], [-6, -1.6], [3, -1.6], [3, 2.6]], 'rgb(240,200,70)');
       poly(c, [[-6, -1.6], [-3, -4.6], [6, -4.6], [3, -1.6]], 'rgb(255,232,130)');
       poly(c, [[3, -1.6], [6, -4.6], [6, -0.4], [3, 2.6]], 'rgb(204,160,40)');
+      break;
+    }
+    case 'cheese': {
+      // golden cheese wedge with holes
+      softShadow(c, 0, 3, 8, 2.6, 0.26);
+      const wedge = [[-6, 2.6], [5.5, 2.6], [5.5, -2.2], [-2.5, -5.2], [-6, -1.6]];
+      poly(c, [[-6, 2.6], [5.5, 2.6], [5.5, -2.2], [-6, -1.6]], 'rgb(242,190,48)');
+      poly(c, [[-6, -1.6], [5.5, -2.2], [-2.5, -5.2]], 'rgb(255,222,92)');
+      outline(c, wedge, INK, 1.0);
+      circle(c, -1.5, 0.5, 1.1, 'rgb(198,136,24)');
+      circle(c, 2.4, 0.9, 0.85, 'rgb(198,136,24)');
+      circle(c, -1.8, -2.8, 0.75, 'rgb(218,162,36)');
       break;
     }
     case 'meat': {
@@ -983,6 +1020,20 @@ export function drawCow(c, x, y, way) {
   circle(c, x + 11 * way, y - 13, 0.8, '#201008');
 }
 
+/** A cream-and-tan dairy goat with curved horns and a goatee, facing `way`. */
+export function drawGoat(c, x, y, way) {
+  softShadow(c, x, y + 1, 8.5, 2.6, 0.24);
+  for (const dx of [-5, -2.5, 2, 4.5]) line(c, x + dx * way, y - 5, x + dx * way, y, 'rgb(88,68,52)', 1.7);
+  ellipse(c, x, y - 7.4, 7.6, 4.4, 'rgb(244,238,224)');
+  ellipse(c, x - 2.4 * way, y - 8, 3.2, 2.4, 'rgb(198,176,144)');
+  line(c, x - 6.8 * way, y - 8.5, x - 8.2 * way, y - 11.2, 'rgb(224,214,196)', 1.6); // short tail up
+  ellipse(c, x + 7.6 * way, y - 10.4, 3.2, 2.7, 'rgb(244,238,224)');
+  ellipse(c, x + 9.4 * way, y - 9.4, 1.8, 1.4, 'rgb(218,196,174)'); // muzzle
+  poly(c, [[x + 7.8 * way, y - 8.2], [x + 9.2 * way, y - 5.2], [x + 6.8 * way, y - 6.8]], 'rgb(216,204,182)'); // goatee
+  for (const off of [-1.2, 1.2]) line(c, x + 7.2 * way + off, y - 12.6, x + 5.2 * way + off, y - 16.4, 'rgb(138,108,74)', 1.3); // horns
+  circle(c, x + 8.4 * way, y - 11.0, 0.7, '#201008');
+}
+
 /** A small dog or cat near its house, for show only. `p` is where it is (see petAt). */
 const PET_COATS = [[0.78, 0.6, 0.38], [0.3, 0.22, 0.16], [0.9, 0.88, 0.82], [0.6, 0.42, 0.26]];
 export function drawPet(ctx, x, y, pet, p, t) {
@@ -1028,7 +1079,10 @@ export const ROLE_COLORS = {
   hunter: [0.46, 0.44, 0.22],
   pigfarmer: [0.9, 0.6, 0.66],
   cowherd: [0.55, 0.36, 0.22],
+  goatherd: [0.62, 0.54, 0.36],
   dairymaid: [0.66, 0.82, 0.94],
+  cheesemaker: [0.88, 0.78, 0.42],
+  oilmaker: [0.46, 0.56, 0.28],
   butcher: [0.62, 0.14, 0.2],
   trainer: [0.8, 0.36, 0.22],
   woodcutter: [0.2, 0.4, 0.2],
@@ -1244,7 +1298,7 @@ function drawPerson(ctx, x, y, s, t, mapWidth, detail) {
     poly(ctx, apron, css([0.56, 0.36, 0.18]));
     outline(ctx, apron, INK, 1.0);
     rect(ctx, x - 3.6, bodyY - 3.5, 7.2, 1, css([0.38, 0.24, 0.11]));
-  } else if (s.role === 'baker' || s.role === 'dairymaid' || s.role === 'butcher') {
+  } else if (s.role === 'baker' || s.role === 'dairymaid' || s.role === 'cheesemaker' || s.role === 'butcher') {
     const aCol = s.role === 'butcher' ? 'rgba(240,234,228,0.92)' : 'rgba(250,248,242,0.92)';
     const apron = [[x - 3.0, bodyY - 2.4], [x + 3.0, bodyY - 2.4], [x + 3.8, bodyY + 5.0], [x - 3.8, bodyY + 5.0]];
     poly(ctx, apron, aCol);
@@ -1587,11 +1641,23 @@ function drawHat(ctx, x, y, role, way = 1, rank = 0) {
       line(ctx, x - 0.5 * way, y - 5.6, x - 4.6 * way, y - 9.2, 'rgb(220,70,50)', 1.3);
       break;
     }
+    case 'goatherd':
+      ellipse(ctx, x, y - 2.3, 6.6, 2.0, INK);
+      ellipse(ctx, x, y - 2.4, 6.0, 1.6, css([0.52, 0.44, 0.3]));
+      ellipse(ctx, x, y - 3.9, 3.5, 2.2, INK);
+      ellipse(ctx, x, y - 3.9, 3.0, 1.8, css([0.62, 0.54, 0.36]));
+      break;
     case 'dairymaid':
-      // a white bonnet
+    case 'cheesemaker':
+      // a white bonnet / cap
       circle(ctx, x, y - 2.6, 4.9, INK);
       circle(ctx, x, y - 2.6, 4.4, css([0.96, 0.96, 0.94]));
-      rect(ctx, x - 5, y - 1.4, 10, 1.4, css([0.82, 0.84, 0.88]));
+      rect(ctx, x - 5, y - 1.4, 10, 1.4, css(role === 'cheesemaker' ? [0.88, 0.76, 0.38] : [0.82, 0.84, 0.88]));
+      break;
+    case 'oilmaker':
+      circle(ctx, x, y - 2.2, 4.6, INK);
+      circle(ctx, x, y - 2.2, 4.1, css([0.42, 0.52, 0.26]));
+      rect(ctx, x - 4.8 + 0.8 * way, y - 1.2, 9.4, 1.3, css([0.3, 0.38, 0.18]));
       break;
     case 'butcher':
       rect(ctx, x - 4.1, y - 7.4, 8.2, 5, css([0.97, 0.97, 0.95]));
@@ -1688,6 +1754,8 @@ export const STYLES = {
   stonecutter: { hw: 22, h: 16, roof: 14, wall: [0.68, 0.68, 0.68], roofCol: [0.34, 0.38, 0.5], tex: 'stone' },
   sawmill: { hw: 26, h: 18, roof: 18, wall: [0.72, 0.56, 0.35], roofCol: [0.68, 0.3, 0.18], tex: 'plank' },
   beekeeper: { hw: 19, h: 14, roof: 14, wall: [0.86, 0.7, 0.36], roofCol: [0.82, 0.56, 0.16], tex: 'plank' },
+  olive_grove: { hw: 21, h: 14, roof: 13, wall: [0.86, 0.76, 0.6], roofCol: [0.42, 0.54, 0.28], tex: 'plaster' },
+  oil_press: { hw: 21, h: 15, roof: 14, wall: [0.76, 0.68, 0.56], roofCol: [0.58, 0.44, 0.22], tex: 'stone' },
   mage_hut: { hw: 18, h: 26, roof: 22, wall: [0.5, 0.46, 0.62], roofCol: [0.34, 0.2, 0.62], tex: 'stone' },
   healer: { hw: 20, h: 15, roof: 14, wall: [0.93, 0.92, 0.88], roofCol: [0.28, 0.6, 0.42], tex: 'plaster' },
   forager: { hw: 20, h: 14, roof: 15, wall: [0.66, 0.5, 0.32], roofCol: [0.56, 0.3, 0.46], tex: 'plank' },
@@ -1702,7 +1770,9 @@ export const STYLES = {
   carriage_works: { hw: 27, h: 16, roof: 13, wall: [0.7, 0.54, 0.34], roofCol: [0.24, 0.32, 0.44], tex: 'plank' },
   shipyard: { hw: 27, h: 15, roof: 12, wall: [0.5, 0.4, 0.3], roofCol: [0.18, 0.34, 0.5], tex: 'plank' },
   cattle_farm: { hw: 26, h: 15, roof: 15, wall: [0.7, 0.26, 0.2], roofCol: [0.36, 0.3, 0.28], tex: 'plank' },
+  goat_farm: { hw: 24, h: 14, roof: 14, wall: [0.76, 0.66, 0.5], roofCol: [0.48, 0.38, 0.24], tex: 'plank' },
   dairy: { hw: 20, h: 15, roof: 14, wall: [0.92, 0.9, 0.84], roofCol: [0.36, 0.55, 0.74], tex: 'plaster' },
+  cheesery: { hw: 20, h: 15, roof: 14, wall: [0.92, 0.88, 0.74], roofCol: [0.76, 0.56, 0.18], tex: 'plaster' },
   butcher: { hw: 21, h: 15, roof: 14, wall: [0.82, 0.76, 0.68], roofCol: [0.56, 0.16, 0.16], tex: 'plaster' },
   gold_mine: { hw: 19, h: 12, roof: 9, wall: [0.5, 0.44, 0.36], roofCol: [0.82, 0.66, 0.18], tex: 'stone' },
   hunter: { hw: 19, h: 13, roof: 14, wall: [0.5, 0.36, 0.24], roofCol: [0.34, 0.38, 0.2], tex: 'log' },
@@ -2238,6 +2308,16 @@ function buildingBody(c, typeId, cast) {
       circle(c, x, y - 1.2, 1, 'rgb(40,28,16)');
     }
   }
+  if (typeId === 'olive_grove') {
+    line(c, -hw - 5, 6, -hw - 5, -5, 'rgb(104,76,48)', 2.4);
+    ellipse(c, -hw - 5, -8, 7, 5, 'rgb(106,136,72)');
+    ellipse(c, -hw - 6.5, -9.5, 4.5, 3, 'rgb(134,164,92)');
+    drawGood(c, hw + 5, 5, 'olive');
+  }
+  if (typeId === 'oil_press') {
+    drawGood(c, -hw - 4, 6, 'olive');
+    drawGood(c, hw + 6, 5, 'olive_oil');
+  }
   if (typeId === 'mage_hut') {
     circle(c, 0, -LIFT - st.h - st.roof - 3, 2.4, 'rgb(255,232,110)');
     drawGood(c, hw + 7, 6, 'spell');
@@ -2332,10 +2412,21 @@ function buildingBody(c, typeId, cast) {
     for (let k = 0; k < 4; k++) line(c, hw - 6 + k * 8, 14 - k * 2, hw - 6 + k * 8, 8 - k * 2, 'rgb(96,64,36)', 1.4);
     line(c, hw - 6, 10, hw + 18, 4, 'rgb(136,96,58)', 1.4);
   }
+  if (typeId === 'goat_farm') {
+    drawGoat(c, -hw - 5, 8, 1);
+    drawGoat(c, hw + 7, 8, -1);
+    for (let k = 0; k < 4; k++) line(c, hw - 6 + k * 7, 14 - k * 2, hw - 6 + k * 7, 9 - k * 2, 'rgb(96,64,36)', 1.3);
+    line(c, hw - 6, 10.5, hw + 15, 5, 'rgb(136,96,58)', 1.3);
+  }
   if (typeId === 'dairy') {
     drawGood(c, -hw - 4, 6, 'milk');
     drawGood(c, -hw + 3, 9, 'milk');
     drawGood(c, hw + 6, 5, 'butter');
+  }
+  if (typeId === 'cheesery') {
+    drawGood(c, -hw - 4, 6, 'milk');
+    drawGood(c, hw + 6, 5, 'cheese');
+    drawGood(c, hw + 12, 8, 'cheese');
   }
   if (typeId === 'butcher') {
     drawGood(c, -hw - 4, 6, 'meat');

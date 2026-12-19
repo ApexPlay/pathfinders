@@ -20,7 +20,7 @@ const ALL_OF_THEM = 999;
 // follow their supply chain. Anything not listed here lands in "Other".
 const GROUPS = [
   ['Wood & stone', ['woodcutter', 'forester', 'sawmill', 'stonecutter', 'quarry']],
-  ['Food', ['forager', 'fisher', 'hunter', 'farm', 'mill', 'water_mill', 'bakery', 'pig_farm', 'cattle_farm', 'dairy', 'butcher', 'beekeeper']],
+  ['Food', ['forager', 'fisher', 'hunter', 'farm', 'mill', 'water_mill', 'bakery', 'pig_farm', 'cattle_farm', 'goat_farm', 'dairy', 'cheesery', 'butcher', 'beekeeper', 'olive_grove', 'oil_press']],
   ['Metal', ['coal_mine', 'iron_mine', 'copper_mine', 'gold_mine', 'smelter', 'toolsmith']],
   ['Army', ['weaponsmith', 'barracks', 'guard_tower', 'archery_range', 'watchtower']],
   ['Magic', ['mage_hut', 'healer']],
@@ -864,12 +864,16 @@ export class Hud {
       if (held.length) lines.push(`Holding: ${held.join(', ')}`);
     } else {
       lines.push(this.workerStatus(b));
-      if (b.typeId === 'cattle_farm') lines.push('Milk goes to the Dairy and cows to the Butcher.');
+      if (b.typeId === 'cattle_farm') lines.push('Milk goes to the Dairy or Cheesery and cows to the Butcher.');
+      if (b.typeId === 'goat_farm') lines.push('Milk goes to the Dairy or Cheesery and goats to the Butcher.');
       if (b.typeId === 'dairy') lines.push('Churns milk into butter, which miners eat.');
+      if (b.typeId === 'cheesery') lines.push('Ages milk into cheese, which miners eat and troops train with.');
       if (b.typeId === 'beekeeper') lines.push('Honey goes to the Mage Hut and the Healer.');
+      if (b.typeId === 'olive_grove') lines.push('Grows olives for the Oil Press.');
+      if (b.typeId === 'oil_press') lines.push('Presses olives into olive oil for the Healer.');
       if (b.typeId === 'shipyard') lines.push('Builds boats from planks; they wait at the headquarters. Send one fishing in the open sea, or with an archer to shoot an enemy building on the coast.');
       if (b.typeId === 'mage_hut') lines.push('Brews gold and honey into spells. Each spell shields 3 soldiers or archers you send to attack.');
-      if (b.typeId === 'healer') lines.push('Spends honey to mend wounded defenders in towers within 12 tiles.');
+      if (b.typeId === 'healer') lines.push('Spends honey or olive oil to mend wounded defenders in towers within 12 tiles.');
       const tool = b.workerId >= 0 ? this.world.settlers[b.workerId].tool : '';
       if (tool) lines.push(tool === 'copper_tool' ? 'Using a copper tool: works slower' : 'Using an iron tool');
       if (b.def.deposit) lines.push(b.rich ? 'On a rich seam: digs faster' : 'On a poor seam');

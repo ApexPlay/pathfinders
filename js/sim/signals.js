@@ -4,7 +4,7 @@ import { add } from './building.js';
 import { S } from './settler.js';
 import { goodName } from '../data.js';
 
-export const GIFT_GOODS = ['plank', 'stone', 'bread', 'meat', 'fish', 'honey', 'gold', 'iron', 'coal'];
+export const GIFT_GOODS = ['plank', 'stone', 'bread', 'cheese', 'meat', 'fish', 'honey', 'gold', 'iron', 'coal'];
 export const GIFT_MAX = 50;
 export const TRADE_TICKS = 600; // 60 seconds before an unanswered trade offer expires
 export const PING_KINDS = { look: 'Look here', help: 'Help here', attack: 'Attack here' };

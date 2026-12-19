@@ -89,6 +89,14 @@ export const BUILDINGS = {
     name: 'Beekeeper', kind: 'convert', cost: { plank: 3, stone: 1 }, worker: 'beekeeper',
     input: {}, output: 'honey', yield: 2, workTicks: 110, hqLimit: 20,
   },
+  olive_grove: {
+    name: 'Olive Grove', kind: 'convert', cost: { plank: 3, stone: 1 }, worker: 'farmer',
+    input: {}, output: 'olive', workTicks: 75, hqLimit: 20,
+  },
+  oil_press: {
+    name: 'Oil Press', kind: 'convert', cost: { plank: 3, stone: 2 }, worker: 'oilmaker',
+    input: { olive: 2 }, output: 'olive_oil', workTicks: 60, hqLimit: 16,
+  },
   pig_farm: {
     name: 'Pig Farm', kind: 'convert', cost: { plank: 3, stone: 2 }, worker: 'pigfarmer',
     input: { grain: 1 }, output: 'pig', workTicks: 80,
@@ -102,15 +110,28 @@ export const BUILDINGS = {
       { input: { grain: 2 }, output: 'cow', hqLimit: 8 },
     ],
   },
+  goat_farm: {
+    name: 'Goat Farm', kind: 'convert', cost: { plank: 3, stone: 2 }, worker: 'goatherd',
+    output: 'goat', workTicks: 75,
+    recipes: [
+      { input: { grain: 1 }, output: 'milk', hqLimit: 12 },
+      { input: { grain: 1 }, output: 'goat', hqLimit: 10 },
+    ],
+  },
   dairy: {
     name: 'Dairy', kind: 'convert', cost: { plank: 3, stone: 2 }, worker: 'dairymaid',
     input: { milk: 1 }, output: 'butter', workTicks: 50,
+  },
+  cheesery: {
+    name: 'Cheesery', kind: 'convert', cost: { plank: 3, stone: 2 }, worker: 'cheesemaker',
+    input: { milk: 1 }, output: 'cheese', workTicks: 55,
   },
   butcher: {
     name: 'Butcher', kind: 'convert', cost: { plank: 3, stone: 2 }, worker: 'butcher',
     output: 'meat', workTicks: 50,
     recipes: [
       { input: { pig: 1 }, output: 'meat', yield: 2 },
+      { input: { goat: 1 }, output: 'meat', yield: 2 },
       { input: { cow: 1 }, output: 'meat', yield: 3 }, // a cow is a bigger animal
     ],
   },
@@ -162,24 +183,36 @@ export const BUILDINGS = {
   },
   barracks: {
     name: 'Barracks', kind: 'convert', cost: { plank: 4, stone: 4 }, worker: 'trainer',
-    input: { sword: 1, bread: 1 }, output: 'soldier', workTicks: 80, hqLimit: 16,
+    output: 'soldier', workTicks: 80, hqLimit: 16,
+    recipes: [
+      { input: { sword: 1, bread: 1 }, output: 'soldier', hqLimit: 16 },
+      { input: { sword: 1, cheese: 1 }, output: 'soldier', hqLimit: 16 },
+    ],
   },
   guard_tower: {
     name: 'Guard Tower', kind: 'military', cost: { plank: 3, stone: 3 }, worker: 'soldier', territory: 7, capacity: 3,
   },
   // Magic. The mage turns gold and honey into spells, and each spell shields soldiers you
-  // send to attack. The healer spends honey to mend wounded defenders in the towers nearby.
+  // send to attack. The healer spends honey or olive oil to mend wounded defenders in the towers nearby.
   mage_hut: {
     name: 'Mage Hut', kind: 'convert', cost: { plank: 4, stone: 4 }, worker: 'mage',
     input: { gold: 1, honey: 1 }, output: 'spell', workTicks: 120, hqLimit: 6,
   },
   healer: {
     name: 'Healer', kind: 'convert', cost: { plank: 3, stone: 3 }, worker: 'healer',
-    input: { honey: 1 }, effect: 'heal', radius: 12, workTicks: 80,
+    effect: 'heal', radius: 12, workTicks: 80,
+    recipes: [
+      { input: { honey: 1 }, effect: 'heal' },
+      { input: { olive_oil: 1 }, effect: 'heal' },
+    ],
   },
   archery_range: {
     name: 'Archery Range', kind: 'convert', cost: { plank: 4, stone: 3 }, worker: 'trainer',
-    input: { plank: 2, bread: 1 }, output: 'archer', workTicks: 80, hqLimit: 8,
+    output: 'archer', workTicks: 80, hqLimit: 8,
+    recipes: [
+      { input: { plank: 2, bread: 1 }, output: 'archer', hqLimit: 8 },
+      { input: { plank: 2, cheese: 1 }, output: 'archer', hqLimit: 8 },
+    ],
   },
   watchtower: {
     name: 'Watchtower', kind: 'watch', cost: { plank: 4, stone: 4 }, worker: 'archer', capacity: 2, range: 6,
@@ -220,8 +253,8 @@ const TRAINING = { costs: [{ plank: 4, stone: 4, iron: 2 }, { plank: 6, stone: 6
 export const UPGRADES = {
   woodcutter: FASTER(), stonecutter: FASTER(), fisher: FASTER(), hunter: FASTER(), forager: FASTER(),
   quarry: FASTER(), sawmill: FASTER(), farm: FASTER(), mill: FASTER(), water_mill: FASTER(), bakery: FASTER(),
-  pig_farm: FASTER(), cattle_farm: FASTER(), smelter: FASTER(), toolsmith: FASTER(),
-  forester: FASTER(), beekeeper: FASTER(), dairy: FASTER(), butcher: FASTER(),
+  pig_farm: FASTER(), cattle_farm: FASTER(), goat_farm: FASTER(), smelter: FASTER(), toolsmith: FASTER(),
+  forester: FASTER(), beekeeper: FASTER(), olive_grove: FASTER(), oil_press: FASTER(), dairy: FASTER(), cheesery: FASTER(), butcher: FASTER(),
   coal_mine: FASTER(), iron_mine: FASTER(), copper_mine: FASTER(), gold_mine: FASTER(),
   weaponsmith: FASTER(), mage_hut: FASTER(), shipyard: FASTER(),
   horse_stable: FASTER(), camel_stable: FASTER(), carriage_works: FASTER(),
@@ -243,8 +276,10 @@ export const GOODS = {
   bread: { name: 'Bread', start: 0 },
   pig: { name: 'Pigs', start: 0 },
   cow: { name: 'Cows', start: 0 },
+  goat: { name: 'Goats', start: 0 },
   milk: { name: 'Milk', start: 0 },
   butter: { name: 'Butter', start: 0 },
+  cheese: { name: 'Cheese', start: 0 },
   meat: { name: 'Meat', start: 0 },
   coal: { name: 'Coal', start: 0 },
   ore: { name: 'Iron ore', start: 0 },
@@ -253,6 +288,8 @@ export const GOODS = {
   copper_ingot: { name: 'Copper', start: 0 },
   gold: { name: 'Gold', start: 0 },
   honey: { name: 'Honey', start: 0 },
+  olive: { name: 'Olives', start: 0 },
+  olive_oil: { name: 'Olive oil', start: 0 },
   spell: { name: 'Spells', start: 0 },
   iron_tool: { name: 'Iron tools', start: 12 },
   copper_tool: { name: 'Copper tools', start: 0 },
@@ -275,7 +312,7 @@ export const CAPACITY = { '': 1, horse: 2, camel: 3, carriage: 4 }; // '' = on f
 export const MOUNT_PARTS = { horse: { horse: 1 }, camel: { camel: 1 }, carriage: { carriage: 1, horse: 2 } };
 
 // What miners and new settlers can eat, in the order it is reached for.
-export const FOODS = ['bread', 'meat', 'fish', 'butter', 'fruit'];
+export const FOODS = ['bread', 'meat', 'fish', 'cheese', 'butter', 'fruit'];
 
 // A miner who eats bread digs in this fraction of the usual time (other food gives no bonus).
 export const BREAD_DIG_TIME = 0.8;
@@ -309,7 +346,7 @@ export const goodName = (good) => (GOODS[good] ? GOODS[good].name : good);
 /** Goods sorted into groups: the top bar lists them this way, and a Storage can be told which groups to take. */
 export const STORE_GROUPS = [
   ['Materials', ['log', 'plank', 'stone']],
-  ['Food', ['fish', 'fruit', 'grain', 'flour', 'bread', 'pig', 'cow', 'milk', 'butter', 'meat', 'honey']],
+  ['Food', ['fish', 'fruit', 'grain', 'flour', 'bread', 'pig', 'cow', 'goat', 'milk', 'butter', 'cheese', 'meat', 'honey', 'olive', 'olive_oil']],
   ['Metal', ['coal', 'ore', 'iron', 'copper', 'copper_ingot', 'gold']],
   ['Tools', ['iron_tool', 'copper_tool']],
   ['Army', ['sword', 'armor', 'soldier', 'archer', 'spell']],
