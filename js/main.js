@@ -239,9 +239,20 @@ for (const type of ['gesturestart', 'gesturechange', 'gestureend']) {
   document.addEventListener(type, (e) => e.preventDefault());
 }
 document.addEventListener('dblclick', (e) => e.preventDefault());
+const PAN_KEYS = new Set(['w', 'a', 's', 'd', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight']);
+const panKeys = new Set();
+const panKeyName = (e) => (e.key.length === 1 ? e.key.toLowerCase() : e.key);
+window.addEventListener('blur', () => panKeys.clear());
+window.addEventListener('keyup', (e) => panKeys.delete(panKeyName(e)));
 window.addEventListener('keydown', (e) => {
   if (e.key === 'Escape') hud.setMode('');
   if (e.target.matches?.('input, textarea') || menu.isOpen || inPhoto()) return;
+  const k = panKeyName(e);
+  if (PAN_KEYS.has(k) && !e.ctrlKey && !e.metaKey && !e.altKey) {
+    if (k.startsWith('Arrow')) e.preventDefault();
+    panKeys.add(k);
+    return;
+  }
   if (e.key === 'q' || e.key === 'Q') turnMap(-1);
   else if (e.key === 'e' || e.key === 'E') turnMap(1);
   else if (e.code === 'Space') { e.preventDefault(); if (!match) hud.togglePause(); }
@@ -255,7 +266,7 @@ window.addEventListener('keydown', (e) => {
       ui.selectedId = hq.id;
       hud.select(hq);
     }
-  } else if (e.key === 'w' || e.key === 'W') hud.cycleWaiting();
+  } else if (e.key === 'n' || e.key === 'N') hud.cycleWaiting();
   else if (e.key === 'x' || e.key === 'X') hud.setMode(hud.mode === 'demolish' ? '' : 'demolish');
 });
 
@@ -320,6 +331,19 @@ function frame(now) {
   ui.marked = hud.marked;
   ui.waiting = hud.waiting;
   if (ui.selectedId >= 0 && world.buildings[ui.selectedId].demolished) ui.selectedId = -1;
+  if (!menu.isOpen && !inPhoto() && !document.activeElement?.matches?.('input, textarea')) {
+    let px = 0;
+    let py = 0;
+    if (panKeys.has('a') || panKeys.has('ArrowLeft')) px -= 1;
+    if (panKeys.has('d') || panKeys.has('ArrowRight')) px += 1;
+    if (panKeys.has('w') || panKeys.has('ArrowUp')) py -= 1;
+    if (panKeys.has('s') || panKeys.has('ArrowDown')) py += 1;
+    if (px || py) {
+      const len = Math.hypot(px, py);
+      const panSpeed = 560 * dt;
+      view.cam.pan((px / len) * panSpeed, (py / len) * panSpeed);
+    }
+  }
   view.frame(Math.min(1, acc / DT), time, ui);
 }
 

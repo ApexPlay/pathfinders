@@ -759,7 +759,7 @@ export class Hud {
     this.waitingBtn.hidden = parts.length === 0;
     const summary = `Waiting: ${parts.join(', ')}`;
     this.waitingBtn.textContent = summary;
-    this.waitingBtn.title = `${summary} — click or press W to jump to each`;
+    this.waitingBtn.title = `${summary} — click or press N to jump to each`;
   }
 
   /** Each tap on the amber button selects the next waiting building and brings it into view. */

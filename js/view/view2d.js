@@ -29,7 +29,7 @@ export class View2D {
 
   frame(alpha, time, ui) {
     this.renderer.draw(this.cam, alpha, time, ui);
-    this.minimap.draw(this.canvas);
+    this.minimap.draw(this.canvas, ui, time);
   }
 
   /** Turns the map by `by` quarter turns, keeping what is in the middle of the screen there. */
