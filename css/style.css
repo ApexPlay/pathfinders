@@ -289,12 +289,24 @@ button.on { background: #3f7a3a; border-color: #7bd06f; }
 #actions button#addsoldier { background: linear-gradient(180deg, #3678c8, #235390); border-color: rgba(140, 195, 255, 0.5); }
 #actions button:disabled { opacity: 0.55; }
 #actions button#upgradebtn[hidden], #actions button#upgradeallbtn[hidden] { display: none; }
-#army { display: flex; flex-wrap: wrap; gap: 6px 14px; justify-content: center; flex-basis: 100%; }
+#army { display: flex; flex-direction: column; gap: 8px; width: min(360px, 100%); flex-basis: 100%; padding: 4px 4px 2px; }
 #army[hidden] { display: none; }
-#army .troop { display: flex; align-items: center; gap: 4px; padding: 3px; border-radius: 12px; background: rgba(20, 28, 46, 0.92); }
-#army .troop span { min-width: 112px; text-align: center; color: #fff; font: 600 15px system-ui, sans-serif; }
-#actions #army button { min-width: 44px; padding: 0 10px; background: linear-gradient(180deg, #3678c8, #235390); font-size: 18px; }
-#army p { flex-basis: 100%; margin: 0; text-align: center; color: #fff; font: 600 13px system-ui, sans-serif; text-shadow: 0 1px 3px #000; }
+#armyhead { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; color: #fff; font: 600 15px system-ui, sans-serif; }
+#armydef { color: #ffb3a8; font-size: 13px; }
+#army .troop { display: grid; grid-template-columns: 70px 46px 1fr 46px 54px; align-items: center; gap: 6px; padding: 4px 6px; border-radius: 12px; background: rgba(255, 255, 255, 0.07); }
+#army .troop[hidden] { display: none; }
+#army .troop .name { color: #dfe8f7; font: 600 14px system-ui, sans-serif; }
+#army .troop .count { text-align: center; color: #fff; font: 700 18px system-ui, sans-serif; font-variant-numeric: tabular-nums; }
+#actions #army button { min-width: 0; width: 100%; min-height: 44px; padding: 0; background: linear-gradient(180deg, #3678c8, #235390); font-size: 20px; }
+#actions #army button[data-step="all"] { font-size: 14px; }
+#army p { margin: 0; text-align: center; color: #fff; font: 600 13px system-ui, sans-serif; text-shadow: 0 1px 3px #000; }
+#army #odds { font-size: 14px; padding: 4px 8px; border-radius: 8px; background: rgba(255, 255, 255, 0.08); }
+#army #odds.good { background: rgba(80, 160, 90, 0.3); }
+#army #odds.even { background: rgba(214, 170, 60, 0.3); }
+#army #odds.bad { background: rgba(200, 70, 60, 0.35); }
+#army #horses { color: #b4c0d6; font-weight: 500; }
+#actions button#send:not([hidden]) { flex: 1 1 100%; min-height: 48px; font-size: 16px; background: linear-gradient(180deg, #d0503f, #9a2f23); border-color: rgba(255, 150, 130, 0.6); }
+#actions button#send:disabled { background: linear-gradient(180deg, #4a5368, #343b4c); }
 #actions button#demolish.armed { background: linear-gradient(180deg, #d82b20, #a81c14); border-color: #ffd2ce; box-shadow: 0 0 0 3px rgba(255, 210, 206, 0.45); }
 #result {
   position: absolute; top: 40%; left: 50%; transform: translate(-50%, -50%); padding: 18px 26px;

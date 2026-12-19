@@ -7,7 +7,7 @@ import { OUTPUT_CAP, cnt, missingInputs } from '../sim/building.js';
 import { S } from '../sim/settler.js';
 import { canDemolish, doomedBy } from '../sim/demolish.js';
 import { nextUpgrade, canUpgrade } from '../sim/upgrade.js';
-import { awayFrom, spareHorses } from '../sim/military.js';
+import { awayFrom, spareHorses, veteranHp, ATTACKER_HP, ARCHER_HP, MOUNT_HP } from '../sim/military.js';
 import { TICKS_PER_SECOND, SPARE_TOOL_TICKS } from '../sim/world.js';
 import { seasonInfo, weatherOf } from '../sim/seasons.js';
 import { currentQuest, rewardText } from '../sim/quests.js';
@@ -564,17 +564,43 @@ export class Hud {
     }
     if (kind === 'attack') {
       let total = 0;
+      const stock = w.hq(me).stockOut;
+      const chosen = {};
       for (const row of $('army').querySelectorAll('.troop')) {
         const { troop } = row.dataset;
+        const have = cnt(stock, troop);
         const n = this.chosen(troop);
+        chosen[troop] = n;
         total += n;
-        row.querySelector('span').textContent = `${goodName(troop)} ${n}/${cnt(w.hq(me).stockOut, troop)}`;
+        row.hidden = troop === 'archer' && have === 0; // no archers to choose from: no row
+        row.querySelector('.count').textContent = `${n} / ${have}`;
       }
       const horses = spareHorses(w, me);
       $('horses').textContent = horses
         ? `${horses} spare horse${horses > 1 ? 's' : ''}: ${Math.min(horses, total)} of ${total} will ride`
         : 'No spare horses: everyone walks';
-      $('send').textContent = `Send ${total}`;
+      $('armytitle').textContent = `Attack the ${b.name}`;
+      const defenders = w.enemyDefenders(b);
+      $('armydef').textContent = defenders ? `${defenders} defender${defenders > 1 ? 's' : ''}` : 'undefended';
+      // a rough forecast: the hit points you send (a horse adds some to a soldier first, then an archer) against theirs
+      let ride = horses;
+      let power = 0;
+      for (const role of ['soldier', 'archer']) {
+        const each = (role === 'soldier' ? ATTACKER_HP : ARCHER_HP) + veteranHp(w, me, role);
+        const mounted = Math.min(ride, chosen[role] || 0);
+        ride -= mounted;
+        power += (chosen[role] || 0) * each + mounted * MOUNT_HP[role];
+      }
+      const theirs = b.garrison.reduce((n, hp) => n + hp, 0);
+      const odds = $('odds');
+      let level = '';
+      if (total === 0) odds.textContent = 'Choose who to send.';
+      else if (b.kind !== 'military' && !w.hqIds.includes(b.id) && theirs === 0) { odds.textContent = 'Nobody defends it.'; level = 'good'; }
+      else if (power >= theirs * 1.6) { odds.textContent = 'Good odds: you should win.'; level = 'good'; }
+      else if (power >= theirs) { odds.textContent = 'An even fight. Send more to be safe.'; level = 'even'; }
+      else { odds.textContent = 'Risky: you will probably lose. Send more.'; level = 'bad'; }
+      odds.className = level;
+      $('send').textContent = total ? `Send ${total} to attack` : 'Send';
       $('send').disabled = total === 0;
     }
     if (kind === 'reinforce') {
