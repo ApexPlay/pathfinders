@@ -30,11 +30,12 @@ import { newSignals, updateSignals, gift, ping, emote } from './signals.js';
 import { newFestival, startFestival, festivalLeft, FESTIVAL_PACE } from './festival.js';
 import { updateEnemyTown } from './enemy.js';
 import { newTally, updateTally } from './tally.js';
-import { cropGrowth, announceSeasons } from './seasons.js';
+import { cropGrowth, announceSeasons, chance } from './seasons.js';
 import { newEvents, updateEvents } from './events.js';
 import { placeEnemy, updateMilitary, heal, woundedNear, attack, reinforce, arrive, retire, returnToPost, DEFENDER_HP, ARCHER_HP, MILITIA } from './military.js';
 import { islandId } from './islands.js';
 import { setupFog, updateFog, uncovered, sendScout } from './fog.js';
+import { openSea, placeSeaFish, seaPathfinder, updateBoats, dockAt, sendFishingBoat, seaAttack } from './boats.js';
 
 export const TICKS_PER_SECOND = 10;
 const CUT_OFF_TICKS = 300; // how long carriers leave a building alone after one could not get there
@@ -180,6 +181,12 @@ export class World {
     this._syncPaths();
     for (const p of this.humans) this._ensureRiverBank(p); // outcrops and ponds can have cut a brook off
     this.finds = placeFinds(this); // last, so it never changes how the rest of the island came out
+    // the open sea, its shoals and the boats on it: last, so nothing before it comes out differently
+    this.sea = openSea(this.map);
+    placeSeaFish(this.map, this.sea, (i) => chance(this.seed, i, 91));
+    this.seaPaths = seaPathfinder(this);
+    this.fleet = [];     // fishing boats at sea (see boats.js)
+    this.fleetSeq = 0;
     setupFog(this, fog);
   }
 
@@ -354,6 +361,7 @@ export class World {
     if (this.tick % 3 === 0) runDispatcher(this);
     this._updateSettlers();
     updateFog(this);
+    updateBoats(this);
     this._spawnCarriers();
     updateMilitary(this);
     if (this.tick % 20 === 0 && !this.result) this._checkPeacefulWin();
@@ -405,8 +413,10 @@ export class World {
       let err = '';
       if (this.out[player]) err = 'Your headquarters has fallen. You can only watch now.';
       else if (c.type === 'place') err = this.place(c.building, c.x, c.y, player);
-      else if (c.type === 'attack' && this.buildings[c.target] && !uncovered(this, player, this.buildings[c.target].cell)) err = 'You have not found that yet';
+      else if ((c.type === 'attack' || c.type === 'seaattack') && this.buildings[c.target] && !uncovered(this, player, this.buildings[c.target].cell)) err = 'You have not found that yet';
       else if (c.type === 'scout') err = sendScout(this, player, c.x, c.y);
+      else if (c.type === 'fishboat') err = sendFishingBoat(this, c.id, player);
+      else if (c.type === 'seaattack') err = seaAttack(this, c.target, c.n, player);
       else if (c.type === 'attack') err = attack(this, c.target, { soldier: c.soldiers ?? c.count, archer: c.archers }, player);
       else if (c.type === 'demolish') err = demolish(this, c.id, player);
       else if (c.type === 'reinforce') err = reinforce(this, c.id, player);
@@ -507,6 +517,7 @@ export class World {
     }
     if (said.length) return said.join('. ');
     if (def.onRiver && !this._riverBy(x, y).length) return 'Goes on a river bank';
+    if (def.onShore && dockAt(this, x, y) < 0) return 'Goes on the coast, beside the open sea';
     const cell = m.idx(x, y);
     for (const s of this.settlers) {
       if (s.retired) continue;

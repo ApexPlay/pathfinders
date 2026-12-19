@@ -10,6 +10,14 @@ export const LOOKS = {
     flowers: true, tone: [0, 0, 0], capAt: 42, cap: 'rgb(244,246,252)', lava: false,
     mini: ['#2f5f87', '#8b8378', '#3d6b34', '#7ea653'],
   },
+  chain: { // the green island's colours, brighter, with turquoise shallows
+    lush: [0.38, 0.64, 0.3], dry: [0.56, 0.7, 0.32], deep: [0.24, 0.5, 0.26], straw: [0.7, 0.7, 0.34],
+    sand: [0.95, 0.9, 0.7], rock: [0.5, 0.47, 0.42], shallow: [0.3, 0.76, 0.78],
+    blades: ['rgba(40,86,36,0.45)', 'rgba(160,210,90,0.5)'], grain: ['rgba(24,60,22,0.36)', 'rgba(220,240,132,0.36)'],
+    tufts: ['rgba(30,82,30,0.22)', 'rgba(188,192,80,0.22)', 'rgba(120,96,52,0.16)'],
+    flowers: true, tone: [0, 0, 0], capAt: 42, cap: 'rgb(244,246,252)', lava: false,
+    mini: ['#2a7fa0', '#8b8378', '#3d6b34', '#80b058'],
+  },
   desert: {
     lush: [0.86, 0.73, 0.45], dry: [0.93, 0.8, 0.52], deep: [0.78, 0.62, 0.38], straw: [0.95, 0.86, 0.62],
     sand: [0.97, 0.92, 0.74], rock: [0.62, 0.46, 0.34], shallow: [0.36, 0.74, 0.72],

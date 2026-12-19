@@ -57,6 +57,8 @@ export class Settler {
     this.post = -1;        // guard tower a soldier has marched out of
     this.foe = -1;         // enemy settler that soldier is after
     this.retired = false;  // gone from the game (dead, or moved into a building)
+    this.boat = false;     // an archer sailing in a boat (see boats.js)
+    this.dock = -1;        // ... and the water cell it sails home to
   }
 
   setPath(p) {

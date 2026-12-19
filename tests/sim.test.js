@@ -2758,6 +2758,35 @@ section('Island types');
   const a = new World(7, { island: 'desert' });
   const b = new World(7, { island: 'desert' });
   check(JSON.stringify(a.map.terrain) === JSON.stringify(b.map.terrain), 'the same seed and island type make the same land');
+  // the chain: a main island and islets that only a boat can reach
+  let isletsOk = true;
+  let walkable = true;
+  let most = 0;
+  for (let seed = 1; seed <= 5; seed++) {
+    const chain = new World(seed, { island: 'chain' });
+    const parts = [];
+    const taken = new Set();
+    for (let i = 0; i < chain.map.terrain.length; i++) {
+      if (chain.map.terrain[i] !== GRASS || taken.has(i)) continue;
+      const part = [i];
+      taken.add(i);
+      for (let q = 0; q < part.length; q++) {
+        const x = part[q] % chain.map.width;
+        for (const k of [x > 0 ? part[q] - 1 : -1, x < chain.map.width - 1 ? part[q] + 1 : -1, part[q] - chain.map.width, part[q] + chain.map.width]) {
+          if (k >= 0 && k < chain.map.terrain.length && chain.map.terrain[k] === GRASS && !taken.has(k)) { taken.add(k); part.push(k); }
+        }
+      }
+      parts.push(part);
+    }
+    const main = parts.reduce((a, b) => (b.length > a.length ? b : a));
+    const islets = parts.filter((p) => p !== main && p.length >= 60);
+    most = Math.max(most, islets.length);
+    if (islets.length < 2) isletsOk = false;
+    if (!main.includes(chain.hq(1).door) || islets.some((p) => chain.paths.find(chain.hq(1).door, p[0]) !== null)) walkable = false;
+    if (!chain.map.fish.some((v) => v === 2)) isletsOk = false;
+  }
+  check(isletsOk && most >= 4, 'the island chain has several islets round the main island, with shoals in the sea between');
+  check(walkable, 'you start on the main island, and no islet can be walked to');
   // a saved town keeps its island, replayed or opened from its snapshot
   const save = JSON.parse(JSON.stringify(makeSave(a)));
   check(save.island === 'desert', 'the save names the island');
@@ -2878,6 +2907,124 @@ section('Fog of war');
   for (const node of old.nodes) if (node[0] === 'World') { delete node[1].fogOn; delete node[1].explored; delete node[1].scouts; delete node[1].exploredVersion; }
   const reopened = restore(old, World);
   check(reopened.fogOn === false && uncovered(reopened, 1, 3), 'a town saved before fog opens with none');
+}
+
+section('Boats');
+{
+  const { takeSnapshot, restore } = await import('../js/sim/snapshot.js');
+  const { dockAt, MAX_AT_SEA, MIN_SEA } = await import('../js/sim/boats.js');
+  const { cnt: count } = await import('../js/sim/building.js');
+  const said = (w, text) => w.messages.some((m) => (m.text || m).includes(text));
+  // a spot on the coast of the open sea that the headquarters can walk to, nearest first
+  const coastSpots = (w) => {
+    const m = w.map;
+    const hq = w.hq(1);
+    const spots = [];
+    for (let y = 2; y < m.height - 3; y++) {
+      for (let x = 2; x < m.width - 3; x++) {
+        if (m.isGrass(x, y) && m.isGrass(x + 1, y + 1) && m.isClear(m.idx(x, y)) && m.isClear(m.idx(x + 1, y + 1)) && dockAt(w, x, y) >= 0
+          && !w.occupancy.has(m.idx(x, y)) && w.paths.find(hq.door, m.idx(x + 1, y + 1))) spots.push([x, y]);
+      }
+    }
+    return spots.sort((a, b) => ((a[0] - hq.x) ** 2 + (a[1] - hq.y) ** 2) - ((b[0] - hq.x) ** 2 + (b[1] - hq.y) ** 2));
+  };
+  const withYard = (opts = {}, seed = 20261212) => {
+    const w = new World(seed, opts);
+    const [x, y] = coastSpots(w)[0];
+    w.territory.claim(x, y, 4, 1);
+    w.queue({ type: 'place', building: 'shipyard', x, y });
+    for (let i = 0; i < 6000 && count(w.hq().stockOut, 'boat') < 1; i++) w.step();
+    return { w, yard: w.buildings.find((b) => b.typeId === 'shipyard') };
+  };
+
+  // every kind of island has open sea, with shoals out in it
+  let seas = true;
+  for (const island of ISLAND_IDS) {
+    for (let seed = 1; seed <= 4; seed++) {
+      const w = new World(seed, { island });
+      const cells = w.sea.reduce((n, v) => n + v, 0);
+      const shoals = w.map.fish.reduce((n, v) => n + (v === 2 ? 1 : 0), 0);
+      if (cells < MIN_SEA || shoals < 5) { seas = false; note(`    ${island} seed ${seed}: ${cells} sea cells, ${shoals} shoals`); }
+    }
+  }
+  check(seas, 'every island has open sea with shoals far from shore');
+  const w0 = new World(20261212);
+  check([...w0.sea.keys()].every((i) => !w0.sea[i] || (w0.map.terrain[i] === WATER && !w0.map.river[i])), 'the open sea is water, but never a river');
+  check(w0.map.fish.every((v, i) => v !== 2 || w0.sea[i]), 'sea shoals lie in the open sea');
+
+  // building it
+  const inland = findSpot(w0, 'sawmill');
+  check(w0.canPlace('shipyard', inland[0], inland[1]).includes('coast'), 'a shipyard has to go on the coast of the open sea');
+  check(w0.hq().stockOut.boat === undefined || w0.hq().stockOut.boat === 0, 'a new game starts with no boats');
+
+  // the chain: planks to a boat, and the boat fishing
+  const { w, yard } = withYard();
+  check(!!yard && yard.constructed, 'the shipyard was built');
+  check(count(w.hq().stockOut, 'boat') >= 1, 'the shipwright turned planks into a boat, and it waits at the headquarters');
+  const boats = count(w.hq().stockOut, 'boat');
+  w.queue({ type: 'fishboat', id: yard.id });
+  w.step();
+  check(w.fleet.length === 1 && count(w.hq().stockOut, 'boat') === boats - 1, 'sending a boat fishing takes one from the headquarters');
+  const fish0 = w.stats.fish || 0;
+  for (let i = 0; i < 3000; i++) w.step();
+  check((w.stats.fish || 0) - fish0 >= 3, 'the boat brought fish home from the open sea');
+  check(count(w.hq().stockOut, 'fish') >= 3, 'and carriers took them to the headquarters');
+  check(w.map.terrain[w.fleet[0].cell] === WATER, 'the boat is on the water');
+  const noBoat = new World(20261212);
+  noBoat.queue({ type: 'fishboat', id: 0 });
+  noBoat.step();
+  check(said(noBoat, 'finished Shipyard'), 'a boat cannot be sent without a yard');
+  w.hq().stockOut.boat = 20;
+  for (let k = 0; k < MAX_AT_SEA + 1; k++) { w.queue({ type: 'fishboat', id: yard.id }); w.step(); }
+  check(w.fleet.length === MAX_AT_SEA && said(w, 'at once'), `at most ${MAX_AT_SEA} boats fish at once`);
+
+  // the same game, saved and opened again, keeps going the same way
+  const save = JSON.parse(JSON.stringify(makeSave(w)));
+  const again = loadSave({ ...save, v: save.v - 1 });
+  check(again.fleet.length === w.fleet.length && again.sea.join() === w.sea.join(), 'a saved town keeps its boats and its sea');
+  for (let i = 0; i < 600; i++) { w.step(); again.step(); }
+  check(JSON.stringify(w.fleet) === JSON.stringify(again.fleet) && count(w.hq().stockOut, 'fish') === count(again.hq().stockOut, 'fish'), 'and goes on the same way as the original');
+  const old = JSON.parse(JSON.stringify(takeSnapshot(new World(20261212))));
+  for (const node of old.nodes) if (node[0] === 'World') { delete node[1].sea; delete node[1].fleet; delete node[1].fleetSeq; }
+  const reopened = restore(old, World);
+  check(reopened.sea.some((v) => v) && Array.isArray(reopened.fleet) && reopened.map.fish.some((v) => v === 2), 'a town saved before boats gets its sea and shoals');
+
+  // fog: a boat uncovers the sea it sails over
+  const fogged = withYard({ fog: true });
+  const seen0 = fogged.w.explored[1].reduce((n, v) => n + v, 0);
+  fogged.w.queue({ type: 'fishboat', id: fogged.yard.id });
+  for (let i = 0; i < 1500; i++) fogged.w.step();
+  check(fogged.w.explored[1].reduce((n, v) => n + v, 0) > seen0 + 60, 'a boat uncovers the sea it sails over');
+
+  // attacking from the water
+  const r = withYard();
+  const rw = r.w;
+  const rm = rw.map;
+  // an enemy building on the coast: a plain one, which archers can wreck
+  const dock = dockAt(rw, r.yard.x, r.yard.y);
+  const [ex, ey] = coastSpots(rw).find(([x, y]) => (x - r.yard.x) ** 2 + (y - r.yard.y) ** 2 > 100 && rw.seaPaths.find(dock, dockAt(rw, x, y)) !== null);
+  const target = rw._addBuilding('woodcutter', rm.idx(ex, ey));
+  target.player = 2;
+  target.constructed = true;
+  rw.hq().stockOut.boat = 2;
+  rw.hq().stockOut.archer = 2;
+  rw.queue({ type: 'seaattack', target: target.id, n: 2 });
+  rw.step();
+  const crew = rw.settlers.filter((s) => s.boat && !s.retired);
+  check(crew.length === 2 && count(rw.hq().stockOut, 'boat') === 0 && count(rw.hq().stockOut, 'archer') === 0, 'two boats sail with an archer each');
+  check(crew.every((s) => rm.terrain[s.cell] === WATER), 'and they start on the water');
+  let wrecked = false;
+  for (let i = 0; i < 3000 && !(wrecked && crew.every((s) => s.retired)); i++) {
+    rw.step();
+    if (target.razed || target.demolished) wrecked = true;
+  }
+  check(wrecked, 'archers shooting from the water wrecked the building');
+  check(crew.every((s) => s.retired) && count(rw.hq().stockOut, 'archer') === 2 && count(rw.hq().stockOut, 'boat') === 2, 'the archers sailed home and the boats were kept');
+  rw.queue({ type: 'seaattack', target: rw.hq(2).id, n: 1 });
+  rw.hq().stockOut.boat = 1;
+  rw.hq().stockOut.archer = 1;
+  rw.step();
+  check(said(rw, 'coast') || said(rw, 'bowshot'), 'a building far from the sea cannot be attacked by boat');
 }
 
 finish('sim');

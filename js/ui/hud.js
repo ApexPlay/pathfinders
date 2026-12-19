@@ -9,6 +9,7 @@ import { awayFrom, spareHorses } from '../sim/military.js';
 import { TICKS_PER_SECOND, SPARE_TOOL_TICKS } from '../sim/world.js';
 import { seasonInfo, weatherOf } from '../sim/seasons.js';
 import { currentQuest, rewardText } from '../sim/quests.js';
+import { BOATS_PER_RAID } from '../sim/boats.js';
 import { FESTIVAL_COST, canFestival, festivalLeft, festivalLength } from '../sim/festival.js';
 import { buildIcon, goodIcon, pictureIcon } from './icons.js';
 
@@ -22,7 +23,7 @@ const GROUPS = [
   ['Metal', ['coal_mine', 'iron_mine', 'copper_mine', 'gold_mine', 'smelter', 'toolsmith']],
   ['Army', ['weaponsmith', 'barracks', 'guard_tower', 'archery_range', 'watchtower']],
   ['Magic', ['mage_hut', 'healer']],
-  ['Transport', ['horse_stable', 'camel_stable', 'carriage_works']],
+  ['Transport', ['horse_stable', 'camel_stable', 'carriage_works', 'shipyard']],
   ['Town', ['house', 'storage', 'monument', 'bench', 'lamp_post', 'flower_bed', 'fountain']],
 ];
 const STOCK_GROUPS = STORE_GROUPS;
@@ -82,6 +83,8 @@ export class Hud {
     $('star').addEventListener('click', () => { if (this.selected) this.onCommand({ type: 'star', id: this.selected.id }); });
     $('quest').addEventListener('click', () => { this.questFolded = !this.questFolded; });
     $('festival').addEventListener('click', () => this.onCommand({ type: 'festival' }));
+    $('seasend').addEventListener('click', () => { if (this.selected) this.onCommand({ type: 'seaattack', target: this.selected.id, n: this.seaCrew() }); });
+    $('fishboat').addEventListener('click', () => { if (this.selected) this.onCommand({ type: 'fishboat', id: this.selected.id }); });
     $('upgradebtn').addEventListener('click', () => { if (this.selected) this.onCommand({ type: 'upgrade', id: this.selected.id }); });
     $('pausebtn').addEventListener('click', () => { if (this.selected) this.onCommand({ type: 'pause', id: this.selected.id }); });
     $('enemy').addEventListener('click', () => onShowEnemy());
@@ -379,6 +382,12 @@ export class Hud {
     this._updateActions();
   }
 
+  /** How many boats a sea attack would send: as many as there are boats and archers, up to what one raid takes. */
+  seaCrew() {
+    const hq = this.world.hq(this.me).stockOut;
+    return Math.min(cnt(hq, 'boat'), cnt(hq, 'archer'), BOATS_PER_RAID);
+  }
+
   sendSelected() {
     if (this.selected) this.onCommand({ type: 'attack', target: this.selected.id, soldiers: this.chosen('soldier'), archers: this.chosen('archer') });
   }
@@ -415,6 +424,22 @@ export class Hud {
     if (next) {
       $('upgradebtn').textContent = `Upgrade to level ${b.level + 1} (${costText({ cost: next })})`;
       $('upgradebtn').disabled = !!canUpgrade(w, b.id, me);
+    }
+    // boats: fish from your finished shipyard, or sail archers against an enemy building
+    const boats = cnt(w.hq(me).stockOut, 'boat');
+    const yards = w.buildings.some((y) => y.typeId === 'shipyard' && y.player === me && y.constructed && !y.demolished);
+    const fishing = mineNow && b.typeId === 'shipyard' && b.constructed;
+    $('fishboat').hidden = !fishing;
+    if (fishing) {
+      $('fishboat').textContent = `Send a boat fishing (${boats} ready, ${w.fleet.filter((f) => f.player === me).length} out)`;
+      $('fishboat').disabled = boats === 0;
+    }
+    const bySea = kind === 'attack' && yards;
+    $('seasend').hidden = !bySea;
+    if (bySea) {
+      const crew = this.seaCrew();
+      $('seasend').textContent = crew ? `By sea: ${crew} boat${crew > 1 ? 's' : ''}, an archer in each` : 'By sea (needs a boat and an archer)';
+      $('seasend').disabled = crew === 0;
     }
     this.actions.hidden = kind === '' && !removable && !stocking && !mineNow;
     const button = $('demolish');
@@ -776,6 +801,7 @@ export class Hud {
       if (b.typeId === 'cattle_farm') lines.push('Milk goes to the Dairy and cows to the Butcher.');
       if (b.typeId === 'dairy') lines.push('Churns milk into butter, which miners eat.');
       if (b.typeId === 'beekeeper') lines.push('Honey goes to the Mage Hut and the Healer.');
+      if (b.typeId === 'shipyard') lines.push('Builds boats from planks; they wait at the headquarters. Send one fishing in the open sea, or with an archer to shoot an enemy building on the coast.');
       if (b.typeId === 'mage_hut') lines.push('Brews gold and honey into spells. Each spell shields 3 soldiers or archers you send to attack.');
       if (b.typeId === 'healer') lines.push('Spends honey to mend wounded defenders in towers within 12 tiles.');
       const tool = b.workerId >= 0 ? this.world.settlers[b.workerId].tool : '';

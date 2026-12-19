@@ -314,7 +314,7 @@ function treeBody(c, kind, tint, size, logs, snowy = false) {
 export function drawTree(ctx, px, py, logs, cx, cy, time = 0) {
   const { kind, tint, size } = treeLook(cx, cy);
   const l = Math.min(logs, 3);
-  const spr = sprite(`tree${island}${kind}${tint}${size}${l}`, 46, 58, 22, (c) => (island === 'green' ? treeBody(c, kind, tint, size, l) : islandTree(c, kind, tint, size, l)));
+  const spr = sprite(`tree${island}${kind}${tint}${size}${l}`, 46, 58, 22, (c) => (island === 'green' || island === 'chain' ? treeBody(c, kind, tint, size, l) : islandTree(c, kind, tint, size, l)));
   const bx = px + hash01(cx, cy, 1) * 12 - 6;
   const by = py + hash01(cx, cy, 2) * 6 - 3;
   const gust = time ? gustAt(time, bx) : 0;
@@ -770,6 +770,12 @@ export function goodBody(c, good) {
       drawCart(c, -2, 8, 1);
       c.restore();
       break;
+    case 'boat':
+      c.save();
+      c.scale(0.5, 0.5);
+      drawBoat(c, 0, 8, 0, { still: true });
+      c.restore();
+      break;
     case 'pig': {
       softShadow(c, 0, 3, 9, 3, 0.26);
       for (const x of [-4, -1, 2, 4]) line(c, x, 0, x, 3, 'rgb(180,108,108)', 1.6);
@@ -977,6 +983,7 @@ export const ROLE_COLORS = {
   miner: [0.38, 0.36, 0.42],
   stablehand: [0.42, 0.36, 0.3],
   wainwright: [0.45, 0.28, 0.2],
+  shipwright: [0.2, 0.36, 0.5],
   smelter: [0.8, 0.28, 0.14],
   toolsmith: [0.2, 0.42, 0.55],
 };
@@ -1441,6 +1448,12 @@ function drawHat(ctx, x, y, role, way = 1, rank = 0) {
       rect(ctx, x - 3.5, y - 6.5, 7.0, 4.1, css([0.36, 0.24, 0.16]));
       ctx.strokeStyle = INK; ctx.lineWidth = 1.0; ctx.strokeRect(x - 3.5, y - 6.5, 7.0, 4.1);
       break;
+    case 'shipwright':
+      // a sailor's cap: white crown, blue band
+      circle(ctx, x, y - 2.6, 4.4, INK);
+      circle(ctx, x, y - 2.8, 3.9, css([0.94, 0.94, 0.9]));
+      rect(ctx, x - 4.2, y - 1.6, 8.4, 1.5, css([0.16, 0.3, 0.56]));
+      break;
     case 'stablehand':
       circle(ctx, x, y - 2, 4.4, INK);
       circle(ctx, x, y - 2, 3.9, css([0.52, 0.38, 0.24]));
@@ -1625,6 +1638,7 @@ export const STYLES = {
   horse_stable: { hw: 27, h: 15, roof: 14, wall: [0.64, 0.42, 0.26], roofCol: [0.44, 0.22, 0.16], tex: 'plank' },
   camel_stable: { hw: 27, h: 16, roof: 11, wall: [0.86, 0.72, 0.5], roofCol: [0.72, 0.5, 0.28], tex: 'stone' },
   carriage_works: { hw: 27, h: 16, roof: 13, wall: [0.7, 0.54, 0.34], roofCol: [0.24, 0.32, 0.44], tex: 'plank' },
+  shipyard: { hw: 27, h: 15, roof: 12, wall: [0.5, 0.4, 0.3], roofCol: [0.18, 0.34, 0.5], tex: 'plank' },
   cattle_farm: { hw: 26, h: 15, roof: 15, wall: [0.7, 0.26, 0.2], roofCol: [0.36, 0.3, 0.28], tex: 'plank' },
   dairy: { hw: 20, h: 15, roof: 14, wall: [0.92, 0.9, 0.84], roofCol: [0.36, 0.55, 0.74], tex: 'plaster' },
   butcher: { hw: 21, h: 15, roof: 14, wall: [0.82, 0.76, 0.68], roofCol: [0.56, 0.16, 0.16], tex: 'plaster' },
@@ -2238,6 +2252,15 @@ function buildingBody(c, typeId, cast) {
     line(c, -hw - 4, -1, -hw - 4, 7, 'rgb(70,44,24)', 1);
     drawCart(c, hw + 6, 10, -1);
   }
+  if (typeId === 'shipyard') {
+    // a boat on the stocks, a coil of rope and a few planks
+    drawBoat(c, hw + 9, 11, 0, { still: true });
+    line(c, hw - 1, 14, hw + 19, 14, 'rgb(96,64,36)', 1.6);
+    line(c, hw + 1, 16, hw + 21, 16, 'rgb(96,64,36)', 1.6);
+    ellipse(c, -hw - 5, 6, 4.6, 2.6, 'rgb(190,160,100)');
+    ellipse(c, -hw - 5, 4.6, 4, 2, 'rgb(214,184,120)');
+    for (let k = 0; k < 3; k++) rect(c, -hw - 12, 8 + k * 2.2, 11, 1.8, 'rgb(188,150,96)');
+  }
   if (typeId === 'cattle_farm') {
     // two cows and a fence
     drawCow(c, -hw - 6, 8, 1);
@@ -2611,6 +2634,38 @@ export function drawShoal(c, x, y, seed, time) {
     ellipse(c, fx, fy - 0.3, 4.6, 2, '#dfeaf2');
     poly(c, [[fx - face * 4, fy], [fx - face * 8.5, fy - 3 + wag], [fx - face * 8.5, fy + 3 + wag]], '#dfeaf2');
     circle(c, fx + face * 2.6, fy - 0.6, 0.8, '#173a52');
+  }
+  c.restore();
+}
+
+/**
+ * A small boat on the water at (x, y): a dark hull, a bench and a sail. It rocks a little as
+ * time goes by. `still` draws it without the rocking or the water around it (for icons and
+ * the shipyard); `catch` heaps fish in it.
+ */
+export function drawBoat(c, x, y, time = 0, { still = false, catch: haul = 0, sail = true } = {}) {
+  const rock = still ? 0 : Math.sin(time * 2.2 + x * 0.05) * 1.2;
+  c.save();
+  c.translate(x, y + rock * 0.4);
+  if (!still) {
+    // a little wake and shadow on the water
+    ellipse(c, 0, 3.4, 17, 4.4, 'rgba(10,40,60,0.28)');
+    c.strokeStyle = 'rgba(255,255,255,0.5)';
+    c.lineWidth = 1;
+    c.beginPath();
+    c.ellipse(0, 3.2, 16 + Math.sin(time * 3) * 1.2, 4.2, 0, 0, Math.PI * 2);
+    c.stroke();
+  }
+  c.rotate(rock * 0.02);
+  // hull: a curved dark outside, a lighter inside rim
+  poly(c, [[-15, -3], [-11, 4], [11, 4], [16, -4], [12, -2.4], [-11, -1.8]], 'rgb(96,58,30)');
+  poly(c, [[-15, -3], [-11, -1.8], [12, -2.4], [16, -4], [0, -5.2]], 'rgb(176,126,74)');
+  line(c, -11, 4, 11, 4, 'rgba(30,16,8,0.5)', 1);
+  for (let k = 0; k < haul; k++) ellipse(c, -4 + k * 4.5, -3.4, 2.6, 1.2, k % 2 ? 'rgb(170,200,226)' : 'rgb(204,222,240)');
+  if (sail) {
+    line(c, 0, -3, 0, -21, 'rgb(84,54,30)', 1.6);
+    poly(c, [[1, -20], [11, -6], [1, -6]], 'rgb(246,240,226)');
+    poly(c, [[-1, -18], [-9, -7], [-1, -7]], 'rgb(226,218,200)');
   }
   c.restore();
 }

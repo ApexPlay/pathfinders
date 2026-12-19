@@ -9,14 +9,15 @@ const FORD_COST = 2.5; // wading is slow, so a dry way round is often quicker
 const DIRS = [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [1, -1], [-1, 1], [-1, -1]];
 
 export class Pathfinder {
-  constructor(map, wear) {
+  /** `sea`, if given, is a picture of the open sea (1 = water boats may sail): then only that is open. */
+  constructor(map, wear, sea = null) {
     this.wear = wear;
     this.ford = map.ford;
     this.w = map.width;
     this.h = map.height;
     const n = this.w * this.h;
     this.solid = new Uint8Array(n);
-    for (let i = 0; i < n; i++) this.solid[i] = map.terrain[i] === GRASS ? 0 : 1;
+    for (let i = 0; i < n; i++) this.solid[i] = sea ? (sea[i] ? 0 : 1) : (map.terrain[i] === GRASS ? 0 : 1);
     this.g = new Float64Array(n);
     this.parent = new Int32Array(n);
     this.seen = new Uint32Array(n);

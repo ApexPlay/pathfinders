@@ -13,6 +13,7 @@
 
 export const SIGHT = 3;         // how far past its border, or from a person, a town sees
 export const SCOUT_SIGHT = 6;   // a scout sees further
+export const BOAT_SIGHT = 5;    // a fishing boat sees this far, so boats uncover the sea
 export const SCOUT_STEP = 2;    // ticks for a scout to walk one cell: faster than anyone else
 export const SCOUT_WAIT = 40;   // ticks a scout looks about at the far end, before coming home
 export const REVEAL_EVERY = 6;  // the town's own sight is refreshed this often
@@ -67,6 +68,7 @@ export function updateFog(w, force = false) {
     if (b.demolished || b.razed || !w.explored[b.player]) continue;
     reveal(w, b.player, b.cell, (b.constructed && b.def.territory ? b.def.territory : 0) + SIGHT);
   }
+  for (const f of w.fleet || []) reveal(w, f.player, f.cell, BOAT_SIGHT); // boats see far over the water
   for (const s of w.settlers) {
     if (s.retired || !w.explored[s.player]) continue;
     reveal(w, s.player, s.cell, SIGHT);
