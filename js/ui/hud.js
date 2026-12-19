@@ -54,9 +54,10 @@ const HOLD_MS = 450; // press this long on a touch screen to read a button inste
 const $ = (id) => document.getElementById(id);
 const foodNames = FOODS.map((g) => goodName(g).toLowerCase());
 const foodText = `food (${foodNames.slice(0, -1).join(', ')} or ${foodNames.at(-1)})`;
-const costText = (def) => Object.entries(def.cost).map(([g, n]) => `${n} ${goodName(g).toLowerCase()}`).join(', ');
+const unitName = (g, n) => { const s = goodName(g).toLowerCase(); return n === 1 && s.endsWith('s') && !s.endsWith('ss') ? s.slice(0, -1) : s; };
+const costText = (def) => Object.entries(def.cost).map(([g, n]) => `${n} ${unitName(g, n)}`).join(', ');
 /** The same, tighter, for a button: '3 planks \u00b7 2 stone'. */
-const costShort = (cost) => Object.entries(cost).map(([g, n]) => `${n} ${goodName(g).toLowerCase()}`).join(' \u00b7 ');
+const costShort = (cost) => Object.entries(cost).map(([g, n]) => `${n} ${unitName(g, n)}`).join(' \u00b7 ');
 const costPics = (cost) => Object.entries(cost).map(([g, n]) => `<span class="cost"><img src="${goodIcon(g)}" alt="${goodName(g)}">${n}</span>`).join('');
 
 /** 'Autumn, rain' for the top bar. */
