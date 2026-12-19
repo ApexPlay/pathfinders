@@ -43,7 +43,7 @@ export class ResearchPanel {
       const need = t.needs.length ? `Needs ${t.needs.map((n) => TECHS[n].name).join(' and ')}. ` : '';
       const state = done ? '<span>Done</span>' : `<button type="button" data-tech="${id}"${ready ? '' : ' disabled'}>${t.cost} points</button>`;
       return `<div class="tech ${done ? 'done' : blocked ? 'locked' : ''}"><div class="what"><b>${t.name}</b>`
-        + `<small>Opens ${t.gives}.</small><small>${names(t.unlocks)}. ${done ? '' : need}</small></div>${state}</div>`;
+        + `<small>Opens ${t.gives}.</small><small>${t.unlocks.length ? `${names(t.unlocks)}. ` : ''}${done ? '' : need}</small></div>${state}</div>`;
     }).join('');
     const unlocked = allResearched(world, me);
     const masteryRows = Object.entries(MASTERY).map(([id, m]) => {

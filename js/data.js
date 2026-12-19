@@ -294,6 +294,7 @@ export const TECHS = {
   wagons: { name: 'Carriages', cost: 10, needs: ['horses', 'smelting'], unlocks: ['carriage_works'], gives: 'carriages, which carry four' },
   magic: { name: 'Spellcraft', cost: 12, needs: ['gold', 'groves'], unlocks: ['mage_hut'], gives: 'spells to shield your attackers' },
   sailing: { name: 'Seafaring', cost: 10, needs: [], unlocks: ['shipyard'], gives: 'boats, to fish at sea or shoot from' },
+  roads: { name: 'Paved roads', cost: 8, needs: ['mining'], unlocks: [], gives: 'stone-paved roads that speed up carriers' },
 };
 
 /** The research that unlocks a building, or '' if it is there from the start. */

@@ -3651,3 +3651,18 @@ finish('sim');
   w.step();
   check(masteryLevel(w, 1, 'master_crafts') === 1 && w.workTime(s, 100) < beforeWork, 'Master Crafts speeds up work');
 }
+
+// --- Paved roads research speeds up carriers on worn trails -------------------
+{
+  const { PACE } = await import('../js/sim/settler.js');
+  const { TRAIL_WEAR } = await import('../js/sim/wear.js');
+  const w = new World(20261212, { openTech: false });
+  const c = w.idleCarriers(1)[0];
+  const next = c.cell + 1;
+  w.wear.value[next] = TRAIL_WEAR;
+  c.setPath([c.cell, next]);
+  c.advance(w.wear, w.map.ford, false);
+  const basePace = c.pace;
+  c.advance(w.wear, w.map.ford, true);
+  check(basePace === PACE[2] && c.pace > basePace, 'Paved roads research makes carriers faster on worn paths');
+}
