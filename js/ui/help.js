@@ -87,7 +87,7 @@ export class Help {
 
     const needFood = world.buildings.some((b) => b.player === me && b.constructed && !b.demolished && b.def.eats && hud.waitingKind(b) === 'materials');
     if (needFood) {
-      notes.push(['Miners need food', 'Mines require bread, meat, fish, or butter before miners can dig.']);
+      notes.push(['Miners need food', 'Mines require bread, meat, fish, cheese, or butter before miners can dig.']);
     }
 
     const cutOff = hud.waitingIds.filter((id) => hud.waitingKind(world.buildings[id]) === 'cutoff');
