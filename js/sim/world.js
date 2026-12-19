@@ -115,7 +115,7 @@ export class World {
     this.resultReason = '';     // how it ended in peace: '', 'monument' or 'population'
     this.fieldTimers = new Map(); // cell -> ticks until the crop is ripe
     this.plantTimers = new Map(); // cell -> ticks until a picked wild plant is ripe again
-    this.spareTool = [0, 0, 0];   // ticks each headquarters has spent forging a spare tool
+    this.spareTool = [0, 0, 0, 0]; // ticks each headquarters has spent forging a spare tool
     this.tick = 0;
     this.seasonStart = 0;       // the tick this town's first spring began
     this.events = newEvents(0); // see events.js

@@ -44,7 +44,14 @@ async function meetingPlace(code) {
       const iv = crypto.getRandomValues(new Uint8Array(12));
       const data = new TextEncoder().encode(JSON.stringify(note));
       const locked = new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, key, data));
-      return btoa(String.fromCharCode(...iv, ...locked));
+      const bytes = new Uint8Array(iv.length + locked.length);
+      bytes.set(iv);
+      bytes.set(locked, iv.length);
+      let bin = '';
+      for (let i = 0; i < bytes.length; i += 0x8000) {
+        bin += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+      }
+      return btoa(bin);
     },
     async unlock(message) {
       const bytes = Uint8Array.from(atob(message), (c) => c.charCodeAt(0));
@@ -75,7 +82,7 @@ async function end(isHost, version, code, { onOpen, onMessage, onClose, onFail }
   let reading = Promise.resolve();
 
   const post = (socket, note) => {
-    sending = sending.then(async () => socket.publish(outbox, await place.lock(note)));
+    sending = sending.then(async () => socket.publish(outbox, await place.lock(note))).catch(() => {});
   };
   const link = {
     send(msg) { if (relay && !over) post(relay, { k: 'data', from: me, m: msg }); },
