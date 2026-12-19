@@ -3086,6 +3086,107 @@ section('More upgrades, and veterans');
   check(veteranHp(back, 1, 'soldier') === 2, 'a saved town keeps its upgrades');
 }
 
+section('The rescue trader');
+{
+  const { stuckGoods, STUCK_TICKS, RESCUE_GAP, RESCUE, VISIT_TICKS } = await import('../js/sim/rescue.js');
+  const { takeSnapshot, restore } = await import('../js/sim/snapshot.js');
+  const { cnt: count } = await import('../js/sim/building.js');
+  const said = (w, text) => w.messages.some((m) => (m.text || m).includes(text));
+  const finished = (w, type) => {
+    const spot = findSpot(w, type);
+    w.place(type, spot[0], spot[1]);
+    const b = w.buildings[w.buildings.length - 1];
+    b.delivered = { ...b.cost };
+    b.constructed = true;
+    return b;
+  };
+  const site = (w, type) => { const at = findSpot(w, type); w.queue({ type: 'place', building: type, x: at[0], y: at[1] }); w.step(); };
+
+  // a town with no planks, nothing that makes them, and a site that needs them
+  const w = new World(20261212);
+  check(stuckGoods(w, 1).length === 0, 'a new town is not stuck');
+  w.hq().stockOut.plank = 0;
+  site(w, 'woodcutter');
+  check(stuckGoods(w, 1).join() === 'plank', 'a site waiting for planks, with none anywhere and no sawmill, is stuck on planks');
+  for (let i = 0; i < STUCK_TICKS - 100; i++) w.step();
+  check(w.rescue.count[1] === undefined, 'the trader does not come at once');
+  for (let i = 0; i < 200; i++) w.step();
+  check(w.rescue.count[1] === 1 && said(w, 'wandering trader') && said(w, 'planks'), 'after half a minute stuck, a trader comes and says what it left');
+  check(w.rescue.visits.length === 1 && w.rescue.visits[0].good === 'plank' && w.rescue.visits[0].n === RESCUE.plank, 'and its cart is at the headquarters');
+  const left = count(w.hq().stockOut, 'plank') + w.buildings.reduce((n, b) => n + count(b.delivered || {}, 'plank'), 0);
+  check(left > 0, 'the planks it left are in the town');
+  for (let i = 0; i < VISIT_TICKS + 40; i++) w.step();
+  check(w.rescue.visits.length === 0, 'the cart goes away again');
+
+  // it is a rescue and not a supply: a gap before the next visit
+  let gapOk = true;
+  for (let i = 0; i < RESCUE_GAP - STUCK_TICKS - VISIT_TICKS - 300; i++) {
+    w.hq().stockOut.plank = 0;
+    for (const b of w.buildings) if (b.delivered) b.delivered.plank = 0;
+    w.step();
+    if (w.rescue.count[1] !== 1) gapOk = false;
+  }
+  check(gapOk, 'no second visit until the gap is over');
+  site(w, 'forester'); // something new is waiting for planks
+  for (let i = 0; i < 1500; i++) {
+    w.hq().stockOut.plank = 0;
+    for (const b of w.buildings) if (b.delivered) b.delivered.plank = 0;
+    w.step();
+  }
+  check(w.rescue.count[1] === 2, 'and then it comes again if the town is still stuck');
+
+  // not stuck when something could make it, or when there is some
+  const chain = new World(20261212);
+  finished(chain, 'woodcutter');
+  finished(chain, 'sawmill');
+  chain.hq().stockOut.plank = 0;
+  site(chain, 'forester');
+  check(stuckGoods(chain, 1).length === 0, 'a working woodcutter and sawmill mean planks are on the way: not stuck');
+  for (let i = 0; i < STUCK_TICKS + 400; i++) chain.step();
+  check(chain.rescue.count[1] === undefined, 'so no trader comes');
+  const sawOnly = new World(20261212);
+  finished(sawOnly, 'sawmill');
+  sawOnly.hq().stockOut.plank = 0;
+  sawOnly.hq().stockOut.log = 0;
+  site(sawOnly, 'forester');
+  check(stuckGoods(sawOnly, 1).includes('plank'), 'a sawmill with no logs and no woodcutter does not count');
+  const stocked = new World(20261212);
+  site(stocked, 'woodcutter');
+  check(stuckGoods(stocked, 1).length === 0, 'planks in the headquarters mean nothing is stuck');
+
+  // stone, and only the first good that is missing
+  const rocks = new World(20261212);
+  rocks.hq().stockOut.stone = 0;
+  site(rocks, 'sawmill');
+  check(stuckGoods(rocks, 1).join() === 'stone', 'a sawmill site with no stone and no stonecutter is stuck on stone');
+  for (let i = 0; i < STUCK_TICKS + 100; i++) rocks.step();
+  check(said(rocks, 'stone') && rocks.rescue.count[1] === 1, 'a trader leaves stone');
+  check(rocks.rescue.count[2] === undefined && rocks.rescue.next[2] === undefined, 'the computer is never helped');
+
+  // paused buildings do not count as a way out
+  const paused = new World(20261212);
+  const wc = finished(paused, 'woodcutter');
+  const sm = finished(paused, 'sawmill');
+  sm.paused = true;
+  paused.hq().stockOut.plank = 0;
+  site(paused, 'forester');
+  check(stuckGoods(paused, 1).includes('plank'), 'a paused sawmill is no way out');
+  check(!!wc, 'sanity');
+
+  // the same game twice, and saved
+  const twin = new World(20261212);
+  twin.hq().stockOut.plank = 0;
+  site(twin, 'woodcutter');
+  for (let i = 0; i < STUCK_TICKS + 200; i++) twin.step();
+  check(JSON.stringify(twin.rescue) === JSON.stringify((() => { const t = new World(20261212); t.hq().stockOut.plank = 0; site(t, 'woodcutter'); for (let i = 0; i < STUCK_TICKS + 200; i++) t.step(); return t.rescue; })()), 'the same town is helped in the same way each time');
+  const save = JSON.parse(JSON.stringify(makeSave(twin)));
+  const back = loadSave({ ...save, v: save.v - 1 });
+  check(back.rescue.count[1] === 1 && back.rescue.next[1] === twin.rescue.next[1], 'a saved town remembers it has been helped');
+  const old = JSON.parse(JSON.stringify(takeSnapshot(new World(20261212))));
+  for (const node of old.nodes) if (node[0] === 'World') delete node[1].rescue;
+  check(restore(old, World).rescue.visits.length === 0, 'a town saved before the trader opens without one');
+}
+
 finish('sim');
 
 section('Turning the map');

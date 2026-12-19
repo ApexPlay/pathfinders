@@ -16,6 +16,7 @@ import { newTally } from './tally.js';
 import { newEvents } from './events.js';
 import { openSea, placeSeaFish, seaPathfinder } from './boats.js';
 import { chance } from './seasons.js';
+import { newRescue } from './rescue.js';
 
 export const FORMAT = 1;
 
@@ -119,6 +120,7 @@ export function restore(snap, World) {
     w.sea = openSea(w.map);
     placeSeaFish(w.map, w.sea, (i) => chance(w.seed, i, 91));
   }
+  w.rescue ??= newRescue();
   w.fleet ??= [];
   w.fleetSeq ??= 0;
   w.seaPaths = seaPathfinder(w);

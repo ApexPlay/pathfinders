@@ -2769,3 +2769,28 @@ export function drawBoat(c, x, y, time = 0, { still = false, catch: haul = 0, sa
   }
   c.restore();
 }
+
+/** The wandering trader's cart, with a bundle of what it brought, and the trader beside it with a lantern. */
+export function drawTrader(c, x, y, time = 0, good = 'plank') {
+  c.save();
+  c.translate(x, y);
+  c.scale(1.25, 1.25);
+  softShadow(c, 0, 4, 22, 6, 0.3);
+  drawCart(c, 0, 4, 1);
+  // a striped cloth over the load, and the good itself on top
+  poly(c, [[-12, -8], [10, -9], [12, -3], [-13, -2]], 'rgb(196,72,52)');
+  for (let k = 0; k < 4; k++) line(c, -10 + k * 6, -8.4 + k * 0.2, -11 + k * 6, -2.4, 'rgba(255,240,210,0.8)', 1.6);
+  c.save();
+  c.translate(-1, -9);
+  goodBody(c, good);
+  c.restore();
+  // the trader: a long coat, a wide hat, and a swinging lantern
+  const bob = Math.sin(time * 3) * 0.8;
+  poly(c, [[16, 5], [17, -9 + bob], [23, -9 + bob], [24, 5]], 'rgb(74,60,110)');
+  circle(c, 20, -12 + bob, 3.4, 'rgb(232,194,156)');
+  ellipse(c, 20, -14.2 + bob, 6.4, 1.8, 'rgb(40,28,22)');
+  poly(c, [[16.6, -14.4 + bob], [20, -20 + bob], [23.4, -14.4 + bob]], 'rgb(52,38,30)');
+  line(c, 24, -6 + bob, 28, -3 + Math.sin(time * 4) * 1.2, 'rgb(60,50,40)', 1.2);
+  circle(c, 28.4, -1.4 + Math.sin(time * 4) * 1.2, 2.4, 'rgb(255,214,96)');
+  c.restore();
+}
