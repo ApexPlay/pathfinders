@@ -51,6 +51,7 @@ export const REGROW_TICKS = 1200; // a picked wild plant is ripe again after 2 m
 export const MAP_SIZE = 102;
 export const WATERED_GROWTH = 0.7; // of the usual time, for a field near water
 export const COOP_SIZE = 115; // three towns need a bigger island
+export const PARTY_SIZES = { 2: MAP_SIZE, 3: COOP_SIZE, 4: 128 }; // a bigger island for every town beyond two
 export const MONUMENT_POPULATION = 200; // a town this big wins the game peacefully, as a finished Monument does
 export const SPARE_TOOL_TICKS = 1200; // with no tool anywhere, the headquarters forges one in 2 minutes
 
@@ -72,18 +73,24 @@ export class World {
   /**
    * Three ways to play: you against the computer (player 2); `versus`, two people (1 and 2)
    * and no computer; `coop`, two allies (1 and 3) against the computer (2).
+   * A fourth way, `party`: 2 to 4 towns, each a person or a computer, in teams or each for itself:
+   * `party = { seats: ['human', 'ai', 'ai', 'ai'], teams: [1, 2, 3, 4] }` (seat k is player k+1; seat 1 is always a person).
    * `hard` makes the computer stronger, `easy` weaker. `island` is the kind of land. `fog` hides the island until it is explored (see fog.js).
    */
-  constructor(seed = 20261212, { versus = false, coop = false, hard = false, easy = false, island = 'green', fog = false, openTech = false, width = coop && !versus ? COOP_SIZE : MAP_SIZE, height = width } = {}) {
+  constructor(seed = 20261212, { versus = false, coop = false, hard = false, easy = false, island = 'green', fog = false, openTech = false, party = null, width = party ? PARTY_SIZES[party.seats.length] : coop && !versus ? COOP_SIZE : MAP_SIZE, height = width } = {}) {
     this.seed = seed >>> 0;
+    if (party) { versus = false; coop = false; }
+    this.party = party ? { seats: [...party.seats], teams: [...party.teams] } : null;
     this.versus = versus;       // two people, and no computer player
     this.coop = coop && !versus; // two people on one side, against the computer
     this.island = islandId(island); // the kind of land: see islands.js
-    this.hard = !!hard && !versus;
-    this.easy = !!easy && !versus && !this.hard;
     this.tally = newTally();    // for the end-of-game screen
-    this.humans = versus ? [1, 2] : this.coop ? [1, 3] : [1]; // the players people give orders for
-    this.players = this.coop ? [1, 2, 3] : [1, 2];           // every side with a town
+    this.humans = this.party ? this.party.seats.flatMap((k, i) => (k === 'human' ? [i + 1] : [])) : versus ? [1, 2] : this.coop ? [1, 3] : [1]; // the players people give orders for
+    this.players = this.party ? this.party.seats.map((_, i) => i + 1) : this.coop ? [1, 2, 3] : [1, 2];           // every side with a town
+    this.aiPlayers = this.party ? this.players.filter((p) => !this.humans.includes(p)) : versus ? [] : [2];     // the sides the computer plays
+    this.teams = this.party ? [0, ...this.party.teams] : null; // which side each player is on (see teamOf); null for the older ways to play
+    this.hard = !!hard && this.aiPlayers.length > 0;
+    this.easy = !!easy && this.aiPlayers.length > 0 && !this.hard;
     this.research = newResearch(this.players);               // points and what each side has researched (see research.js)
     this.openTech = openTech;                                // true: the whole tree is researched from the start (tests, and saves of them)
     if (openTech) unlockAll(this);
@@ -110,8 +117,11 @@ export class World {
     this.stats = {};            // good -> total produced by player 1
     this.enemyStats = {};       // ... and by the enemy
     this.allyStats = {};        // ... and by player 3, your ally
+    this.fourthStats = {};      // ... and by player 4
     this.hqIds = [-1, -1, -1, -1]; // headquarters of each player (1 = you, 2 = the enemy, 3 = your ally)
-    this.enemy = null;          // set by placeEnemy: { hqId, raids, nextRaid, nextBuild }
+    this.enemies = new Map();   // player -> what each computer player is up to, set by placeEnemy: { hqId, raids, nextRaid, nextBuild }
+    this.enemy = null;          // the first of them (the only one, unless there is a party)
+    this.winner = 0;            // the team that won, once the game is over (`result` tells it from player 1's side)
     this.result = '';           // '', 'won' or 'lost'
     this.signals = newSignals();   // pings on the map (see signals.js)
     this.finds = [];               // ruins, treasure, caves and wrecks to find (see finds.js)
@@ -142,10 +152,29 @@ export class World {
       this.map.prepareStart(rival, this.rng);
       if (this.rng.next() < 0.5) [start, rival] = [rival, start];
     }
-    this.hqId = this._addHeadquarters(1, start).id;
+    let spots = null; // a party: where each person's town goes, by seat
+    if (this.party) {
+      // everyone as far from the rest as the island allows; who gets the middle is drawn by lot
+      const door = (cell) => cell + width + 1;
+      const cells = [start];
+      for (let k = 1; k < this.humans.length; k++) {
+        const c = this.map.findSpread(cells, (cell) => this.paths.find(door(start), door(cell)) !== null);
+        if (c < 0) throw new Error('No room for so many on this island');
+        this.map.prepareStart(c, this.rng);
+        cells.push(c);
+      }
+      for (let k = cells.length - 1; k > 0; k--) {
+        const j = this.rng.int(0, k);
+        [cells[k], cells[j]] = [cells[j], cells[k]];
+      }
+      spots = cells;
+    }
+    if (spots) this.humans.forEach((p, k) => this._addHeadquarters(p, spots[k]));
+    else this._addHeadquarters(1, start);
+    this.hqId = this.hqIds[1];
     if (versus) this._addHeadquarters(2, rival);
     if (this.coop) this._addHeadquarters(3, rival);
-    if (!versus) placeEnemy(this);
+    for (const ai of this.aiPlayers) placeEnemy(this, ai);
     this._carveRivers();
     this._syncPaths();
     for (const p of this.humans) this._ensureRiverBank(p);
@@ -160,10 +189,10 @@ export class World {
     const starts = this.humans.map(startOf);
     this._syncPaths(); // ground was cleared for the later headquarters
     this.map.placeDeposits(this.seed, starts);
-    if (this.enemy) {
-      const theirs = this.buildings[this.enemy.hqId];
+    for (const [ai, enemy] of this.enemies) {
+      const theirs = this.buildings[enemy.hqId];
       this.map.occupied = (i) => this.occupancy.has(i);
-      this.map.addSeams(this.seed, theirs.cell, (x, y) => this.territory.ownerAt(x, y) === 2, (cell, changed) => {
+      this.map.addSeams(this.seed, theirs.cell, (x, y) => this.territory.ownerAt(x, y) === ai, (cell, changed) => {
         if (changed) this._syncPaths();
         return this.paths.find(theirs.door, cell) !== null;
       });
@@ -323,7 +352,7 @@ export class World {
     hq.constructed = true;
     this.hqIds[player] = hq.id;
     for (const good in GOODS) hq.stockOut[good] = GOODS[good].start;
-    if (this.easy && player !== 2) for (const [good, n] of Object.entries(EASY_BONUS)) hq.stockOut[good] = (hq.stockOut[good] || 0) + n;
+    if (this.easy && !this.aiPlayers.includes(player)) for (const [good, n] of Object.entries(EASY_BONUS)) hq.stockOut[good] = (hq.stockOut[good] || 0) + n;
     hq.garrison = new Array(MILITIA).fill(DEFENDER_HP);
     this.territory.claim(hq.x, hq.y, hq.def.territory, player);
     for (let i = 0; i < START_CARRIERS; i++) this._spawn(hq.door, player);
@@ -333,12 +362,15 @@ export class World {
   get width() { return this.map.width; }
   hq(player = 1) { return this.buildings[this.hqIds[player]]; }
   isHq(b) { return this.hqIds.includes(b.id); }
-  statsOf(player) { return player === 1 ? this.stats : player === 3 ? this.allyStats : this.enemyStats; }
-  /** Allies share a team: players 1 and 3 when two play together against the computer. */
-  teamOf(player) { return this.coop && player === 3 ? 1 : player; }
+  statsOf(player) { return player === 1 ? this.stats : player === 3 ? this.allyStats : player === 4 ? this.fourthStats : this.enemyStats; }
+  /** Allies share a team: players 1 and 3 when two play together against the computer; in a party, the teams it was made with. */
+  teamOf(player) { return this.teams ? this.teams[player] : this.coop && player === 3 ? 1 : player; }
   foes(a, b) { return this.teamOf(a) !== this.teamOf(b); }
   /** Your ally, if you have one, or 0. */
-  allyOf(player) { return !this.coop ? 0 : player === 1 ? 3 : player === 3 ? 1 : 0; }
+  allyOf(player) {
+    if (this.teams) return this.players.find((p) => p !== player && this.teams[p] === this.teams[player]) || 0;
+    return !this.coop ? 0 : player === 1 ? 3 : player === 3 ? 1 : 0;
+  }
   /** The people's headquarters still standing. */
   humansLeft() { return this.humans.filter((p) => !this.out[p]); }
   /** News is only for the player concerned: what happens in the other town is not announced. */
@@ -411,7 +443,7 @@ export class World {
     updateSignals(this);
     this._growPlants();
     for (const player of this.players) if (!this.out[player]) this._forgeSpareTool(player);
-    if (this.enemy && !this.result) updateEnemyTown(this);
+    if (!this.result) for (const ai of this.enemies.keys()) if (!this.out[ai]) updateEnemyTown(this, ai);
     this._assignWorkers();
     for (const player of this.players) if (!this.out[player]) this._assignMounts(player);
     if (this.tick % 3 === 0) runDispatcher(this);
@@ -443,7 +475,8 @@ export class World {
       if (this.out[player]) continue;
       const monument = this.buildings.some((b) => b.kind === 'monument' && b.constructed && !b.demolished && b.level >= 2 && b.player === player);
       if (!monument && this.population(player) < MONUMENT_POPULATION) continue;
-      this.result = this.teamOf(player) === 1 ? 'won' : 'lost';
+      this.winner = this.teamOf(player);
+      this.result = this.teamOf(player) === this.teamOf(1) ? 'won' : 'lost';
       this.resultReason = monument ? 'monument' : 'population';
       return;
     }

@@ -3390,6 +3390,42 @@ section('Turning the map');
   iso.setView(0, 1, 1);
 }
 
+section('Parties of up to four towns');
+{
+  const { checkLastTeam } = await import('../js/sim/military.js');
+  const party = (seats, teams, seed = 7) => new Real(seed, { party: { seats, teams } });
+  const ffa = party(['human', 'ai', 'ai', 'ai'], [1, 2, 3, 4]);
+  check(ffa.players.length === 4 && ffa.humans.join() === '1' && ffa.aiPlayers.join() === '2,3,4', 'a free for all has four towns: one person, three computer players');
+  check([1, 2, 3, 4].every((p) => ffa.hq(p) && ffa.hq(p).player === p) && ffa.enemies.size === 3, 'every town has its headquarters or stronghold');
+  const far = [];
+  for (let a = 1; a <= 4; a++) for (let b = a + 1; b <= 4; b++) far.push(Math.sqrt(ffa.dist2(ffa.hq(a).cell, ffa.hq(b).cell)));
+  check(Math.min(...far) >= 40, 'the towns are well apart');
+  check(ffa.foes(1, 2) && ffa.foes(3, 4) && ffa.allyOf(1) === 0, 'in a free for all everyone is a foe');
+  const again = party(['human', 'ai', 'ai', 'ai'], [1, 2, 3, 4]);
+  check([1, 2, 3, 4].every((p) => again.hq(p).cell === ffa.hq(p).cell), 'the same seed puts the towns in the same places');
+  for (let i = 0; i < 3000; i++) ffa.step();
+  check([2, 3, 4].every((p) => ffa.buildings.filter((b) => b.player === p && !b.demolished).length > 4), 'each computer player builds its town');
+  check(!ffa.result, 'nobody has won after five minutes');
+  const teams = party(['human', 'human', 'ai', 'ai'], [1, 1, 2, 2]);
+  check(teams.humans.join() === '1,2' && !teams.foes(1, 2) && teams.foes(1, 3) && teams.allyOf(1) === 2 && teams.allyOf(4) === 3, 'two teams of two: allies are not foes');
+  const t = party(['human', 'ai', 'ai', 'ai'], [1, 2, 3, 4]);
+  t.out[2] = true; t.out[3] = true; checkLastTeam(t);
+  check(!t.result, 'with two towns left, the game goes on');
+  t.out[4] = true; checkLastTeam(t);
+  check(t.result === 'won' && t.winner === 1, 'the last town standing wins');
+  const u = party(['human', 'human', 'ai', 'ai'], [1, 1, 2, 2]);
+  u.out[1] = true; u.out[3] = true; checkLastTeam(u);
+  check(u.result === '' , 'a team with a town left has not lost');
+  u.out[4] = true; checkLastTeam(u);
+  check(u.result === 'won' && u.winner === 1, 'a team wins when the other team is gone');
+  // sending an army against a computer town takes it out of the game
+  const c = party(['human', 'ai', 'ai'], [1, 2, 3], 7);
+  c.hq(1).stockOut.soldier = 60;
+  c.queue({ type: 'attack', target: c.hq(2).id, count: 40 });
+  for (let i = 0; i < 9000 && !c.out[2]; i++) c.step();
+  check(c.out[2] && !c.out[1] && !c.result, 'capturing a computer town knocks it out, and the others play on');
+}
+
 finish('sim');
 
 // --- 2-player trade (blocked during attacks) --------------------------------------

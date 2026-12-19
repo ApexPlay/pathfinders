@@ -711,6 +711,31 @@ export class GameMap {
     return found ? found[1] : -1;
   }
 
+  /** Where the next town of a party goes: as far as it can be from all the towns already placed, on open ground. */
+  findSpread(placed, reachable) {
+    const open = (x, y) => {
+      let n = 0;
+      for (let dy = -5; dy <= 5; dy++) {
+        for (let dx = -5; dx <= 5; dx++) if (this.isGrass(x + dx, y + dy)) n++;
+      }
+      return n;
+    };
+    const at = (i) => [i % this.width, (i / this.width) | 0];
+    const [hx, hy] = at(placed[0]);
+    const ref = open(hx, hy);
+    const spots = [];
+    for (let y = 4; y < this.height - 4; y += 1) {
+      for (let x = 4; x < this.width - 4; x += 1) {
+        if (!this.isGrass(x, y) || !this.isGrass(x + 1, y + 1)) continue;
+        const d = Math.min(...placed.map((c) => { const [px, py] = at(c); return dist(x - px, y - py); }));
+        if (d >= 14) spots.push([d + Math.min(0, open(x, y) - ref) / 2, this.idx(x, y)]);
+      }
+    }
+    spots.sort((a, b) => b[0] - a[0] || a[1] - b[1]);
+    const found = spots.find(([, i]) => reachable(i));
+    return found ? found[1] : -1;
+  }
+
   /**
    * Where an ally starts: a neighbour, close enough to help but with room of their own,
    * on the best open ground at that distance. The computer then goes as far from both as it can.
