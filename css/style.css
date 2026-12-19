@@ -454,6 +454,7 @@ button.locked { opacity: 0.5; filter: grayscale(0.7); }
 #overview .kind-row { display: flex; gap: 6px; align-items: stretch; }
 #overview .kind-row .kind-jump { flex: 1 1 auto; }
 #overview .kind-row .kind-up { flex: 0 0 auto; gap: 5px; background: linear-gradient(180deg, #3c7a48, #2a5934); border-color: #7bd06f; font-size: 13px; padding: 0 10px; }
+#overview .kind-row .kind-up:disabled { opacity: 0.45; filter: grayscale(0.7); background: linear-gradient(180deg, #4a5368, #343b4c); border-color: rgba(180, 194, 220, 0.35); cursor: default; }
 #overview .kind-up .cost { display: inline-flex; align-items: center; gap: 2px; font-variant-numeric: tabular-nums; }
 #overview .kind-up img { width: 15px; height: 15px; image-rendering: pixelated; }
 #overview .lv { font-weight: 500; opacity: 0.78; font-size: 12px; }

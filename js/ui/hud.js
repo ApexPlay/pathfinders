@@ -665,7 +665,7 @@ export class Hud {
     // each tap on a row goes to the next building of that kind
     $('overviewbody').addEventListener('click', (e) => {
       const upBtn = e.target.closest('[data-upgrade-type]');
-      if (upBtn) {
+      if (upBtn && !upBtn.disabled) {
         this.onCommand({ type: 'upgradeGroup', building: upBtn.dataset.upgradeType });
         this.refreshLeft = 0;
         return;
@@ -706,7 +706,10 @@ export class Hud {
         + `<td>${w.stored(g, me)}</td><td>${needed[g] || ''}</td><td>${w.statsOf(me)[g] || ''}</td></tr>`).join('');
     const stock = {};
     for (const s of [w.hq(me), ...w.stores(me)]) {
-      for (const [g, n] of Object.entries(s.stockOut)) if (n > 0) stock[g] = (stock[g] || 0) + n;
+      for (const g of Object.keys(s.stockOut)) {
+        const avail = s.availableOut(g);
+        if (avail > 0) stock[g] = (stock[g] || 0) + avail;
+      }
     }
     const kinds = new Map();
     for (const b of mine) {
