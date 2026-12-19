@@ -1,6 +1,6 @@
 // The Signal button and its panel, for games with another person in them: point at the map,
-// say something quick, and (playing together) send goods to your ally.
-import { GIFT_GOODS, PING_KINDS, EMOTES } from '../sim/signals.js';
+// say something quick, send goods to an ally, and trade in 2-player games (paused during attacks).
+import { GIFT_GOODS, PING_KINDS, EMOTES, inCombat } from '../sim/signals.js';
 import { goodName } from '../data.js';
 
 const $ = (id) => document.getElementById(id);
@@ -18,6 +18,7 @@ export class Signals {
     this.btn = $('signalbtn');
     this.panel = $('signals');
     this.sections = {};
+    this.lastTrades = '';
     this.build();
     this.btn.addEventListener('click', () => { this.panel.hidden = !this.panel.hidden; });
   }
@@ -30,17 +31,68 @@ export class Signals {
     const emotes = row('Say something', ...EMOTES.map((text, i) => button(text, () => this.send({ type: 'emote', i }))));
     const select = el('select', { id: 'giftgood', 'aria-label': 'What to send' }, ...GIFT_GOODS.map((g) => el('option', { value: g, textContent: goodName(g) })));
     const gifts = row('Send goods to your ally', select, ...[5, 10, 25].map((n) => button(String(n), () => this.send({ type: 'gift', good: select.value, n }))));
-    this.sections = { pings, gifts };
+
+    const qty = (id, label) => el('select', { id, className: 'qty', 'aria-label': label }, ...[5, 10, 25].map((n) => el('option', { value: n, textContent: String(n) })));
+    const goodSel = (id, label, defIdx) => {
+      const s = el('select', { id, 'aria-label': label }, ...GIFT_GOODS.map((g) => el('option', { value: g, textContent: goodName(g) })));
+      s.selectedIndex = defIdx;
+      return s;
+    };
+    const giveN = qty('tradegiven', 'Amount to give');
+    const giveG = goodSel('tradegiveg', 'Good to give', 0);
+    const wantN = qty('tradewantn', 'Amount to ask for');
+    const wantG = goodSel('tradewantg', 'Good to ask for', 1);
+    const offerBtn = button('Offer', () => this.send({
+      type: 'offer',
+      giveGood: giveG.value,
+      giveN: Number(giveN.value),
+      wantGood: wantG.value,
+      wantN: Number(wantN.value),
+    }));
+    const tradeWarn = el('small', { className: 'trade-warn', textContent: 'No trading during an attack', hidden: true });
+    const tradeList = el('div', { className: 'trade-list' });
+    const tradeRow = el('div', { className: 'sigrow' },
+      el('b', { textContent: 'Trade' }),
+      tradeWarn,
+      el('div', { className: 'trade-form' }, giveN, giveG, el('span', { textContent: 'for' }), wantN, wantG, offerBtn),
+      tradeList);
+
+    this.sections = { pings, gifts, tradeRow, tradeWarn, tradeList, offerBtn };
     this.panel.textContent = '';
-    this.panel.append(pings, emotes, gifts);
+    this.panel.append(pings, emotes, gifts, tradeRow);
   }
 
   /** Shows the button only where there is someone to talk to; pings and gifts only when playing together. */
   update(world) {
     const on = !!(world.coop || world.versus);
     this.btn.hidden = !on;
-    if (!on) this.panel.hidden = true;
+    if (!on) { this.panel.hidden = true; return; }
     this.sections.pings.hidden = !world.coop;
     this.sections.gifts.hidden = !world.coop;
+
+    const fighting = inCombat(world);
+    this.sections.tradeWarn.hidden = !fighting;
+    this.sections.offerBtn.disabled = fighting;
+
+    const me = world.viewer;
+    const trades = (world.signals?.trades || []).filter((t) => t.from === me || t.to === me);
+    const incoming = trades.filter((t) => t.to === me).length;
+    const label = incoming > 0 ? `Signal (${incoming})` : 'Signal';
+    if (this.btn.textContent !== label) this.btn.textContent = label;
+    this.btn.classList.toggle('on', incoming > 0);
+
+    const key = `${fighting ? 1 : 0}|${trades.map((t) => `${t.id}:${t.from}`).join(',')}`;
+    if (key === this.lastTrades) return;
+    this.lastTrades = key;
+    this.sections.tradeList.replaceChildren(...trades.map((t) => {
+      const desc = `${t.giveN} ${goodName(t.giveGood).toLowerCase()} for ${t.wantN} ${goodName(t.wantGood).toLowerCase()}`;
+      if (t.to === me) {
+        const acc = el('button', { type: 'button', textContent: 'Accept', disabled: fighting, onclick: () => this.send({ type: 'acceptTrade', id: t.id }) });
+        const dec = el('button', { type: 'button', textContent: 'Decline', onclick: () => this.send({ type: 'declineTrade', id: t.id }) });
+        return el('div', { className: 'trade-item' }, el('span', { textContent: `Offered: ${desc}` }), el('div', { className: 'sigbtns' }, acc, dec));
+      }
+      const can = el('button', { type: 'button', textContent: 'Cancel', onclick: () => this.send({ type: 'declineTrade', id: t.id }) });
+      return el('div', { className: 'trade-item' }, el('span', { textContent: `Your offer: ${desc}` }), can);
+    }));
   }
 }

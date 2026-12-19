@@ -114,7 +114,8 @@ export function restore(snap, World) {
   if (!w.festival) w.festival = { until: {}, ready: {} };
   if (!w.quests) w.quests = { done: {} };
   if (!w.finds) w.finds = [];
-  if (!w.signals) w.signals = { pings: [], next: 0 };
+  if (!w.signals) w.signals = { pings: [], trades: [], next: 0 };
+  if (!w.signals.trades) w.signals.trades = [];
   if (w.resultReason === undefined) w.resultReason = ''; // fields added to the World later
   if (!w.sea) { // a town from before boats: its sea and shoals are made now
     w.sea = openSea(w.map);

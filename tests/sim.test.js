@@ -3279,3 +3279,42 @@ section('Turning the map');
   check(out[ty * iso.viewSize().w + tx] === 9, 'a turned array puts each value where its cell went');
   iso.setView(0, 1, 1);
 }
+
+// --- 2-player trade (blocked during attacks) --------------------------------------
+{
+  const w = new World(20261212, { versus: true });
+  const p1Before = w.stored('plank', 1);
+  const p2StoneBefore = w.stored('stone', 2);
+  w.queue({ type: 'offer', giveGood: 'plank', giveN: 5, wantGood: 'stone', wantN: 5 }, 1);
+  w.step();
+  check(w.signals.trades.length === 1, 'versus player 1 can offer a trade');
+  const tid = w.signals.trades[0].id;
+  w.queue({ type: 'acceptTrade', id: tid }, 2);
+  w.step();
+  check(w.signals.trades.length === 0, 'accepted trade clears the offer');
+  check(w.stored('plank', 1) === p1Before - 5 && w.stored('stone', 1) > 0, 'player 1 gave planks and received stone');
+  check(w.stored('stone', 2) === p2StoneBefore - 5, 'player 2 gave stone');
+
+  // Cannot offer or accept trade during an attack
+  const soldier = w.settlers.find((s) => s.player === 1 && s.role === 'soldier');
+  if (soldier) {
+    const prevState = soldier.state;
+    soldier.state = S.ATTACKING;
+    w.queue({ type: 'offer', giveGood: 'plank', giveN: 5, wantGood: 'stone', wantN: 5 }, 1);
+    w.step();
+    check(w.signals.trades.length === 0, 'cannot offer a trade during an attack');
+    soldier.state = prevState;
+    w.queue({ type: 'offer', giveGood: 'plank', giveN: 5, wantGood: 'stone', wantN: 5 }, 1);
+    w.step();
+    check(w.signals.trades.length === 1, 'can offer again once attack ends');
+    soldier.state = S.FIGHTING;
+    const tid2 = w.signals.trades[0].id;
+    w.queue({ type: 'acceptTrade', id: tid2 }, 2);
+    w.step();
+    check(w.signals.trades.length === 1, 'cannot accept a pending trade during an attack');
+    soldier.state = prevState;
+    w.queue({ type: 'declineTrade', id: tid2 }, 2);
+    w.step();
+    check(w.signals.trades.length === 0, 'recipient can decline a trade');
+  }
+}

@@ -26,7 +26,7 @@ import { demolish, claimsLand, cancelDeliveries, releaseWorker, returnTool, clai
 import { upgrade } from './upgrade.js';
 import { newQuests, updateQuests } from './quests.js';
 import { placeFinds, updateFinds } from './finds.js';
-import { newSignals, updateSignals, gift, ping, emote } from './signals.js';
+import { newSignals, updateSignals, gift, offerTrade, acceptTrade, declineTrade, ping, emote } from './signals.js';
 import { newFestival, startFestival, festivalLeft, FESTIVAL_PACE } from './festival.js';
 import { updateEnemyTown } from './enemy.js';
 import { newTally, updateTally } from './tally.js';
@@ -427,6 +427,9 @@ export class World {
       else if (c.type === 'upgrade') err = upgrade(this, c.id, player);
       else if (c.type === 'festival') err = startFestival(this, player);
       else if (c.type === 'gift') err = gift(this, player, c.good, c.n);
+      else if (c.type === 'offer') err = offerTrade(this, player, c.giveGood, c.giveN, c.wantGood, c.wantN);
+      else if (c.type === 'acceptTrade') err = acceptTrade(this, player, c.id);
+      else if (c.type === 'declineTrade') err = declineTrade(this, player, c.id);
       else if (c.type === 'ping') err = ping(this, player, c.x, c.y, c.kind);
       else if (c.type === 'emote') err = emote(this, player, c.i);
       else if (c.type === 'star') err = this.toggleStar(c.id, player);
