@@ -788,7 +788,7 @@ export class World {
     if (meal) { add(b.stockIn, meal, -1); add(this.statsOf(b.player), 'meals', 1); }
     const time = (b.rich && b.def.richTicks) || b.def.workTicks || 40;
     b.recipe = pick;
-    b.workTimer = this.workTime(this.settlers[b.workerId], (meal === 'bread' ? time * BREAD_DIG_TIME : time) * b.speed);
+    b.workTimer = this.workTime(this.settlers[b.workerId], (meal === 'bread' || meal === 'egg' ? time * BREAD_DIG_TIME : time) * b.speed);
   }
 
   _produce(b, good, n = 1) {

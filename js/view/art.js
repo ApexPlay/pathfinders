@@ -872,6 +872,24 @@ export function goodBody(c, good) {
       c.restore();
       break;
     }
+    case 'chicken': {
+      c.save();
+      c.scale(0.92, 0.92);
+      drawChicken(c, -1, 5, 1);
+      c.restore();
+      break;
+    }
+    case 'egg': {
+      // straw nest with speckled cream-white eggs
+      softShadow(c, 0, 3, 7, 2.4, 0.25);
+      ellipse(c, 0, 1.5, 6.2, 2.6, 'rgb(168,128,62)');
+      ellipse(c, 0, 0.6, 5.2, 1.9, 'rgb(132,96,42)');
+      for (const [ex, ey, col] of [[-2.2, -0.4, 'rgb(252,244,224)'], [2.0, -0.2, 'rgb(246,232,202)'], [0, -1.6, 'rgb(255,248,232)']]) {
+        ellipse(c, ex, ey, 2.1, 2.6, col);
+        outline(c, [[ex - 2, ey], [ex, ey - 2.5], [ex + 2, ey], [ex, ey + 2.5]], 'rgba(90,70,40,0.28)', 0.6);
+      }
+      break;
+    }
     case 'milk': {
       // a metal churn
       softShadow(c, 0, 3, 6, 2.2, 0.26);
@@ -1034,6 +1052,19 @@ export function drawGoat(c, x, y, way) {
   circle(c, x + 8.4 * way, y - 11.0, 0.7, '#201008');
 }
 
+/** A plump speckled hen with a red comb and beak, facing `way`. */
+export function drawChicken(c, x, y, way) {
+  softShadow(c, x, y + 0.8, 5.2, 1.8, 0.22);
+  for (const dx of [-1.4, 1.4]) line(c, x + dx * way, y - 2.6, x + dx * way, y, 'rgb(210,148,46)', 1.2);
+  poly(c, [[x - 4 * way, y - 5], [x - 7.2 * way, y - 8.4], [x - 2.8 * way, y - 7.2]], 'rgb(168,104,54)'); // tail
+  ellipse(c, x, y - 5.2, 4.8, 3.3, 'rgb(236,210,164)'); // body
+  ellipse(c, x - 0.8 * way, y - 5.2, 2.5, 1.8, 'rgb(198,158,102)'); // wing
+  circle(c, x + 4.2 * way, y - 8.2, 2.1, 'rgb(244,222,180)'); // head
+  circle(c, x + 4.0 * way, y - 10.6, 1.2, 'rgb(208,48,38)'); // comb
+  poly(c, [[x + 6.0 * way, y - 8.5], [x + 8.0 * way, y - 7.8], [x + 6.0 * way, y - 7.2]], 'rgb(232,164,42)'); // beak
+  circle(c, x + 4.8 * way, y - 8.4, 0.6, '#201008');
+}
+
 /** A small dog or cat near its house, for show only. `p` is where it is (see petAt). */
 const PET_COATS = [[0.78, 0.6, 0.38], [0.3, 0.22, 0.16], [0.9, 0.88, 0.82], [0.6, 0.42, 0.26]];
 export function drawPet(ctx, x, y, pet, p, t) {
@@ -1080,6 +1111,7 @@ export const ROLE_COLORS = {
   pigfarmer: [0.9, 0.6, 0.66],
   cowherd: [0.55, 0.36, 0.22],
   goatherd: [0.62, 0.54, 0.36],
+  poulterer: [0.84, 0.64, 0.32],
   dairymaid: [0.66, 0.82, 0.94],
   cheesemaker: [0.88, 0.78, 0.42],
   oilmaker: [0.46, 0.56, 0.28],
@@ -1647,6 +1679,12 @@ function drawHat(ctx, x, y, role, way = 1, rank = 0) {
       ellipse(ctx, x, y - 3.9, 3.5, 2.2, INK);
       ellipse(ctx, x, y - 3.9, 3.0, 1.8, css([0.62, 0.54, 0.36]));
       break;
+    case 'poulterer':
+      ellipse(ctx, x, y - 2.3, 6.8, 2.0, INK);
+      ellipse(ctx, x, y - 2.4, 6.2, 1.6, css([0.84, 0.68, 0.34]));
+      ellipse(ctx, x, y - 3.8, 3.4, 2.0, INK);
+      ellipse(ctx, x, y - 3.8, 2.9, 1.6, css([0.92, 0.78, 0.42]));
+      break;
     case 'dairymaid':
     case 'cheesemaker':
       // a white bonnet / cap
@@ -1771,6 +1809,7 @@ export const STYLES = {
   shipyard: { hw: 27, h: 15, roof: 12, wall: [0.5, 0.4, 0.3], roofCol: [0.18, 0.34, 0.5], tex: 'plank' },
   cattle_farm: { hw: 26, h: 15, roof: 15, wall: [0.7, 0.26, 0.2], roofCol: [0.36, 0.3, 0.28], tex: 'plank' },
   goat_farm: { hw: 24, h: 14, roof: 14, wall: [0.76, 0.66, 0.5], roofCol: [0.48, 0.38, 0.24], tex: 'plank' },
+  chicken_coop: { hw: 21, h: 12, roof: 13, wall: [0.82, 0.68, 0.44], roofCol: [0.72, 0.44, 0.24], tex: 'plank' },
   dairy: { hw: 20, h: 15, roof: 14, wall: [0.92, 0.9, 0.84], roofCol: [0.36, 0.55, 0.74], tex: 'plaster' },
   cheesery: { hw: 20, h: 15, roof: 14, wall: [0.92, 0.88, 0.74], roofCol: [0.76, 0.56, 0.18], tex: 'plaster' },
   butcher: { hw: 21, h: 15, roof: 14, wall: [0.82, 0.76, 0.68], roofCol: [0.56, 0.16, 0.16], tex: 'plaster' },
@@ -2475,6 +2514,13 @@ function buildingBody(c, typeId, cast) {
     drawGoat(c, hw + 7, 8, -1);
     for (let k = 0; k < 4; k++) line(c, hw - 6 + k * 7, 14 - k * 2, hw - 6 + k * 7, 9 - k * 2, 'rgb(96,64,36)', 1.3);
     line(c, hw - 6, 10.5, hw + 15, 5, 'rgb(136,96,58)', 1.3);
+  }
+  if (typeId === 'chicken_coop') {
+    drawChicken(c, -hw - 4, 7, 1);
+    drawChicken(c, hw + 5, 7, -1);
+    drawGood(c, hw + 8, 11, 'egg');
+    for (let k = 0; k < 4; k++) line(c, hw - 5 + k * 6, 13 - k * 1.8, hw - 5 + k * 6, 8.5 - k * 1.8, 'rgb(112,76,42)', 1.1);
+    line(c, hw - 5, 10, hw + 13, 5, 'rgb(150,108,64)', 1.1);
   }
   if (typeId === 'dairy') {
     drawGood(c, -hw - 4, 6, 'milk');

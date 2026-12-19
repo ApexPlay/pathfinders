@@ -118,6 +118,14 @@ export const BUILDINGS = {
       { input: { grain: 1 }, output: 'goat', hqLimit: 10 },
     ],
   },
+  chicken_coop: {
+    name: 'Chicken Coop', kind: 'convert', cost: { plank: 3, stone: 1 }, worker: 'poulterer',
+    output: 'egg', workTicks: 60,
+    recipes: [
+      { input: { grain: 1 }, output: 'egg', yield: 2, hqLimit: 16 },
+      { input: { grain: 1 }, output: 'chicken', hqLimit: 10 },
+    ],
+  },
   dairy: {
     name: 'Dairy', kind: 'convert', cost: { plank: 3, stone: 2 }, worker: 'dairymaid',
     input: { milk: 1 }, output: 'butter', workTicks: 50,
@@ -132,6 +140,7 @@ export const BUILDINGS = {
     recipes: [
       { input: { pig: 1 }, output: 'meat', yield: 2 },
       { input: { goat: 1 }, output: 'meat', yield: 2 },
+      { input: { chicken: 1 }, output: 'meat', yield: 1 },
       { input: { cow: 1 }, output: 'meat', yield: 3 }, // a cow is a bigger animal
     ],
   },
@@ -245,7 +254,7 @@ const TRAINING = { costs: [{ plank: 4, stone: 4, iron: 2 }, { plank: 6, stone: 6
 export const UPGRADES = {
   woodcutter: FASTER(), stonecutter: FASTER(), fisher: FASTER(), hunter: FASTER(), forager: FASTER(),
   quarry: FASTER(), sawmill: FASTER(), farm: FASTER(), mill: FASTER(), water_mill: FASTER(), bakery: FASTER(),
-  pig_farm: FASTER(), cattle_farm: FASTER(), goat_farm: FASTER(), smelter: FASTER(), toolsmith: FASTER(),
+  pig_farm: FASTER(), cattle_farm: FASTER(), goat_farm: FASTER(), chicken_coop: FASTER(), smelter: FASTER(), toolsmith: FASTER(),
   forester: FASTER(), beekeeper: FASTER(), olive_grove: FASTER(), oil_press: FASTER(), dairy: FASTER(), cheesery: FASTER(), butcher: FASTER(),
   coal_mine: FASTER(), iron_mine: FASTER(), copper_mine: FASTER(), gold_mine: FASTER(),
   weaponsmith: FASTER(), mage_hut: FASTER(), shipyard: FASTER(),
@@ -269,6 +278,8 @@ export const GOODS = {
   pig: { name: 'Pigs', start: 0 },
   cow: { name: 'Cows', start: 0 },
   goat: { name: 'Goats', start: 0 },
+  chicken: { name: 'Chickens', start: 0 },
+  egg: { name: 'Eggs', start: 0 },
   milk: { name: 'Milk', start: 0 },
   butter: { name: 'Butter', start: 0 },
   cheese: { name: 'Cheese', start: 0 },
@@ -304,9 +315,9 @@ export const CAPACITY = { '': 1, horse: 2, camel: 3, carriage: 4 }; // '' = on f
 export const MOUNT_PARTS = { horse: { horse: 1 }, camel: { camel: 1 }, carriage: { carriage: 1, horse: 2 } };
 
 // What miners and new settlers can eat, in the order it is reached for.
-export const FOODS = ['bread', 'meat', 'fish', 'cheese', 'butter', 'fruit'];
+export const FOODS = ['bread', 'egg', 'meat', 'fish', 'cheese', 'butter', 'fruit'];
 
-// A miner who eats bread digs in this fraction of the usual time (other food gives no bonus).
+// A miner or trainer who eats bread or eggs works in this fraction of the usual time (other food gives no bonus).
 export const BREAD_DIG_TIME = 0.8;
 
 // The kinds of tool, in the order a new worker reaches for them.
@@ -338,7 +349,7 @@ export const goodName = (good) => (GOODS[good] ? GOODS[good].name : good);
 /** Goods sorted into groups: the top bar lists them this way, and a Storage can be told which groups to take. */
 export const STORE_GROUPS = [
   ['Materials', ['log', 'plank', 'stone']],
-  ['Food', ['fish', 'fruit', 'grain', 'flour', 'bread', 'pig', 'cow', 'goat', 'milk', 'butter', 'cheese', 'meat', 'honey', 'olive', 'olive_oil']],
+  ['Food', ['fish', 'fruit', 'grain', 'flour', 'bread', 'egg', 'pig', 'cow', 'goat', 'chicken', 'milk', 'butter', 'cheese', 'meat', 'honey', 'olive', 'olive_oil']],
   ['Metal', ['coal', 'ore', 'iron', 'copper', 'copper_ingot', 'gold']],
   ['Tools', ['iron_tool', 'copper_tool']],
   ['Army', ['sword', 'armor', 'soldier', 'archer', 'spell']],
