@@ -333,7 +333,7 @@ export const GOODS = {
   copper_tool: { name: 'Copper tools', start: 0 },
   sword: { name: 'Swords', start: 0 },
   armor: { name: 'Armor', start: 0 },
-  soldier: { name: 'Soldiers', start: 4 },
+  soldier: { name: 'Soldiers', start: 6 },
   archer: { name: 'Archers', start: 0 },
   horse: { name: 'Horses', start: 0 },
   camel: { name: 'Camels', start: 0 },
