@@ -611,3 +611,5 @@ body.photo #photobar[hidden] { display: flex; }
 #signals .trade-list { display: flex; flex-direction: column; gap: 6px; }
 #signals .trade-item { display: flex; flex-direction: column; gap: 4px; padding: 6px 8px; border-radius: 8px; background: rgba(255, 255, 255, 0.06); font-size: 12px; }
 #signals .trade-item button { min-height: 32px; font-size: 12px; }
+#partylevel button.on { outline: 2px solid #7bd06f; }
+#start button:disabled { opacity: 0.5; }

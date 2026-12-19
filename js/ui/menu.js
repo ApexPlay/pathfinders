@@ -69,6 +69,14 @@ export class Menu {
       });
     }
     $('friend').addEventListener('click', () => this.page('friend'));
+    this.party = { seats: ['computer', 'computer', 'empty'], mode: 'ffa', level: 'normal' };
+    $('party').addEventListener('click', () => { this.page('party'); this.drawParty(); });
+    for (const b of this.el.querySelectorAll('[data-seat]')) {
+      b.addEventListener('click', () => { const s = this.party.seats; const k = Number(b.dataset.seat); s[k] = s[k] === 'computer' ? 'empty' : 'computer'; this.drawParty(); });
+    }
+    $('partymode').addEventListener('click', () => { this.party.mode = this.party.mode === 'ffa' ? 'teams' : 'ffa'; this.drawParty(); });
+    for (const b of $('partylevel').children) b.addEventListener('click', () => { this.party.level = b.dataset.level; this.drawParty(); });
+    $('startparty').addEventListener('click', () => on.onParty?.(this.partyConfig()));
     const awake = $('awake'); // only where the browser can keep the screen on
     const awakeLabel = () => { awake.textContent = `Keep screen on: ${awakeWanted() ? 'on' : 'off'}`; };
     if (awakeSupported()) { awake.hidden = false; awakeLabel(); }
@@ -86,6 +94,29 @@ export class Menu {
   }
 
   get isOpen() { return !this.el.hidden; }
+
+  /** What the party page has chosen, as World options: seat 1 is you, then every seat that is not empty. */
+  partyConfig() {
+    const taken = this.party.seats.filter((s) => s !== 'empty');
+    const seats = ['human', ...taken.map((s) => (s === 'friend' ? 'human' : 'ai'))];
+    const teams = this.party.mode === 'teams' && seats.length === 4 ? [1, 1, 2, 2] : seats.map((_, i) => i + 1);
+    return { seats, teams, level: this.party.level };
+  }
+
+  drawParty() {
+    const p = this.party;
+    const taken = p.seats.filter((s) => s !== 'empty').length;
+    p.seats.forEach((s, k) => { $(`seat${k}`).textContent = `Town ${k + 2}: ${s === 'empty' ? 'none' : 'Computer'}`; });
+    const teamsOk = taken === 3;
+    if (!teamsOk) p.mode = 'ffa';
+    $('partymode').textContent = p.mode === 'ffa' ? 'Every town for itself' : 'Two teams of two';
+    $('partymode').disabled = !teamsOk;
+    $('partynote').textContent = p.mode === 'teams'
+      ? 'You and the first computer town against the other two. The last team standing wins.'
+      : taken === 0 ? 'Add at least one town to play against.' : 'The last town standing wins. Capture a headquarters or stronghold to knock a town out.';
+    for (const b of $('partylevel').children) b.classList.toggle('on', b.dataset.level === p.level);
+    $('startparty').disabled = taken === 0;
+  }
 
   /** Turns fog of war on or off for the next game. */
   chooseFog(on) {

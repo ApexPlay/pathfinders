@@ -17,12 +17,23 @@ export const newSignals = () => ({ pings: [], trades: [], next: 0 });
 export const inCombat = (world) => world.settlers.some((s) => !s.retired && ATTACK_STATES.has(s.state));
 
 const available = (world, good, player) => [world.hq(player), ...world.stores(player)].reduce((n, b) => n + Math.max(0, b.availableOut(good)), 0);
-const partnerOf = (world, player) => (world.coop ? world.allyOf(player) : world.versus ? (player === 1 ? 2 : 1) : 0);
+/** Who a trade offer goes to: your ally, your rival, or in a party the person you pick (`to`), or the only other person there is. */
+const partnerOf = (world, player, to = 0) => {
+  if (world.party) {
+    const others = world.humans.filter((p) => p !== player && !world.out[p]);
+    if (others.includes(to)) return to;
+    const ally = world.allyOf(player);
+    return others.length === 1 ? others[0] : others.includes(ally) ? ally : 0;
+  }
+  return world.coop ? world.allyOf(player) : world.versus ? (player === 1 ? 2 : 1) : 0;
+};
+/** What the other player is to you, for the news. */
+const calling = (world, from, to) => (world.coop || (world.party && !world.foes(from, to)) ? 'Your ally' : world.party ? `Player ${from}` : 'Your rival');
 
 /** Sends goods from `player`'s headquarters and stores to their ally's headquarters. '' or why not. */
 export function gift(world, player, good, n) {
   const ally = world.allyOf(player);
-  if (!ally || !world.hq(ally) || !world.hq(player)) return 'You can only send goods to an ally';
+  if (!ally || !world.humans.includes(ally) || !world.hq(ally) || !world.hq(player)) return 'You can only send goods to an ally';
   if (world.out[player] || world.out[ally]) return "Can't send goods now";
   if (!GIFT_GOODS.includes(good)) return "That can't be sent";
   n = Math.floor(Number(n));
@@ -38,8 +49,8 @@ export function gift(world, player, good, n) {
 }
 
 /** Proposes a two-way trade to the other player. Blocked during an attack. */
-export function offerTrade(world, player, giveGood, giveN, wantGood, wantN) {
-  const to = partnerOf(world, player);
+export function offerTrade(world, player, giveGood, giveN, wantGood, wantN, toWho = 0) {
+  const to = partnerOf(world, player, Number(toWho) || 0);
   if (!to || !world.hq(to) || !world.hq(player)) return 'Trading is only for 2-player games';
   if (world.result || world.out[player] || world.out[to]) return "Can't trade now";
   if (inCombat(world)) return 'No trading during an attack';
@@ -55,7 +66,7 @@ export function offerTrade(world, player, giveGood, giveN, wantGood, wantN) {
   trades.push({ id: world.signals.next++, from: player, to, giveGood, giveN, wantGood, wantN, until: world.tick + TRADE_TICKS });
   const offerText = `${giveN} ${goodName(giveGood).toLowerCase()} for ${wantN} ${goodName(wantGood).toLowerCase()}`;
   world.say(player, `Trade offered: ${offerText}`);
-  world.say(to, `${world.coop ? 'Your ally' : 'Your rival'} offers ${offerText}`);
+  world.say(to, `${calling(world, player, to)} offers ${offerText}`);
   return '';
 }
 
@@ -95,7 +106,7 @@ export function declineTrade(world, player, id) {
 
 /** Points at a spot on the map for both players, for a few seconds. '' or why not. */
 export function ping(world, player, x, y, kind) {
-  if (!world.coop) return 'Pings are for playing together';
+  if (!world.coop && !(world.party && world.humans.includes(world.allyOf(player)))) return 'Pings are for playing together';
   if (!PING_KINDS[kind]) return "That isn't a ping";
   if (!world.map.inBounds(x, y)) return 'Point at the map';
   const mine = world.signals.pings.filter((p) => p.player === player);
@@ -108,12 +119,13 @@ export function ping(world, player, x, y, kind) {
 
 /** A quick message to the other player. '' or why not. */
 export function emote(world, player, i) {
-  if (!world.coop && !world.versus) return 'There is nobody to talk to';
+  const everyone = world.party ? world.humans.filter((p) => p !== player) : [];
+  if (!world.coop && !world.versus && everyone.length === 0) return 'There is nobody to talk to';
   const phrase = EMOTES[i];
   if (!phrase) return '';
-  const to = world.coop ? world.allyOf(player) : player === 1 ? 2 : 1;
+  const to = world.party ? everyone : [world.coop ? world.allyOf(player) : player === 1 ? 2 : 1];
   world.say(player, `You said: ${phrase}`);
-  world.say(to, `${world.coop ? 'Your ally' : 'Your rival'} says: ${phrase}`);
+  for (const t of to) world.say(t, `${calling(world, player, t)} says: ${phrase}`);
   return '';
 }
 

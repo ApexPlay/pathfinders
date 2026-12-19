@@ -107,6 +107,13 @@ export function restore(snap, World) {
   for (const b of w.buildings) fill(b, new Building(b.id, b.typeId, b.def, b.x, b.y, w.map.width));
   for (const s of w.settlers) fill(s, new Settler(s.id, s.cell));
   w.easy ??= false;
+  // a town from before parties: one computer player (2), or none when two people played each other
+  w.party ??= null;
+  w.teams ??= null;
+  w.winner ??= 0;
+  w.fourthStats ??= {};
+  w.aiPlayers ??= w.versus ? [] : [2];
+  if (!w.enemies) { w.enemies = new Map(); if (w.enemy) w.enemies.set(2, w.enemy); }
   w.island ??= 'green';
   if (w.fogOn === undefined) { w.fogOn = false; w.explored = [null, null, null, null]; w.exploredVersion = 0; w.scouts = []; } // a town from before fog
   if (!w.tally) w.tally = { ...newTally(), end: w.result ? -1 : 0 };

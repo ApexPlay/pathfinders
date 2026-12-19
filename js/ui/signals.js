@@ -42,8 +42,10 @@ export class Signals {
     const giveG = goodSel('tradegiveg', 'Good to give', 0);
     const wantN = qty('tradewantn', 'Amount to ask for');
     const wantG = goodSel('tradewantg', 'Good to ask for', 1);
+    const toSel = el('select', { id: 'tradeto', 'aria-label': 'Trade with', hidden: true });
     const offerBtn = button('Offer', () => this.send({
       type: 'offer',
+      to: Number(toSel.value) || 0,
       giveGood: giveG.value,
       giveN: Number(giveN.value),
       wantGood: wantG.value,
@@ -54,21 +56,31 @@ export class Signals {
     const tradeRow = el('div', { className: 'sigrow' },
       el('b', { textContent: 'Trade' }),
       tradeWarn,
-      el('div', { className: 'trade-form' }, giveN, giveG, el('span', { textContent: 'for' }), wantN, wantG, offerBtn),
+      el('div', { className: 'trade-form' }, toSel, giveN, giveG, el('span', { textContent: 'for' }), wantN, wantG, offerBtn),
       tradeList);
 
-    this.sections = { pings, gifts, tradeRow, tradeWarn, tradeList, offerBtn };
+    this.sections = { pings, gifts, tradeRow, tradeWarn, tradeList, offerBtn, toSel };
     this.panel.textContent = '';
     this.panel.append(pings, emotes, gifts, tradeRow);
   }
 
   /** Shows the button only where there is someone to talk to; pings and gifts only when playing together. */
   update(world) {
-    const on = !!(world.coop || world.versus);
+    const others = world.party ? world.humans.filter((p) => p !== world.viewer) : [];
+    const on = !!(world.coop || world.versus || others.length);
     this.btn.hidden = !on;
     if (!on) { this.panel.hidden = true; return; }
-    this.sections.pings.hidden = !world.coop;
-    this.sections.gifts.hidden = !world.coop;
+    const ally = world.party && world.humans.includes(world.allyOf(world.viewer));
+    this.sections.pings.hidden = !(world.coop || ally);
+    this.sections.gifts.hidden = !(world.coop || ally);
+    // with several people to deal with, pick who the offer is for
+    const sel = this.sections.toSel;
+    sel.hidden = others.length < 2;
+    const names = others.map((p) => `${p}:${world.foes(world.viewer, p) ? 'Player' : 'Ally'} ${p}`).join(',');
+    if (sel.dataset.names !== names) {
+      sel.dataset.names = names;
+      sel.replaceChildren(...others.map((p) => el('option', { value: p, textContent: `${world.foes(world.viewer, p) ? 'Player' : 'Ally'} ${p}` })));
+    }
 
     const fighting = inCombat(world);
     this.sections.tradeWarn.hidden = !fighting;

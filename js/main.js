@@ -137,6 +137,24 @@ const menu = new Menu({
     if (world.easy) hud.showMessage('Easy: the computer is weaker and leaves you longer to build up.');
     save();
   },
+  onParty({ seats, teams, level }) {
+    if (saved && !window.confirm('Start a new game on a new island? Your current one will be lost.')) return;
+    let w;
+    try {
+      w = new World(randomSeed(), { hard: level === 'hard', easy: level === 'easy', island: menu.island, fog: menu.fog, party: { seats, teams } });
+    } catch (e) {
+      menu.status('This island has no room for so many towns. Pick a bigger island, or fewer towns.');
+      return;
+    }
+    start(w);
+    saved = true;
+    menu.close();
+    const rivals = w.aiPlayers.map((p) => COLOR[p]).join(', ');
+    hud.showMessage(w.allyOf(1)
+      ? `You are red, with the ${COLOR[w.allyOf(1)]} town. Capture the others (${w.players.filter((p) => w.foes(1, p)).map((p) => COLOR[p]).join(' and ')}) to win.`
+      : `You are red. Capture the ${rivals} towns to win.`);
+    save();
+  },
   onConnected(made, isHost, setup) {
     link = made;
     matchLog.add(`connected as ${isHost ? 'host' : 'guest'}`);
@@ -153,7 +171,7 @@ const menu = new Menu({
   onClose() { matchLog.add('the connection closed'); endMatch('The connection to your friend was lost.'); },
 });
 
-const COLOR = { 1: 'red', 2: 'blue', 3: 'green' };
+const COLOR = { 1: 'red', 2: 'blue', 3: 'green', 4: 'gold' };
 
 function startMatch(seed, me, { coop = false, hard = false, easy = false, island = 'green', fog = false } = {}) {
   save(); // keep the town you were playing against the computer
