@@ -157,6 +157,15 @@ function takeHorse(world, player) {
   return true;
 }
 
+/** A horse sent out eats an apple (or else a bit of grain) from your stores. The computer's horses are always fed. */
+function feedHorse(world, player) {
+  if (!world.humans.includes(player)) return true;
+  const src = world.sourceOf('fruit', player) || world.sourceOf('grain', player);
+  if (!src) return false;
+  add(src.stockOut, src.availableOut('fruit') > 0 ? 'fruit' : 'grain', -1);
+  return true;
+}
+
 /**
  * Sends soldiers and archers from the headquarters against `target`, mounting as many as
  * there are horses for, soldiers first. Returns those who set out: none if there is no way.
@@ -184,7 +193,7 @@ function march(world, player, target, counts) {
       s.state = S.ATTACKING;
       if (takeHorse(world, player)) {
         s.mount = 'horse';
-        s.hp += MOUNT_HP[role];
+        s.hp += feedHorse(world, player) ? MOUNT_HP[role] : Math.floor(MOUNT_HP[role] / 2); // a hungry horse tires early
       }
       s.setPath(path.slice());
       add(hq.stockOut, role, -1);

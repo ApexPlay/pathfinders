@@ -873,7 +873,7 @@ export class Hud {
       const tool = b.workerId >= 0 ? this.world.settlers[b.workerId].tool : '';
       if (tool) lines.push(tool === 'copper_tool' ? 'Using a copper tool: works slower' : 'Using an iron tool');
       if (b.def.deposit) lines.push(b.rich ? 'On a rich seam: digs faster' : 'On a poor seam');
-      if (b.def.eats) lines.push('Miners dig faster on bread than on other food');
+      if (b.def.eats) lines.push('Eats any food, and works faster on bread than on other food');
       const list = (d) => Object.entries(d).filter(([, n]) => n > 0).map(([g, n]) => `${goodName(g)} ${n}`).join(', ');
       if (list(b.stockIn)) lines.push(`Waiting to use: ${list(b.stockIn)}`);
       if (list(b.stockOut)) lines.push(`Ready for pickup: ${list(b.stockOut)}`);
@@ -904,7 +904,7 @@ export class Hud {
     if (b.kind === 'housing') return `Room for ${b.def.housing} more settlers.`;
     if (b.kind === 'decoration') return 'It makes the town prettier, and every festival you hold lasts 30 seconds longer.';
     if (b.workerId === -1 && b.noTool && b.needs === 'archer') return 'Needs a trained archer. Archers come from an Archery Range (2 planks + bread).';
-    if (b.workerId === -1 && b.noTool && b.needs === 'soldier') return 'Needs a trained soldier. Soldiers come from a Barracks (sword + bread).';
+    if (b.workerId === -1 && b.noTool && b.needs === 'soldier') return 'Needs a trained soldier. Soldiers come from a Barracks (a sword and any food; bread is quickest).';
     if (b.workerId === -1 && b.noTool) return `Needs a tool for the ${b.def.worker}. The headquarters is forging a spare; a Toolsmith (iron or copper, and planks) makes them faster.`;
     if (b.workerId === -1) return `Waiting for a free carrier to become the ${b.def.worker}`;
     // a captured tower is manned by the soldiers who took it, with no worker to look up

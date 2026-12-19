@@ -2157,7 +2157,7 @@ section('Knights and attacking archers');
   // horses go to soldiers first, from the headquarters and then from idle riders
   const w = fresh();
   const hq = w.hq();
-  Object.assign(hq.stockOut, { soldier: 2, archer: 2, horse: 1 });
+  Object.assign(hq.stockOut, { soldier: 2, archer: 2, horse: 1, fruit: 2 });
   const rider = w.idleCarriers(1)[0];
   rider.mount = 'horse';
   const busy = w.idleCarriers(1)[1];
@@ -3086,6 +3086,33 @@ section('More upgrades, and veterans');
   const save = JSON.parse(JSON.stringify(makeSave(w)));
   const back = loadSave({ ...save, v: save.v - 1 });
   check(veteranHp(back, 1, 'soldier') === 2, 'a saved town keeps its upgrades');
+}
+
+section('Rations and fed horses');
+{
+  check(BUILDINGS.barracks.eats && BUILDINGS.archery_range.eats && !('bread' in BUILDINGS.barracks.input) && !('bread' in BUILDINGS.archery_range.input), 'the Barracks and Archery Range take any food, not only bread');
+  const w = new World(20261215);
+  const spot = findSpot(w, 'barracks');
+  w.place('barracks', spot[0], spot[1]);
+  const b = w.buildings[w.buildings.length - 1];
+  b.delivered = { ...b.cost }; b.constructed = true;
+  b.stockIn.sword = 1; b.stockIn.fish = 1;
+  w._assignWorkers();
+  for (let i = 0; i < ticks(30); i++) w.step();
+  check((b.stockOut.soldier || 0) + (w.hq().stockOut.soldier || 0) > 4 && !b.stockIn.fish, 'a sword and a fish train a soldier (no bread needed)');
+  // horses
+  const fed = new World(20261215);
+  const unfed = new World(20261215);
+  for (const x of [fed, unfed]) Object.assign(x.hq().stockOut, { soldier: 2, horse: 2, fruit: 0, grain: 0, gold: 0, armor: 0 });
+  fed.hq().stockOut.fruit = 1;
+  fed.hq().stockOut.grain = 1;
+  const foe = (x) => x.buildings.find((q) => q.player === 2 && q.kind === 'military');
+  for (const x of [fed, unfed]) x.queue({ type: 'attack', target: foe(x).id, soldiers: 2 });
+  fed.step(); unfed.step();
+  const hp = (x) => x.settlers.filter((q) => q.role === 'soldier' && q.player === 1 && q.mount === 'horse').map((q) => q.hp).sort().join();
+  check(hp(unfed) === `${ATTACKER_HP + 1},${ATTACKER_HP + 1}`, 'hungry horses give a knight only +1');
+  check(hp(fed) === `${ATTACKER_HP + 2},${ATTACKER_HP + 2}`, 'horses fed an apple and then grain give the full +2');
+  check(!fed.hq().stockOut.fruit && !fed.hq().stockOut.grain, 'the apple and the grain were eaten');
 }
 
 section('Armor and reinforcements');
