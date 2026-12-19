@@ -676,18 +676,22 @@ export class Hud {
       .filter((g) => ALWAYS_SHOWN.includes(g) || needed[g] || w.stored(g, me) > 0 || (w.statsOf(me)[g] || 0) > 0)
       .map((g) => `<tr${needed[g] > w.stored(g, me) ? ' class="short"' : ''}><th><img src="${goodIcon(g)}" alt="">${goodName(g)}</th>`
         + `<td>${w.stored(g, me)}</td><td>${needed[g] || ''}</td><td>${w.statsOf(me)[g] || ''}</td></tr>`).join('');
+    const stock = {};
+    for (const s of [w.hq(me), ...w.stores(me)]) {
+      for (const [g, n] of Object.entries(s.stockOut)) if (n > 0) stock[g] = (stock[g] || 0) + n;
+    }
     const kinds = new Map();
     for (const b of mine) {
       if (w.isHq(b)) continue;
-      const k = kinds.get(b.typeId) || { name: b.name, total: 0, sites: 0, waiting: 0, upgradeable: 0, affordable: false };
+      const k = kinds.get(b.typeId) || { name: b.name, total: 0, built: 0, sites: 0, waiting: 0, upList: [], minLv: Infinity, maxLv: 0 };
       k.total++;
       if (!b.constructed) k.sites++;
       else {
+        k.built++;
+        k.minLv = Math.min(k.minLv, b.level);
+        k.maxLv = Math.max(k.maxLv, b.level);
         if (this.waitingKind(b)) k.waiting++;
-        if (nextUpgrade(b)) {
-          k.upgradeable++;
-          if (!canUpgrade(w, b.id, me)) k.affordable = true;
-        }
+        if (nextUpgrade(b)) k.upList.push(b);
       }
       kinds.set(b.typeId, k);
     }
@@ -711,10 +715,41 @@ export class Hud {
       }).join('');
     const rows = [...kinds].map(([type, k]) => {
       const notes = [k.sites ? `${k.sites} being built` : '', k.waiting ? `<em>${k.waiting} waiting</em>` : ''].filter(Boolean).join(', ');
-      const upBtn = k.upgradeable > 0 && !(type === 'library' && k.upgradeable > 1)
-        ? `<button type="button" class="kind-up" data-upgrade-type="${type}"${k.affordable ? '' : ' disabled'}>${k.upgradeable > 1 ? `Upgrade all ${k.upgradeable}` : 'Upgrade'}</button>`
+      const lvBadge = UPGRADES[type] && k.built > 0
+        ? (k.upList.length === 0 ? 'Max' : k.minLv === k.maxLv ? `Lv ${k.minLv}` : `Lv ${k.minLv}\u2013${k.maxLv}`)
         : '';
-      return `<div class="kind-row"><button type="button" class="kind-jump" data-type="${type}"><b>${k.name} \u00d7${k.total}</b><span>${notes || 'all well'}</span></button>${upBtn}</div>`;
+      let upBtn = '';
+      if (k.upList.length > 0 && !(type === 'library' && k.upList.length > 1)) {
+        const sorted = [...k.upList].sort((x, y) => x.level - y.level || x.id - y.id);
+        const left = { ...stock };
+        const totalCost = {};
+        const affordCost = {};
+        let canAfford = 0;
+        for (const x of sorted) {
+          const c = nextUpgrade(x);
+          for (const [g, n] of Object.entries(c)) totalCost[g] = (totalCost[g] || 0) + n;
+          if (Object.entries(c).every(([g, n]) => (left[g] || 0) >= n)) {
+            for (const [g, n] of Object.entries(c)) {
+              left[g] -= n;
+              affordCost[g] = (affordCost[g] || 0) + n;
+            }
+            canAfford++;
+          }
+        }
+        const partial = canAfford > 0 && canAfford < sorted.length;
+        const label = sorted.length === 1
+          ? `\u2191 Lv ${sorted[0].level + 1} ${costPics(totalCost)}`
+          : partial
+            ? `\u2191 ${canAfford}/${sorted.length} ${costPics(affordCost)}`
+            : `\u2191 ${sorted.length}\u00d7 ${costPics(totalCost)}`;
+        const tip = sorted.length === 1
+          ? `Upgrade to level ${sorted[0].level + 1} (${costText({ cost: totalCost })})`
+          : partial
+            ? `Upgrade ${canAfford} of ${sorted.length} (${costText({ cost: affordCost })})`
+            : `Upgrade all ${sorted.length} (${costText({ cost: totalCost })})`;
+        upBtn = `<button type="button" class="kind-up" data-upgrade-type="${type}" title="${tip}"${canAfford ? '' : ' disabled'}>${label}</button>`;
+      }
+      return `<div class="kind-row"><button type="button" class="kind-jump" data-type="${type}"><b>${k.name} \u00d7${k.total}${lvBadge ? ` <small class="lv">${lvBadge}</small>` : ''}</b><span>${notes || 'all well'}</span></button>${upBtn}</div>`;
     }).join('');
     const inTowers = w.buildings.reduce((n, b) => n + (b.player === me && !b.demolished && !b.razed && b.claimed && troopOf(b.def) === 'soldier' ? b.garrison.length : 0), 0);
     const onGround = cnt(w.hq(me).stockOut, 'soldier') + w.settlers.filter((s) => !s.retired && s.player === me && s.role === 'soldier').length;

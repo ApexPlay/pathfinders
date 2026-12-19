@@ -337,7 +337,7 @@ function frame(now) {
   if (threats) threats.update(world, hud.me);
   endScreen.update(world, hud.me);
   sound.update(world, view, hud.me, time, !menu.isOpen && (!!match || speed > 0));
-  if (inspect) inspect.update(world, ui, menu.isOpen);
+  if (inspect) inspect.update(world, ui, menu.isOpen || !hud.overview.hidden || hud.help.isOpen || hud.research.isOpen);
   ui.marked = hud.marked;
   ui.waiting = hud.waiting;
   if (ui.selectedId >= 0 && world.buildings[ui.selectedId].demolished) ui.selectedId = -1;
