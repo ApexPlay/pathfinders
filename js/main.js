@@ -2,13 +2,14 @@
 // runs the simulation at a fixed tick rate independent of frame rate,
 // saves progress against the computer, and runs matches against a friend.
 import { World, TICKS_PER_SECOND } from './sim/world.js';
-import { makeSave, openSave } from './sim/save.js';
+import { makeSave, openSave, SAVE_VERSION } from './sim/save.js';
+import { BUILDINGS, GOODS } from './data.js';
 import { Hud } from './ui/hud.js';
 import { Menu } from './ui/menu.js';
 import { startAwake } from './ui/awake.js';
 import { Inspect } from './ui/inspect.js';
 import { Threats } from './ui/threats.js';
-import { Match, SEND_EVERY } from './net/match.js';
+import { Match, SEND_EVERY, PROTOCOL, rulesId } from './net/match.js';
 import { matchLog } from './net/log.js';
 import { View2D } from './view/view2d.js';
 import { Sound } from './ui/sound.js';
@@ -157,7 +158,7 @@ const menu = new Menu({
   },
   onConnected(made, isHost, setup) {
     link = made;
-    matchLog.add(`connected as ${isHost ? 'host' : 'guest'}`);
+    matchLog.add(`connected as ${isHost ? 'host' : 'guest'}, version ${rulesId(SAVE_VERSION, BUILDINGS, GOODS)} (protocol ${PROTOCOL})`);
     if (!isHost) { menu.status('Connected. Waiting for the island…'); return; }
     const seed = randomSeed();
     link.send({ k: 'start', seed, coop: setup.coop, hard: setup.hard, easy: setup.easy, island: setup.island, fog: setup.fog });
