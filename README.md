@@ -33,6 +33,7 @@ maps, text and interface. Never use or trace assets from the original games.
     short supply, none is stored and no working building could make it, a trader leaves a small gift at the HQ
     (a 3-minute wait between visits). Only human players get one; the computer never does. A woodcutter with no
     trees nearby still counts as a way out.
+  - **Horses:** each horse sent out eats an apple, or else some grain, from your stores. A fed horse makes its rider a knight (+2 hit points); a hungry one only +1. The computer's horses are always fed.
   - **Reinforcements:** when foes come within 10 tiles of one of your manned towers, a soldier or archer from the headquarters joins it every half second until it is full. Players only, towers only (not the headquarters). Horses already make soldiers knights (+2 hit points).
   - **Upgrades:** select a finished woodcutter, farm, mill and so on and press Upgrade (twice at most): it works
     20% faster per level. A Storage holds 15 more, a Guard Tower one more soldier, a Watchtower shoots 2 tiles further.
@@ -64,7 +65,7 @@ maps, text and interface. Never use or trace assets from the original games.
   - **Beekeeper:** makes honey. **Mage Hut:** gold + honey become spells; each spell shields 3 soldiers or archers you send to attack (+2 hit points). **Healer:** spends honey to mend wounded defenders in towers within 12 tiles.
     Both make whichever you have least of, out of what has been delivered. Iron is rarer:
     there are 20% more copper seams than iron ones.
-  - **Weaponsmith:** iron + coal become swords, and 2 iron + coal become armor (whichever there is less of): each soldier you send out or put in a tower wears one piece, +2 hit points. **Barracks:** a sword + bread train a soldier. **Guard Tower:** needs a trained soldier to claim land (holds 3).
+  - **Weaponsmith:** iron + coal become swords, and 2 iron + coal become armor (whichever there is less of): each soldier you send out or put in a tower wears one piece, +2 hit points. **Barracks:** a sword + any food train a soldier (an **Archery Range** takes planks + any food too; bread is quickest), so winter doesn't stop training while there is fish, meat, butter or fruit. **Guard Tower:** needs a trained soldier to claim land (holds 3).
   - **Archery Range:** 2 planks + bread train an archer. **Watchtower:** holds 2 archers, who shoot enemy soldiers within 6 tiles with endless arrows. It claims no land, and raiders can destroy it.
   - **Attacking:** tap an enemy building, choose how many soldiers and archers to send with the − and + buttons (or **All**), and press Send. Archers stop 4 tiles short and shoot the defenders and anyone who comes out, but die quickly if reached, and watchtowers outrange them. They can wreck an ordinary building or a watchtower by themselves; only soldiers can take a guard tower or a headquarters.
   - **Knights and mounted archers:** if there are horses to spare when you send an army, its troops ride: soldiers first, then archers. Spare horses are those waiting at the headquarters and those under carriers standing idle. Riders march 75% faster; a mounted soldier is a **knight** (+2 hit points), a mounted archer gets +1. Those who get home hand the horse back, and a horse is lost with its rider. Camels and carriages stay at home.

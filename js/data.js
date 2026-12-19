@@ -162,7 +162,7 @@ export const BUILDINGS = {
   },
   barracks: {
     name: 'Barracks', kind: 'convert', cost: { plank: 4, stone: 4 }, worker: 'trainer',
-    input: { sword: 1, bread: 1 }, output: 'soldier', workTicks: 80, hqLimit: 16,
+    input: { sword: 1 }, eats: true, output: 'soldier', workTicks: 80, hqLimit: 16,
   },
   guard_tower: {
     name: 'Guard Tower', kind: 'military', cost: { plank: 3, stone: 3 }, worker: 'soldier', territory: 7, capacity: 3,
@@ -179,7 +179,7 @@ export const BUILDINGS = {
   },
   archery_range: {
     name: 'Archery Range', kind: 'convert', cost: { plank: 4, stone: 3 }, worker: 'trainer',
-    input: { plank: 2, bread: 1 }, output: 'archer', workTicks: 80, hqLimit: 8,
+    input: { plank: 2 }, eats: true, output: 'archer', workTicks: 80, hqLimit: 8,
   },
   watchtower: {
     name: 'Watchtower', kind: 'watch', cost: { plank: 4, stone: 4 }, worker: 'archer', capacity: 2, range: 6,
