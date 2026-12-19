@@ -20,6 +20,7 @@ import { troopOf } from '../data.js';
 import { FIRST_BUILD, FIRST_RAID_SPREAD, RAID_JITTER, stockEnemy, raidTarget, raidGap, levelOf } from './enemy.js';
 import { sailHome } from './boats.js';
 import { remove, cancelDeliveries, releaseWorker, returnTool, returnCarried } from './demolish.js';
+import { tacticsHp } from './research.js';
 
 export const DEFENDER_HP = 4;
 export const ATTACKER_HP = 3;
@@ -176,7 +177,7 @@ export function veteranHp(world, player, role) {
   for (const b of world.buildings) {
     if (b.player === player && b.constructed && !b.demolished && !b.razed && b.def.output === role) best = Math.max(best, b.veteran);
   }
-  return best;
+  return best + tacticsHp(world, player);
 }
 
 function march(world, player, target, counts) {

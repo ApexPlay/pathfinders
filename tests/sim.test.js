@@ -3614,3 +3614,30 @@ finish('sim');
   }
   check(checked > 0 && unbuildable === 0, `every ore seam across islands allows mine creation (${checked} seams checked)`);
 }
+
+// --- Library Mastery (repeatable late-game sinks for surplus research points) ---
+{
+  const { addPoints, whyNot, masteryLevel } = await import('../js/sim/research.js');
+  const { festivalLeft } = await import('../js/sim/festival.js');
+  const { veteranHp } = await import('../js/sim/military.js');
+  const locked = new World(20261212, { openTech: false });
+  addPoints(locked, 1, 20);
+  check(whyNot(locked, 1, 'scholar_festival') === 'Complete all research first', 'Mastery stays locked until all tech is researched');
+
+  const w = new World(20261212);
+  addPoints(w, 1, 30);
+  w.queue({ type: 'research', tech: 'scholar_festival' }, 1);
+  w.step();
+  check(festivalLeft(w, 1) > 0, "Scholar's Festival starts a festival using research points");
+
+  const baseHp = veteranHp(w, 1, 'soldier');
+  w.queue({ type: 'research', tech: 'military_tactics' }, 1);
+  w.step();
+  check(masteryLevel(w, 1, 'military_tactics') === 1 && veteranHp(w, 1, 'soldier') === baseHp + 1, 'Military Tactics grants +1 HP to troops');
+
+  const s = w.idleCarriers(1)[0];
+  const beforeWork = w.workTime(s, 100);
+  w.queue({ type: 'research', tech: 'master_crafts' }, 1);
+  w.step();
+  check(masteryLevel(w, 1, 'master_crafts') === 1 && w.workTime(s, 100) < beforeWork, 'Master Crafts speeds up work');
+}
