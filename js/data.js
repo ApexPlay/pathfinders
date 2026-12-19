@@ -21,6 +21,7 @@
 //              within `range`; it claims no land
 //   effect   - (on a convert building's recipe or definition) instead of making a good, it does
 //              something when the work is done: 'heal' mends wounded defenders within `radius`
+//   effect 'research' - a library: each time its scholar finishes, you gain a research point (see TECHS)
 //   housing  - no worker; each finished one raises the settler cap by `housing`
 //   decoration - no worker; only prettier. Each finished one makes a festival last longer.
 //   monument - no worker; the player who finishes one wins the game (see MONUMENT_WIN in sim/world.js).
@@ -170,7 +171,7 @@ export const BUILDINGS = {
     recipes: [
       { input: { ore: 1, coal: 1 }, output: 'iron', hqLimit: 24 },
       // copper melts easily: the same coal does twice as much
-      { input: { copper: 2, coal: 1 }, output: 'copper_ingot', yield: 2, hqLimit: 24 },
+      { input: { copper: 2, coal: 1 }, output: 'copper_ingot', yield: 2, hqLimit: 24, tech: 'copper' },
     ],
   },
   toolsmith: {
@@ -178,7 +179,7 @@ export const BUILDINGS = {
     output: 'iron_tool', workTicks: 60,
     recipes: [
       { input: { iron: 1, plank: 1 }, output: 'iron_tool', hqLimit: 20 },
-      { input: { copper_ingot: 1, plank: 1 }, output: 'copper_tool', hqLimit: 20 },
+      { input: { copper_ingot: 1, plank: 1 }, output: 'copper_tool', hqLimit: 20, tech: 'copper' },
     ],
   },
   weaponsmith: {
@@ -237,6 +238,12 @@ export const BUILDINGS = {
     onShore: true, input: { plank: 4 }, output: 'boat', workTicks: 160, hqLimit: 4,
   },
   // Peaceful win: whoever finishes one has won the game. Costly, and slow to raise.
+  // Research. A scholar turns time into research points, which pay for the TECHS below.
+  library: {
+    name: 'Library', kind: 'convert', cost: { plank: 5, stone: 3 }, worker: 'scholar',
+    effect: 'research', workTicks: 250,
+    recipes: [{ input: {}, effect: 'research' }],
+  },
   monument: {
     name: 'Monument', kind: 'monument', cost: { plank: 40, stone: 40, iron: 10, copper_ingot: 6, gold: 6 }, buildTicks: 1800,
   },
@@ -257,7 +264,7 @@ export const UPGRADES = {
   pig_farm: FASTER(), cattle_farm: FASTER(), goat_farm: FASTER(), chicken_coop: FASTER(), smelter: FASTER(), toolsmith: FASTER(),
   forester: FASTER(), beekeeper: FASTER(), olive_grove: FASTER(), oil_press: FASTER(), dairy: FASTER(), cheesery: FASTER(), butcher: FASTER(),
   coal_mine: FASTER(), iron_mine: FASTER(), copper_mine: FASTER(), gold_mine: FASTER(),
-  weaponsmith: FASTER(), mage_hut: FASTER(), shipyard: FASTER(),
+  weaponsmith: FASTER(), library: FASTER(), mage_hut: FASTER(), shipyard: FASTER(),
   horse_stable: FASTER(), camel_stable: FASTER(), carriage_works: FASTER(),
   barracks: TRAINING, archery_range: TRAINING,
   healer: { costs: [{ plank: 4, stone: 3 }, { plank: 6, stone: 5, iron: 2 }], speed: 0.8, radius: 4 },
@@ -265,6 +272,28 @@ export const UPGRADES = {
   guard_tower: { costs: [{ plank: 4, stone: 5 }, { plank: 6, stone: 8, iron: 2 }], capacity: 1 },
   watchtower: { costs: [{ plank: 5, stone: 5 }, { plank: 8, stone: 8, iron: 2 }], range: 2 },
 };
+
+// The research tree. Each step costs research points (one per finished spell of a scholar's work at a
+// Library), needs the steps in `needs`, and unlocks the buildings in `unlocks` (and so the goods and
+// tools they make). A recipe with `tech: 'x'` is not made until x is researched. Anything in no
+// `unlocks` list is there from the start.
+export const TECHS = {
+  mining: { name: 'Mining', cost: 6, needs: [], unlocks: ['coal_mine', 'iron_mine'], gives: 'coal and iron ore' },
+  smelting: { name: 'Smelting', cost: 8, needs: ['mining'], unlocks: ['smelter'], gives: 'iron' },
+  arms: { name: 'Weaponsmithing', cost: 10, needs: ['smelting'], unlocks: ['weaponsmith'], gives: 'swords and armor' },
+  copper: { name: 'Copper working', cost: 10, needs: ['smelting'], unlocks: ['copper_mine'], gives: 'copper ore, copper and copper tools' },
+  gold: { name: 'Prospecting', cost: 8, needs: ['mining'], unlocks: ['gold_mine'], gives: 'gold' },
+  animals: { name: 'Animal husbandry', cost: 6, needs: [], unlocks: ['cattle_farm', 'goat_farm', 'chicken_coop', 'dairy', 'cheesery'], gives: 'cows, goats, chickens, eggs, milk, butter and cheese' },
+  groves: { name: 'Bees and olives', cost: 5, needs: [], unlocks: ['beekeeper', 'olive_grove', 'oil_press'], gives: 'honey, olives and olive oil' },
+  horses: { name: 'Horse breeding', cost: 8, needs: ['animals'], unlocks: ['horse_stable'], gives: 'horses, which carry two loads' },
+  camels: { name: 'Camel breeding', cost: 8, needs: ['horses'], unlocks: ['camel_stable'], gives: 'camels, which carry three' },
+  wagons: { name: 'Carriages', cost: 10, needs: ['horses', 'smelting'], unlocks: ['carriage_works'], gives: 'carriages, which carry four' },
+  magic: { name: 'Spellcraft', cost: 12, needs: ['gold', 'groves'], unlocks: ['mage_hut'], gives: 'spells to shield your attackers' },
+  sailing: { name: 'Seafaring', cost: 10, needs: [], unlocks: ['shipyard'], gives: 'boats, to fish at sea or shoot from' },
+};
+
+/** The research that unlocks a building, or '' if it is there from the start. */
+export const techOf = (typeId) => Object.keys(TECHS).find((t) => TECHS[t].unlocks.includes(typeId)) || '';
 
 export const GOODS = {
   log: { name: 'Logs', start: 0 },

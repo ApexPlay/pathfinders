@@ -17,6 +17,7 @@ import { newEvents } from './events.js';
 import { openSea, placeSeaFish, seaPathfinder } from './boats.js';
 import { chance } from './seasons.js';
 import { newRescue } from './rescue.js';
+import { unlockAll } from './research.js';
 
 export const FORMAT = 1;
 
@@ -122,6 +123,7 @@ export function restore(snap, World) {
     w.sea = openSea(w.map);
     placeSeaFish(w.map, w.sea, (i) => chance(w.seed, i, 91));
   }
+  if (!w.research) { w.research = {}; unlockAll(w); } // a town from before the research tree has it all
   w.rescue ??= newRescue();
   w.fleet ??= [];
   w.fleetSeq ??= 0;

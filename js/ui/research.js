@@ -1,0 +1,65 @@
+// The Research panel: your points, and each step of the tree with what it opens up and a button to buy it.
+import { TECHS, BUILDINGS } from '../data.js';
+import { researchOf, whyNot } from '../sim/research.js';
+
+const names = (ids) => ids.map((id) => BUILDINGS[id].name).join(', ');
+
+export class ResearchPanel {
+  /** `send(command)` gives an order; `onOpen` lets the HUD close the panels that would overlap this one. */
+  constructor(root, send, onOpen) {
+    this.root = root;
+    this.send = send;
+    this.onOpen = onOpen;
+    this.body = root.querySelector('#researchbody');
+    this.points = root.querySelector('#researchpoints');
+    this.button = document.getElementById('researchbtn');
+    this.html = '';
+    this.button.addEventListener('click', () => this.show(this.root.hidden));
+    root.querySelector('#researchclose').addEventListener('click', () => this.show(false));
+    this.body.addEventListener('click', (e) => {
+      const b = e.target.closest('button[data-tech]');
+      if (b && !b.disabled) this.send({ type: 'research', tech: b.dataset.tech });
+    });
+  }
+
+  get isOpen() { return !this.root.hidden; }
+
+  show(open) {
+    if (open) this.onOpen?.();
+    this.root.hidden = !open;
+    this.button.classList.toggle('on', open);
+    this.html = '';
+  }
+
+  content(world, me) {
+    const r = researchOf(world, me);
+    const libraries = world.buildings.filter((b) => b.typeId === 'library' && b.player === me && b.constructed && !b.demolished && !b.razed);
+    const working = libraries.filter((b) => b.workerInside).length;
+    const rows = Object.entries(TECHS).map(([id, t]) => {
+      const done = r.done.includes(id);
+      const why = done ? '' : whyNot(world, me, id);
+      const ready = !done && why === '';
+      const blocked = !done && t.needs.some((n) => !r.done.includes(n));
+      const need = t.needs.length ? `Needs ${t.needs.map((n) => TECHS[n].name).join(' and ')}. ` : '';
+      const state = done ? '<span>Done</span>' : `<button type="button" data-tech="${id}"${ready ? '' : ' disabled'}>${t.cost} points</button>`;
+      return `<div class="tech ${done ? 'done' : blocked ? 'locked' : ''}"><div class="what"><b>${t.name}</b>`
+        + `<small>Opens ${t.gives}.</small><small>${names(t.unlocks)}. ${done ? '' : need}</small></div>${state}</div>`;
+    }).join('');
+    const intro = libraries.length === 0
+      ? '<p>Build a Library (under Town). Its scholar makes a research point about every 25 seconds; spend the points here.</p>'
+      : `<p>${working} of your ${libraries.length} librar${libraries.length === 1 ? 'y is' : 'ies are'} working. Each scholar makes a point about every 25 seconds.</p>`;
+    return intro + rows;
+  }
+
+  update(world, me) {
+    const r = researchOf(world, me);
+    // the button glows when a step can be bought
+    const buyable = Object.keys(TECHS).some((id) => whyNot(world, me, id) === '');
+    this.button.classList.toggle('glow', buyable);
+    this.button.textContent = r.points > 0 ? `Research ${r.points}` : 'Research';
+    if (this.root.hidden) return;
+    this.points.textContent = `${r.points} point${r.points === 1 ? '' : 's'}`;
+    const html = this.content(world, me);
+    if (html !== this.html) { this.html = html; this.body.innerHTML = html; }
+  }
+}

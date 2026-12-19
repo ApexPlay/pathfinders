@@ -17,6 +17,12 @@ maps, text and interface. Never use or trace assets from the original games.
 
 ## What works so far
 
+- A research tree. Mines, the smelter, weaponsmith, animals, horses, gold, magic and boats are locked
+  at the start. A Library (under Town) has a scholar who makes a research point every 25 seconds
+  (more libraries, more points). Spend points under Research (top bar) on a step, which opens the
+  buildings, goods and tools it names; copper tools and ingots wait for Copper working. The
+  computer earns a point every 30 seconds on Normal (every 45 on Easy, 22 on Hard) and buys the steps in its own order.
+  The steps and costs are `TECHS` in `js/data.js`.
 - A new island each game: grass, lakes, mountains, forests and rock fields.
 - Wild food grows in patches: apple trees, berry bushes, pumpkins and melons. A
   picked plant ripens again after 2 minutes. Building, sowing or planting clears
@@ -234,6 +240,7 @@ js/
     building.js         construction, stock, production state
     settler.js          walking and the carrier/worker state machine
     territory.js        who owns which land
+    research.js         research points and what each side has researched
     rng.js              seeded random numbers
     save.js             save = seed + the player's commands
   view/                 the view: cached ground chunks plus sprites
@@ -247,6 +254,7 @@ js/
   net/mqtt.js           the little of MQTT the relay needs
   net/match.js          keeps two games in step: only orders are sent
   ui/hud.js             top bar, build buttons and their tooltips, info text
+  ui/research.js        the Research panel
   ui/menu.js            the start screen
   ui/icons.js           pictures for the build buttons
 tests/                  data, simulation-rule and simulation checks (no browser)

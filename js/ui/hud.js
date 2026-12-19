@@ -1,6 +1,8 @@
 // The HUD is plain HTML on top of the canvas: stock and controls along the top,
 // build buttons along the bottom, and what the tapped building is doing.
 import { STORE_GROUPS, BUILDINGS, UPGRADES, GOODS, FOODS, goodName, recipesOf, troopOf } from '../data.js';
+import { ResearchPanel } from './research.js';
+import { lockedText } from '../sim/research.js';
 import { OUTPUT_CAP, cnt, missingInputs } from '../sim/building.js';
 import { S } from '../sim/settler.js';
 import { canDemolish, doomedBy } from '../sim/demolish.js';
@@ -26,7 +28,7 @@ const GROUPS = [
   ['Army', ['weaponsmith', 'barracks', 'guard_tower', 'archery_range', 'watchtower']],
   ['Magic', ['mage_hut', 'healer']],
   ['Transport', ['horse_stable', 'camel_stable', 'carriage_works', 'shipyard']],
-  ['Town', ['house', 'storage', 'monument', 'bench', 'lamp_post', 'flower_bed', 'fountain']],
+  ['Town', ['house', 'storage', 'library', 'monument', 'bench', 'lamp_post', 'flower_bed', 'fountain']],
 ];
 const STOCK_GROUPS = STORE_GROUPS;
 const ALWAYS_SHOWN = ['log', 'plank', 'stone', 'iron_tool', 'soldier'];
@@ -188,9 +190,10 @@ export class Hud {
     this.openTab(open === null ? this.tabs[0].title : open);
     this._bindMessage();
     this._bindOverview();
+    this.research = new ResearchPanel($('research'), (c) => this.onCommand(c), () => { this.showOverview(false); this.help.close(); });
     this.help = new Help($('help'), {
       onShowBuilding,
-      onOpen: () => { this.showOverview(false); this.help.update(this.world, this.me, this); },
+      onOpen: () => { this.showOverview(false); this.research.show(false); this.help.update(this.world, this.me, this); },
       onClose: () => {},
     });
     $('pause').addEventListener('click', () => this.togglePause());
@@ -243,10 +246,13 @@ export class Hud {
       const n = counts[typeId] || 0;
       // greyed, but still placeable: a site waits for its materials
       const short = this.shortOf(typeId).length > 0;
-      if (btn.dataset.count === String(n) && btn.classList.contains('short') === short) continue; // nothing to redraw
+      const locked = lockedText(this.world, this.me, typeId);
+      if (btn.dataset.count === String(n) && btn.classList.contains('short') === short && btn.dataset.locked === locked) continue; // nothing to redraw
       btn.dataset.count = n;
+      btn.dataset.locked = locked;
       btn.classList.toggle('short', short);
-      btn.setAttribute('aria-label', `${btn.dataset.label}${n ? `, you have ${n}` : ''}${short ? ', not enough materials yet' : ''}`);
+      btn.classList.toggle('locked', !!locked);
+      btn.setAttribute('aria-label', `${btn.dataset.label}${n ? `, you have ${n}` : ''}${locked ? `, ${locked.toLowerCase()}` : short ? ', not enough materials yet' : ''}`);
     }
   }
 
@@ -258,7 +264,8 @@ export class Hud {
   /** A building's cost as pictures and counts, against what you have. */
   costHtml(typeId) {
     const short = this.shortOf(typeId);
-    return Object.entries(BUILDINGS[typeId].cost).map(([g, n]) => `<span class="cost${short.includes(g) ? ' short' : ''}">`
+    const locked = lockedText(this.world, this.me, typeId);
+    return (locked ? `<span class="cost short">${locked}</span>` : '') + Object.entries(BUILDINGS[typeId].cost).map(([g, n]) => `<span class="cost${short.includes(g) ? ' short' : ''}">`
       + `<img src="${goodIcon(g)}" alt="">${n} ${goodName(g).toLowerCase()} <em>(have ${this.world.stored(g, this.me)})</em></span>`).join('');
   }
 
@@ -349,6 +356,15 @@ export class Hud {
   }
 
   setMode(typeId) {
+    // a building still waiting on research says so, and shows the tree
+    const locked = typeId && BUILDINGS[typeId] ? lockedText(this.world, this.me, typeId) : '';
+    if (locked) {
+      this.showMessage(locked);
+      this.hideTip();
+      this.showOverview(false);
+      this.research.show(true);
+      typeId = '';
+    }
     this.mode = typeId;
     this.disarm();
     for (const id in this.buttons) {
@@ -628,7 +644,7 @@ export class Hud {
   }
 
   showOverview(open) {
-    if (open) this.help.close();
+    if (open) { this.help.close(); this.research.show(false); }
     this.overview.hidden = !open;
     $('overviewbtn').classList.toggle('on', open);
     this.overviewHtml = '';
@@ -742,6 +758,7 @@ export class Hud {
     // the top bar grows with the goods, so what hangs under it has to be told how tall it is
     document.documentElement.style.setProperty('--top-h', `${$('top').offsetHeight}px`);
     this._remember(); // after the messages above, so they can see what changed
+    this.research.update(w, this.me);
     if (!this.overview.hidden) {
       const content = this.overviewContent();
       if (content !== this.overviewHtml) { this.overviewHtml = content; $('overviewbody').innerHTML = content; }
@@ -924,6 +941,7 @@ export class Hud {
       if (b.typeId === 'olive_grove') lines.push('Grows olives for the Oil Press.');
       if (b.typeId === 'oil_press') lines.push('Presses olives into olive oil for the Healer.');
       if (b.typeId === 'shipyard') lines.push('Builds boats from planks; they wait at the headquarters. Send one fishing in the open sea, or with an archer to shoot an enemy building on the coast.');
+      if (b.typeId === 'library') lines.push('Its scholar makes a research point about every 25 seconds. Spend them under Research to unlock buildings, goods and tools.');
       if (b.typeId === 'mage_hut') lines.push('Brews gold and honey into spells. Each spell shields 3 soldiers or archers you send to attack.');
       if (b.typeId === 'healer') lines.push('Spends honey or olive oil to mend wounded defenders in towers within 12 tiles.');
       const tool = b.workerId >= 0 ? this.world.settlers[b.workerId].tool : '';

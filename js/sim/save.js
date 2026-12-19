@@ -5,13 +5,14 @@
 import { World } from './world.js';
 import { takeSnapshot, restore, FORMAT } from './snapshot.js';
 
-export const SAVE_VERSION = 46 // bump when game rules change; saved towns still open, from their snapshot
+export const SAVE_VERSION = 47 // bump when game rules change; saved towns still open, from their snapshot
 
 export function makeSave(world) {
   const save = { v: SAVE_VERSION, seed: world.seed, tick: world.tick, history: [...world.history, ...world.commands.map((c) => ({ t: world.tick + 1, c }))] };
   if (world.hard) save.hard = true; // a save from before there were levels is Normal
   if (world.easy) save.easy = true;
   if (world.fogOn) save.fog = true;
+  if (world.openTech) save.openTech = true;
   if (world.island !== 'green') save.island = world.island; // an older save is a green island
   if (world.resumed) save.resumed = true; // opened from a snapshot, so its history is not the whole story
   save.snap = takeSnapshot(world);
@@ -43,7 +44,7 @@ export function loadSave(save) {
     }
     return null;
   }
-  const w = new World(save.seed, { hard: save.hard === true, easy: save.easy === true, island: save.island, fog: save.fog === true });
+  const w = new World(save.seed, { hard: save.hard === true, easy: save.easy === true, island: save.island, fog: save.fog === true, openTech: save.openTech === true });
   const h = save.history || [];
   let k = 0;
   while (w.tick < save.tick) {

@@ -3,7 +3,8 @@
 import { check, finish, note, section } from './report.js';
 import { Building, missingInputs, cnt } from '../js/sim/building.js';
 import { LEVELS, FIRST_RAID_SPREAD, threatened, raidGap, raidTarget, RAID_GAP_WEAK, RAID_GAP_STRONG } from '../js/sim/enemy.js';
-import { World, TICKS_PER_SECOND, REGROW_TICKS } from '../js/sim/world.js';
+import { World as Real, TICKS_PER_SECOND, REGROW_TICKS } from '../js/sim/world.js';
+import { unlockAll, hasTech } from '../js/sim/research.js';
 import { makeSave, loadSave } from '../js/sim/save.js';
 import { Match, checksum, MAX_LEAD } from '../js/net/match.js';
 import { packet, unpackets } from '../js/net/mqtt.js';
@@ -12,7 +13,7 @@ import { toWorld, toCell } from '../js/view/iso.js';
 import { Hud } from '../js/ui/hud.js';
 import { GRASS, WATER, MOUNTAIN, COAL, IRON, COPPER, GOLD, GOLD_SEAMS, START_SEAMS, START_ROCKS, APPLE, BERRY, PUMPKIN, MELON, START_FRUIT } from '../js/sim/map.js';
 import { S, Settler, STEP_TICKS } from '../js/sim/settler.js';
-import { BUILDINGS, CAPACITY } from '../js/data.js';
+import { BUILDINGS, CAPACITY, recipesOf } from '../js/data.js';
 import { Wear, TREAD, MAX_WEAR, FADE_TICKS, FAINT, TRAIL, TRAIL_WEAR, FAINT_WEAR, SHADES } from '../js/sim/wear.js';
 
 import { sitePriority, STAR_BONUS } from '../js/sim/priority.js';
@@ -21,6 +22,12 @@ import { seasonOf, weatherOf, seasonInfo, cropGrowth, YEAR_TICKS, SEASONS } from
 import { FIRST_EVENT } from '../js/sim/events.js';
 import { ISLAND_IDS } from '../js/sim/islands.js';
 import { attack, spareHorses, veteranHp, retire, ATTACKER_HP, ARCHER_HP, MOUNT_HP, BOW_RANGE } from '../js/sim/military.js';
+
+// Most checks are about something else, so their towns start with the whole research tree done.
+// (The checks on research itself use `Real`.)
+class World extends Real {
+  constructor(seed, options = {}) { super(seed, { ...options, openTech: true }); }
+}
 
 const ticks = (seconds) => seconds * TICKS_PER_SECOND;
 
@@ -3265,7 +3272,59 @@ section('The rescue trader');
   check(restore(old, World).rescue.visits.length === 0, 'a town saved before the trader opens without one');
 }
 
-finish('sim');
+
+section('Research');
+{
+  const w = new Real(777);
+  const p = w.hq().cell;
+  const spotFor = (id) => { const s = findSpot(w, id); return s; };
+  const mineSpot = (() => { // any mountain cell on an ore seam in reach is enough to ask the rule
+    const m = w.map;
+    for (let i = 0; i < m.deposits.length; i++) if (m.deposits[i] === 2) return [i % m.width, (i / m.width) | 0];
+    return null;
+  })();
+  check(!!mineSpot, 'the island has an iron seam');
+  check(w.canPlace('iron_mine', mineSpot[0], mineSpot[1]) === 'Needs research: Mining', 'a mine is locked until Mining is researched');
+  check(w.canPlace('smelter', 40, 40) === 'Needs research: Smelting', 'so is a smelter');
+  check(w.canPlace('woodcutter', 1, 1) !== 'Needs research: Mining' && !/Needs research/.test(w.canPlace('woodcutter', 1, 1)), 'a woodcutter is open from the start');
+  check(w.research[1].points === 0, 'you start with no points');
+  w.queue({ type: 'research', tech: 'mining' });
+  w.step();
+  check(!hasTech(w, 1, 'mining'), 'research costs points you do not have');
+  w.research[1].points = 5;
+  w.queue({ type: 'research', tech: 'smelting' }); w.step();
+  check(!hasTech(w, 1, 'smelting'), 'a step needs the one before it');
+  w.research[1].points = 6;
+  w.queue({ type: 'research', tech: 'mining' }); w.step();
+  check(hasTech(w, 1, 'mining') && w.research[1].points === 0, 'with 6 points Mining is bought');
+  check(w.canPlace('iron_mine', mineSpot[0], mineSpot[1]) !== 'Needs research: Mining', 'and the mine is open');
+  w.queue({ type: 'research', tech: 'mining' }); w.step();
+  check(w.research[1].points === 0 && w.research[1].done.length === 1, 'a step cannot be bought twice');
+
+  // a scholar makes points
+  const v = new Real(778);
+  const spot = findSpot(v, 'library');
+  check(!!spot, 'a library fits near the headquarters');
+  v.queue({ type: 'place', building: 'library', x: spot[0], y: spot[1] });
+  for (let i = 0; i < ticks(5 * 60); i++) v.step();
+  check(v.research[1].points >= 8 && v.research[1].points <= 14, `one library makes about a point every 25 seconds (${v.research[1].points} in 5 minutes)`);
+
+  // the copper recipes wait for Copper working, even with the ore at hand
+  check(recipesOf(BUILDINGS.toolsmith).some((r) => r.tech === 'copper') && recipesOf(BUILDINGS.smelter).some((r) => r.tech === 'copper'), 'copper recipes are marked as research');
+
+  // the enemy buys its steps in order, as time passes
+  const e = new Real(779);
+  for (let i = 0; i < ticks(10 * 60); i++) e.step();
+  check(hasTech(e, 2, 'mining') && hasTech(e, 2, 'smelting'), `the enemy has researched mining and smelting in 10 minutes (${e.research[2].done})`);
+  check(!hasTech(e, 2, 'magic'), 'but not everything');
+  const h = new Real(779, { hard: true });
+  for (let i = 0; i < ticks(10 * 60); i++) h.step();
+  check(h.research[2].done.length > e.research[2].done.length, 'the enemy on hard researches faster');
+
+  // old saves and saved towns
+  const s = loadSave(makeSave(v));
+  check(s.research[1].points === v.research[1].points, 'research survives a save');
+}
 
 section('Turning the map');
 {
@@ -3312,6 +3371,8 @@ section('Turning the map');
   check(out[ty * iso.viewSize().w + tx] === 9, 'a turned array puts each value where its cell went');
   iso.setView(0, 1, 1);
 }
+
+finish('sim');
 
 // --- 2-player trade (blocked during attacks) --------------------------------------
 {

@@ -9,6 +9,7 @@
 // It also keeps pushing its border out with new towers while it can man them.
 import { BUILDINGS, FOODS, troopOf } from '../data.js';
 import { add, cnt } from './building.js';
+import { addPoints, research } from './research.js';
 
 export const FIRST_BUILD = 100;  // 10 seconds in
 export const BUILD_EVERY = 500;  // then one new site every 50 seconds at most
@@ -42,6 +43,7 @@ export const LEVELS = {
     carriers: 10, buildEvery: BUILD_EVERY, maxSites: MAX_SITES, guard: STRONGHOLD_GUARD,
     firstRaid: FIRST_RAID, raidSize: 2, raidGap: 1,
     firstExpand: FIRST_EXPAND, expandEvery: EXPAND_EVERY, maxExpansions: MAX_EXPANSIONS,
+    researchEvery: 300, // a point every 30 seconds
   },
   easy: {
     stock: { plank: 38, stone: 60, iron_tool: 24, bread: 4, soldier: 3 },
@@ -49,14 +51,20 @@ export const LEVELS = {
     // (never fewer than 2 to a raid: it doesn't march with less)
     firstRaid: 27000, raidSize: 2, raidGrowth: 0.5, raidGap: 1.4,
     firstExpand: 7800, expandEvery: 2700, maxExpansions: 5,
+    researchEvery: 450,
   },
   hard: {
     stock: { plank: 65, stone: 95, iron_tool: 32, bread: 14, soldier: 10 },
     carriers: 14, buildEvery: 330, maxSites: 3, guard: 11,
     firstRaid: 13500, raidSize: 3, raidGap: 0.8,
     firstExpand: 3300, expandEvery: 1200, maxExpansions: 12,
+    researchEvery: 220,
   },
 };
+
+// The enemy has no scholars: it earns a research point every `researchEvery` ticks (set by the level),
+// and buys the next step of this list as soon as it can pay. Mining and smelting come first for its swords.
+export const ENEMY_TECHS = ['mining', 'smelting', 'arms', 'animals', 'copper', 'horses', 'camels', 'wagons', 'gold', 'groves', 'magic', 'sailing'];
 
 export const levelOf = (world) => LEVELS[world.hard ? 'hard' : world.easy ? 'easy' : 'normal'];
 
@@ -194,8 +202,16 @@ export function needs(world) {
 
 const addedTowers = (world) => enemyBuildings(world, 'guard_tower').filter((b) => !b.initial).length;
 
+/** A point now and then, spent on the next step it hasn't got. */
+function enemyResearch(world) {
+  addPoints(world, 2, 1);
+  const next = ENEMY_TECHS.find((id) => !world.research[2].done.includes(id));
+  if (next) research(world, 2, next); // too soon (or too few points yet) just waits
+}
+
 export function updateEnemyTown(world) {
   const e = world.enemy;
+  if (world.tick > 0 && world.tick % levelOf(world).researchEvery === 0) enemyResearch(world);
   if (world.tick % REINFORCE_EVERY === 0) reinforceTowers(world);
   if (world.tick % 100 === 0) {
     const wary = threatened(world) && enemyBuildings(world, 'bakery').some((b) => b.constructed);

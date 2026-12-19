@@ -12,6 +12,7 @@
 //   6. the headquarters occasionally adds a new carrier
 //   7. unused paths slowly grow over
 import { BUILDINGS, STORE_GROUPS, GOODS, FOODS, BREAD_DIG_TIME, TOOLS, COPPER_TOOL_TIME, needsTool, recipesOf, troopOf, staysAtHq, MOUNTS, MOUNT_PARTS } from '../data.js';
+import { newResearch, unlockAll, research, addPoints, hasTech, lockedText } from './research.js';
 import { Rng } from './rng.js';
 import { GameMap, GRASS, WATER, MOUNTAIN, APPLE, GOLD, GOLD_SEAMS } from './map.js';
 import { Pathfinder } from './pathfinding.js';
@@ -73,7 +74,7 @@ export class World {
    * and no computer; `coop`, two allies (1 and 3) against the computer (2).
    * `hard` makes the computer stronger, `easy` weaker. `island` is the kind of land. `fog` hides the island until it is explored (see fog.js).
    */
-  constructor(seed = 20261212, { versus = false, coop = false, hard = false, easy = false, island = 'green', fog = false, width = coop && !versus ? COOP_SIZE : MAP_SIZE, height = width } = {}) {
+  constructor(seed = 20261212, { versus = false, coop = false, hard = false, easy = false, island = 'green', fog = false, openTech = false, width = coop && !versus ? COOP_SIZE : MAP_SIZE, height = width } = {}) {
     this.seed = seed >>> 0;
     this.versus = versus;       // two people, and no computer player
     this.coop = coop && !versus; // two people on one side, against the computer
@@ -83,6 +84,9 @@ export class World {
     this.tally = newTally();    // for the end-of-game screen
     this.humans = versus ? [1, 2] : this.coop ? [1, 3] : [1]; // the players people give orders for
     this.players = this.coop ? [1, 2, 3] : [1, 2];           // every side with a town
+    this.research = newResearch(this.players);               // points and what each side has researched (see research.js)
+    this.openTech = openTech;                                // true: the whole tree is researched from the start (tests, and saves of them)
+    if (openTech) unlockAll(this);
     this.out = [false, false, false, false];                  // a player whose headquarters has fallen
     this.viewer = 1;            // whose news is collected in `messages`; the game never depends on it
     this.rng = new Rng(this.seed ^ 0x9e3779b9);
@@ -485,6 +489,7 @@ export class World {
       else if (c.type === 'ping') err = ping(this, player, c.x, c.y, c.kind);
       else if (c.type === 'emote') err = emote(this, player, c.i);
       else if (c.type === 'star') err = this.toggleStar(c.id, player);
+      else if (c.type === 'research') err = research(this, player, c.tech);
       else if (c.type === 'storefilter') err = this.setStoreFilter(c.id, c.group, !!c.on, player);
       if (err) this.say(player, err);
     }
@@ -562,6 +567,8 @@ export class World {
   canPlace(typeId, x, y, player = 1) {
     const def = BUILDINGS[typeId];
     if (!def || def.placeable === false) return "Can't build that";
+    const locked = lockedText(this, player, typeId);
+    if (locked) return locked;
     const m = this.map;
     if (def.onMountain && !(m.inBounds(x, y) && m.terrain[m.idx(x, y)] === MOUNTAIN)) return def.deposit ? 'Mines go on the mountainside' : 'A quarry goes on the mountainside';
     if (def.deposit && m.deposits[m.idx(x, y)] !== def.deposit) return `Build on ${def.seam}`;
@@ -813,6 +820,7 @@ export class World {
       if (b.workTimer === 0) {
         const made = recipesOf(b.def)[b.recipe];
         if (made.effect === 'heal') heal(this, b);
+        else if (made.effect === 'research') addPoints(this, b.player, 1);
         else this._produce(b, made.output, made.yield || 1);
       }
       return;
@@ -823,6 +831,7 @@ export class World {
     let least = Infinity;
     recipesOf(b.def).forEach((r, k) => {
       const have = r.output ? this.stored(r.output, b.player) + cnt(b.stockOut, r.output) : 0;
+      if (r.tech && !hasTech(this, b.player, r.tech)) return; // not yet researched
       if (r.hqLimit && this.stored(r.output, b.player) >= r.hqLimit) return;
       if (r.effect === 'heal' && woundedNear(this, b, b.radius || 12).length === 0) return; // nobody to mend
       if (Object.keys(r.input).some((g) => cnt(b.stockIn, g) < r.input[g])) return;

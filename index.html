@@ -25,6 +25,7 @@
       <div id="stock"></div>
       <button id="waiting" type="button" hidden></button>
       <button id="overviewbtn" type="button" aria-label="Goods and workers">Goods</button>
+      <button id="researchbtn" type="button" aria-label="Research">Research</button>
       <button id="festival" type="button">Festival</button>
       <button id="enemy" type="button">Enemy</button>
       <button id="mute" type="button"></button>
@@ -42,6 +43,10 @@
     </div>
     <div id="message"></div>
     <div id="threats"></div>
+    <div id="research" class="panel" role="dialog" aria-label="Research" hidden>
+      <header><b>Research</b><span id="researchpoints"></span><button id="researchclose" type="button">Close</button></header>
+      <div id="researchbody"></div>
+    </div>
     <div id="overview" class="panel" role="dialog" aria-label="Goods and workers" hidden>
       <header><b>Goods &amp; workers</b><button id="overviewclose" type="button">Close</button></header>
       <div id="overviewbody"></div>

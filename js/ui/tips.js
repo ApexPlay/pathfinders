@@ -8,7 +8,7 @@ const goods = (d) => Object.entries(d || {}).map(([g, n]) => `${n > 1 ? `${n} ` 
 function recipeText(def, r) {
   const ins = goods(r.input);
   if (def.eats) ins.push('food');
-  const out = r.output ? `${r.yield > 1 ? `${r.yield} ` : ''}${goodName(r.output).toLowerCase()}` : (r.effect === 'heal' ? 'mends defenders' : '');
+  const out = r.output ? `${r.yield > 1 ? `${r.yield} ` : ''}${goodName(r.output).toLowerCase()}` : (r.effect === 'heal' ? 'mends defenders' : r.effect === 'research' ? 'research points' : '');
   if (!out) return '';
   return ins.length ? `${ins.join(' + ')} → ${out}` : `makes ${out}`;
 }

@@ -38,7 +38,7 @@ for (const [id, def] of Object.entries(BUILDINGS)) {
   if (def.kind === 'convert') {
     for (const r of recipesOf(def)) {
       needGoods(`${id} input`, r.input || {});
-      if (r.effect) need(['heal'].includes(r.effect), `${id}: unknown effect "${r.effect}"`);
+      if (r.effect) need(['heal', 'research'].includes(r.effect), `${id}: unknown effect "${r.effect}"`);
       else need(isGood(r.output), `${id}: unknown output "${r.output}"`);
     }
   }

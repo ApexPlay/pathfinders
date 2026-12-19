@@ -1161,6 +1161,7 @@ export const ROLE_COLORS = {
   forager: [0.6, 0.3, 0.55],
   beekeeper: [0.95, 0.62, 0.12],
   mage: [0.4, 0.26, 0.7],
+  scholar: [0.28, 0.42, 0.74],
   healer: [0.62, 0.88, 0.74],
   hunter: [0.46, 0.44, 0.22],
   pigfarmer: [0.9, 0.6, 0.66],
@@ -1721,6 +1722,13 @@ function drawHat(ctx, x, y, role, way = 1, rank = 0) {
       circle(ctx, x + 0.4 * way, y - 7.2, 1.1, 'rgb(255,230,110)');
       break;
     }
+    case 'scholar': {
+      // a flat blue cap with a tassel
+      ellipse(ctx, x, y - 2.4, 6.4, 2.0, INK);
+      ellipse(ctx, x, y - 2.6, 5.8, 1.6, css([0.2, 0.32, 0.66]));
+      line(ctx, x, y - 2.6, x + 5 * way, y - 0.4, 'rgb(235,195,70)', 1.1);
+      break;
+    }
     case 'healer':
       rect(ctx, x - 4.1, y - 5.7, 8.2, 3.5, css([0.97, 0.97, 0.95]));
       ctx.strokeStyle = INK; ctx.lineWidth = 0.9; ctx.strokeRect(x - 4.1, y - 5.7, 8.2, 3.5);
@@ -1857,6 +1865,7 @@ export const STYLES = {
   olive_grove: { hw: 21, h: 14, roof: 13, wall: [0.86, 0.76, 0.6], roofCol: [0.42, 0.54, 0.28], tex: 'plaster' },
   oil_press: { hw: 21, h: 15, roof: 14, wall: [0.76, 0.68, 0.56], roofCol: [0.58, 0.44, 0.22], tex: 'stone' },
   mage_hut: { hw: 18, h: 26, roof: 22, wall: [0.5, 0.46, 0.62], roofCol: [0.34, 0.2, 0.62], tex: 'stone' },
+  library: { hw: 21, h: 20, roof: 16, wall: [0.86, 0.8, 0.68], roofCol: [0.2, 0.34, 0.62], tex: 'plaster' },
   healer: { hw: 20, h: 15, roof: 14, wall: [0.93, 0.92, 0.88], roofCol: [0.28, 0.6, 0.42], tex: 'plaster' },
   forager: { hw: 20, h: 14, roof: 15, wall: [0.66, 0.5, 0.32], roofCol: [0.56, 0.3, 0.46], tex: 'plank' },
   fisher: { hw: 20, h: 14, roof: 14, wall: [0.62, 0.56, 0.5], roofCol: [0.3, 0.46, 0.6], tex: 'plank' },
@@ -2504,6 +2513,12 @@ function buildingBody(c, typeId, cast) {
   if (typeId === 'mage_hut') {
     circle(c, 0, -LIFT - st.h - st.roof - 3, 2.4, 'rgb(255,232,110)');
     drawGood(c, hw + 7, 6, 'spell');
+  }
+  if (typeId === 'library') {
+    // a lectern with an open book by the door, and a lamp over it
+    rect(c, hw + 2, 0, 7, 2, 'rgb(110,76,44)');
+    poly(c, [[hw + 1, -3], [hw + 5.5, -5], [hw + 10, -3], [hw + 10, -1], [hw + 5.5, -3], [hw + 1, -1]], 'rgb(246,240,222)');
+    circle(c, -hw * 0.55, -LIFT - st.h * 0.62, 2, 'rgb(255,226,120)');
   }
   if (typeId === 'healer') {
     // a green cross by the door and a bench of herbs
