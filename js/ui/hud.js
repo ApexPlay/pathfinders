@@ -12,6 +12,7 @@ import { currentQuest, rewardText } from '../sim/quests.js';
 import { BOATS_PER_RAID } from '../sim/boats.js';
 import { FESTIVAL_COST, canFestival, festivalLeft, festivalLength } from '../sim/festival.js';
 import { buildIcon, goodIcon, pictureIcon } from './icons.js';
+import { Help } from './help.js';
 
 const SPEEDS = [1, 2, 4];
 const ALL_OF_THEM = 999;
@@ -175,9 +176,19 @@ export class Hud {
     this.openTab(open === null ? this.tabs[0].title : open);
     this._bindMessage();
     this._bindOverview();
+    this.help = new Help($('help'), {
+      onShowBuilding,
+      onOpen: () => { $('overview').hidden = true; this.help.update(this.world, this.me, this); },
+      onClose: () => {},
+    });
     $('pause').addEventListener('click', () => this.togglePause());
     $('speed').addEventListener('click', () => this.setSpeed((this.speedIndex + 1) % SPEEDS.length));
     $('newgame').addEventListener('click', () => onNewGame());
+  }
+
+  toggleHelp() {
+    this.help.toggle();
+    if (this.help.isOpen) this.help.update(this.world, this.me, this);
   }
 
   togglePause() {
@@ -676,6 +687,7 @@ export class Hud {
     this.refreshLeft = 0.25;
     this._updateActions();
     this._updateCounts();
+    if (this.help.isOpen) this.help.update(w, this.me, this);
     // the top bar grows with the goods, so what hangs under it has to be told how tall it is
     document.documentElement.style.setProperty('--top-h', `${$('top').offsetHeight}px`);
     this._remember(); // after the messages above, so they can see what changed

@@ -31,6 +31,7 @@
       <button id="newgame" type="button">Menu</button>
       <button id="pause" type="button" title="Pause or resume (Space)">Pause</button>
       <button id="speed" type="button" title="Change game speed (1, 2, 3)">1x</button>
+      <button id="helpbtn" type="button" aria-label="Help and stuck clues" title="Help &amp; stuck clues (?)">?</button>
     </div>
     <canvas id="minimap" class="panel" aria-label="Map of the whole island"></canvas>
     <div id="turn">
@@ -44,6 +45,10 @@
     <div id="overview" class="panel" role="dialog" aria-label="Goods and workers" hidden>
       <header><b>Goods &amp; workers</b><button id="overviewclose" type="button">Close</button></header>
       <div id="overviewbody"></div>
+    </div>
+    <div id="help" class="panel" role="dialog" aria-label="Help and clues" hidden>
+      <header><b>Help &amp; clues</b><button id="helpclose" type="button">Close</button></header>
+      <div id="helpbody"></div>
     </div>
     <div id="result" hidden></div>
     <div id="end" class="panel" role="dialog" aria-label="How the game went" hidden></div>

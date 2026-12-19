@@ -245,7 +245,11 @@ const panKeyName = (e) => (e.key.length === 1 ? e.key.toLowerCase() : e.key);
 window.addEventListener('blur', () => panKeys.clear());
 window.addEventListener('keyup', (e) => panKeys.delete(panKeyName(e)));
 window.addEventListener('keydown', (e) => {
-  if (e.key === 'Escape') hud.setMode('');
+  if (e.key === 'Escape') {
+    hud.setMode('');
+    hud.help.close();
+    document.getElementById('overview').hidden = true;
+  }
   if (e.target.matches?.('input, textarea') || menu.isOpen || inPhoto()) return;
   const k = panKeyName(e);
   if (PAN_KEYS.has(k) && !e.ctrlKey && !e.metaKey && !e.altKey) {
@@ -268,6 +272,7 @@ window.addEventListener('keydown', (e) => {
     }
   } else if (e.key === 'n' || e.key === 'N') hud.cycleWaiting();
   else if (e.key === 'x' || e.key === 'X') hud.setMode(hud.mode === 'demolish' ? '' : 'demolish');
+  else if (e.key === '?' || e.key === '/') hud.toggleHelp();
   else if (e.key === '+' || e.key === '=') view?.cam?.zoomBy(1.25);
   else if (e.key === '-' || e.key === '_') view?.cam?.zoomBy(1 / 1.25);
 });
