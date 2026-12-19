@@ -7,7 +7,7 @@ import { OUTPUT_CAP, cnt, missingInputs } from '../sim/building.js';
 import { S } from '../sim/settler.js';
 import { canDemolish, doomedBy } from '../sim/demolish.js';
 import { nextUpgrade, canUpgrade } from '../sim/upgrade.js';
-import { awayFrom, spareHorses, veteranHp, ATTACKER_HP, ARCHER_HP, MOUNT_HP } from '../sim/military.js';
+import { openHelpCall, awayFrom, spareHorses, veteranHp, ATTACKER_HP, ARCHER_HP, MOUNT_HP } from '../sim/military.js';
 import { TICKS_PER_SECOND, SPARE_TOOL_TICKS } from '../sim/world.js';
 import { seasonInfo, weatherOf } from '../sim/seasons.js';
 import { currentQuest, rewardText } from '../sim/quests.js';
@@ -160,6 +160,10 @@ export class Hud {
     this.waitingBtn.addEventListener('click', () => this.cycleWaiting());
     this.info = $('info');
     this.message = $('message');
+    this.helpBox = $('helpcall'); // co-op: "send help to your ally?"
+    this.helpTick = -1;
+    $('helpsend').addEventListener('click', () => { this.onCommand({ type: 'help' }); this.helpBox.hidden = true; });
+    $('helpno').addEventListener('click', () => { this.helpTick = this.world?.helpCall?.tick ?? -1; this.helpBox.hidden = true; });
     this.buttons = {};
 
     const build = $('build');
@@ -824,6 +828,8 @@ export class Hud {
     const w = this.world;
     this._festivalButton(w);
     this._questChip(w);
+    const call = openHelpCall(w, this.me);
+    this.helpBox.hidden = !call || call.tick === this.helpTick;
     while (w.messages.length > 0) this.showMessage(w.messages.shift());
     if (this.messageLeft > 0) {
       this.messageLeft -= dt;

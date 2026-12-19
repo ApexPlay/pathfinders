@@ -615,3 +615,9 @@ body.photo #photobar[hidden] { display: flex; }
 #signals .trade-item button { min-height: 32px; font-size: 12px; }
 #partylevel button.on { outline: 2px solid #7bd06f; }
 #start button:disabled { opacity: 0.5; }
+
+/* co-op: asks whether to send an army to an ally under attack */
+#helpcall { position: absolute; left: 50%; top: 96px; transform: translateX(-50%); display: flex; gap: 8px; align-items: center; padding: 8px 12px; border-radius: 10px; background: rgba(40, 24, 20, 0.92); color: #fff; z-index: 6; }
+#helpcall[hidden] { display: none; }
+#helpcall button { min-height: 40px; padding: 0 14px; }
+@media (max-width: 700px) { #helpcall { top: 72px; width: calc(100% - 24px); flex-wrap: wrap; justify-content: center; } }

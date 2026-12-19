@@ -3500,6 +3500,41 @@ section('Parties of up to four towns');
   check(!didWin(lost, 1) && summary(lost, 1)[0][1] === 'Computer 2', 'and shows a defeat when another town is left');
 }
 
+section('Co-op: send help to an ally');
+{
+  const w = new World(4, { coop: true });
+  w.hq(1).stockOut.soldier = 9;
+  w.hq(1).stockOut.archer = 2;
+  check(w.helpCall === null, 'nobody is asking for help at the start');
+  w.queue({ type: 'help', player: 1 });
+  w.step();
+  check(w.hq(1).stockOut.soldier === 9, 'help with no call changes nothing');
+  // a raid on a co-op town asks the other player
+  w.hq(2).stockOut.soldier = 30;
+  w.hq(2).stockOut.archer = 10;
+  w.enemies.get(2).nextRaid = 0;
+  for (let i = 0; i < 5 && !w.helpCall; i++) w.step();
+  const call = w.helpCall;
+  check(call && w.buildings[call.target].player !== call.to && w.allyOf(call.to) === w.buildings[call.target].player, 'a raid on one ally asks the other whether to send help');
+  // help into the ally's headquarters (not a tower)
+  const a = call.to, b = w.allyOf(a);
+  w.helpCall = { to: a, target: w.hqIds[b], tick: w.tick };
+  const mine = w.hq(a).stockOut.soldier, theirs = w.hq(b).stockOut.soldier || 0;
+  w.queue({ type: 'help', player: a });
+  w.step();
+  const sent = mine - w.hq(a).stockOut.soldier;
+  check(sent > 0 && w.hq(a).stockOut.soldier >= 3 && (w.hq(b).stockOut.soldier || 0) === theirs + sent && w.helpCall === null, 'help moves spare soldiers to the ally and keeps the militia home');
+  // expired and wrong-player calls are refused
+  w.helpCall = { to: a, target: w.hqIds[b], tick: w.tick - 5000 };
+  w.queue({ type: 'help', player: a });
+  w.step();
+  check(w.hq(a).stockOut.soldier >= 3 && w.hq(b).stockOut.soldier === theirs + sent, 'an old call for help is ignored');
+  w.helpCall = { to: b, target: w.hqIds[a], tick: w.tick };
+  w.queue({ type: 'help', player: a });
+  w.step();
+  check(w.helpCall !== null, 'only the player who was asked can answer');
+}
+
 finish('sim');
 
 // --- 2-player trade (blocked during attacks) --------------------------------------
