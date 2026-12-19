@@ -159,6 +159,7 @@ export class Renderer {
     const map = world.map;
     const W = map.width;
     this._drawFields(ctx, view, time);
+    this._drawSelectedRadius(ctx, ui);
     this._drawCursor(ctx, ui);
     this._drawOrdered(ctx);
 
@@ -506,6 +507,31 @@ export class Renderer {
         art.outline(ctx, diamond(p.x, p.y, size), 'rgba(255,255,255,0.9)', 2);
       }
     }
+  }
+
+  _drawSelectedRadius(ctx, ui) {
+    if (ui.selectedId < 0 || ui.buildMode) return;
+    const b = this.world.buildings[ui.selectedId];
+    if (!b || b.demolished || b.razed) return;
+    const def = b.def || BUILDINGS[b.typeId];
+    const radius = def?.radius || def?.range || 0;
+    if (radius <= 0) return;
+    ctx.save();
+    ctx.strokeStyle = def.range ? 'rgba(255, 224, 130, 0.55)' : 'rgba(255, 255, 255, 0.5)';
+    ctx.fillStyle = def.range ? 'rgba(255, 224, 130, 0.06)' : 'rgba(255, 255, 255, 0.05)';
+    ctx.lineWidth = 1.6;
+    ctx.setLineDash([6, 5]);
+    ctx.beginPath();
+    for (let i = 0; i <= 48; i++) {
+      const a = (Math.PI * 2 * i) / 48;
+      const q = toWorld(b.x + Math.cos(a) * radius, b.y + Math.sin(a) * radius);
+      if (i === 0) ctx.moveTo(q.x, q.y);
+      else ctx.lineTo(q.x, q.y);
+    }
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+    ctx.restore();
   }
 
   _drawCursor(ctx, ui) {

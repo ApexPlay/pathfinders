@@ -29,7 +29,7 @@ export class Minimap {
 
 
   /** `gameCanvas` is the main view, for how much of the island is on screen. */
-  draw(gameCanvas) {
+  draw(gameCanvas, ui, time) {
     const c = this.canvas;
     const dpr = Math.min(window.devicePixelRatio || 1, 2);
     const w = Math.round(c.clientWidth * dpr);
@@ -54,7 +54,9 @@ export class Minimap {
     ctx.setTransform((ex.x - o.x) * kx, (ex.y - o.y) * ky, (ey.x - o.x) * kx, (ey.y - o.y) * ky, (o.x + H * TILE_W * 0.5) * kx, o.y * ky);
     ctx.imageSmoothingEnabled = false;
     ctx.drawImage(this.cells, -0.5, -0.5);
-    this._armies(ctx);
+    const t = time ?? now / 1000;
+    this._alerts(ctx, ui, t);
+    this._armies(ctx, t);
 
     const k = this._scale();
     const vw = (gameCanvas.clientWidth / this.cam.zoom) * k.x;
@@ -67,15 +69,38 @@ export class Minimap {
     ctx.strokeRect(x / dpr - vw / dpr / 2, y / dpr - vh / dpr / 2, vw / dpr, vh / dpr);
   }
 
-  /** Soldiers and archers on the move, as dots; the ones fighting get a pulsing white mark. */
-  _armies(ctx) {
+  /** Pulsing amber dots for waiting buildings. */
+  _alerts(ctx, ui, time) {
+    if (!ui?.waiting || ui.waiting.size === 0) return;
+    const pulse = 0.5 + 0.5 * Math.sin(time * 5);
+    for (const id of ui.waiting) {
+      const b = this.world.buildings[id];
+      if (!b || b.demolished || b.razed) continue;
+      ctx.fillStyle = `rgba(255,176,32,${0.4 + 0.55 * pulse})`;
+      ctx.fillRect(b.x - 1.5, b.y - 1.5, 5, 5);
+      ctx.fillStyle = '#ffb020';
+      ctx.fillRect(b.x - 0.5, b.y - 0.5, 3, 3);
+    }
+  }
+
+  /** Soldiers and archers on the move, as dots; fighting settlers get a pulsing red mark. */
+  _armies(ctx, time) {
     const { settlers, map } = this.world;
-    const pulse = 0.55 + 0.45 * Math.sin(performance.now() / 160);
+    const pulse = 0.55 + 0.45 * Math.sin(time * 6);
     for (const s of settlers) {
-      if (s.retired || (s.role !== 'soldier' && s.role !== 'archer') || s.home >= 0) continue;
+      if (s.retired) continue;
+      const fighting = s.state === S.FIGHTING || s.state === S.SKIRMISH;
+      if (!fighting && ((s.role !== 'soldier' && s.role !== 'archer') || s.home >= 0)) continue;
       const x = s.cell % map.width;
       const y = Math.floor(s.cell / map.width);
-      if (s.state === S.FIGHTING || s.state === S.SKIRMISH || s.state === S.SHOOTING) {
+      if (fighting) {
+        ctx.fillStyle = `rgba(255,64,56,${pulse})`;
+        ctx.fillRect(x - 2, y - 2, 6, 6);
+        ctx.fillStyle = '#ff4038';
+        ctx.fillRect(x - 0.5, y - 0.5, 3, 3);
+        continue;
+      }
+      if (s.state === S.SHOOTING) {
         ctx.fillStyle = `rgba(255,255,255,${pulse})`;
         ctx.fillRect(x - 2, y - 2, 6, 6);
       }

@@ -37,6 +37,12 @@ export class Camera {
     this._clamp();
   }
 
+  pan(dx, dy) {
+    this.x += dx / this.zoom;
+    this.y += dy / this.zoom;
+    this._clamp();
+  }
+
   screenToWorld(sx, sy) {
     const r = this.canvas.getBoundingClientRect();
     return {

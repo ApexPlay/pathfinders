@@ -29,6 +29,9 @@ html, body {
 
 .panel {
   background: rgba(20, 24, 32, 0.84);
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
+  border: 1px solid rgba(255, 233, 168, 0.22);
   pointer-events: auto;
 }
 
@@ -87,8 +90,10 @@ button {
   padding: 0 14px;
   touch-action: manipulation;
   cursor: pointer;
+  transition: background 0.15s, border-color 0.15s, transform 0.1s;
 }
 
+button:hover { border-color: rgba(255, 233, 168, 0.55); }
 button:active { background: #4b5568; }
 button[hidden] { display: none; }
 #hud { opacity: 0; transition: opacity 0.3s; }
@@ -178,7 +183,9 @@ button.on { background: #3f7a3a; border-color: #7bd06f; }
   padding: 6px 10px;
   border: 1px solid #8c97ad;
   border-radius: 8px;
-  background: #141820;
+  background: rgba(20, 24, 32, 0.88);
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
   box-shadow: 0 3px 10px rgba(0, 0, 0, 0.5);
   text-align: center;
   white-space: nowrap;
@@ -361,7 +368,7 @@ button.on { background: #3f7a3a; border-color: #7bd06f; }
 }
 
 /* the building text sits on a dark panel, so it reads over grass and snow alike */
-#info.card { background: rgba(20, 26, 36, 0.88); border-radius: 10px; padding: 8px 12px; margin: 0 16px 8px calc(env(safe-area-inset-left) + 16px); width: fit-content; max-width: calc(100% - 32px); text-shadow: none; }
+#info.card { background: rgba(20, 26, 36, 0.88); border: 1px solid rgba(255, 233, 168, 0.22); border-radius: 10px; padding: 8px 12px; margin: 0 16px 8px calc(env(safe-area-inset-left) + 16px); width: fit-content; max-width: calc(100% - 32px); text-shadow: none; }
 #actions button#star.on { background: #d9a21b; color: #1b1405; }
 #actions button#pausebtn { background: #4a5568; }
 
@@ -390,7 +397,9 @@ button.on { background: #3f7a3a; border-color: #7bd06f; }
   padding: 6px 10px;
   border: 1px solid #8c97ad;
   border-radius: 8px;
-  background: #141820;
+  background: rgba(20, 24, 32, 0.88);
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
   box-shadow: 0 3px 10px rgba(0, 0, 0, 0.5);
   color: #fff;
   font-size: 15px;
@@ -406,7 +415,8 @@ button.on { background: #3f7a3a; border-color: #7bd06f; }
 #end {
   position: fixed; top: 50%; left: 50%; transform: translate(-50%, -50%); z-index: 15; box-sizing: border-box;
   width: min(360px, calc(100% - 24px)); padding: 20px 22px; border-radius: 16px; color: #fff;
-  background: rgba(20, 28, 46, 0.96); text-align: center; font: 600 16px system-ui, sans-serif;
+  background: rgba(20, 28, 46, 0.96); backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px);
+  text-align: center; font: 600 16px system-ui, sans-serif;
 }
 #end h2 { margin: 0 0 12px; font-size: 28px; color: #ffe9a8; }
 #end.lost h2 { color: #ff9c92; }
@@ -439,7 +449,7 @@ body.photo #photobar[hidden] { display: flex; }
 #start input[type="text"] { width: 100%; box-sizing: border-box; }
 
 /* the current goal */
-#quest { position: absolute; left: 12px; top: 88px; max-width: min(62vw, 420px); text-align: left; font-size: 14px; padding: 6px 12px; border-radius: 16px; background: rgba(22,32,52,0.82); border: 1px solid #56617a; color: #ffe9a8; pointer-events: auto; z-index: 4; }
+#quest { position: absolute; left: 12px; top: 88px; max-width: min(62vw, 420px); text-align: left; font-size: 14px; padding: 6px 12px; border-radius: 16px; background: rgba(22,32,52,0.82); backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); border: 1px solid #56617a; color: #ffe9a8; pointer-events: auto; z-index: 4; }
 #quest[hidden] { display: none; }
 #quest.folded { opacity: 0.7; padding: 4px 10px; font-size: 12px; }
 /* six buttons in the top row on a phone: keep each on one line */

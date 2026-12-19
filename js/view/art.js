@@ -260,6 +260,23 @@ function treeBody(c, kind, tint, size, logs, snowy = false) {
   c.lineTo(2.6 * s, 0.5);
   c.closePath();
   c.fill();
+  // subtle bark/grain lines and crisp INK edge on the trunk
+  c.strokeStyle = 'rgba(32,18,8,0.38)';
+  c.lineWidth = 0.8;
+  c.lineCap = 'round';
+  c.beginPath();
+  c.moveTo(-0.9 * s, -1 * s);
+  c.lineTo(-0.5 * s, -10.5 * s);
+  c.moveTo(0.4 * s, -2.5 * s);
+  c.lineTo(0.2 * s, -12 * s);
+  c.stroke();
+  line(c, 1.4 * s, -1.5 * s, 0.9 * s, -11.5 * s, 'rgba(255,220,175,0.18)', 0.7);
+  outline(c, [[-2.6 * s, 0.5], [-1.3 * s, -14 * s], [1.3 * s, -14 * s], [2.6 * s, 0.5]], INK, 0.85);
+  // small ground-contact grass tufts at the foot of the trunk
+  if (!snowy) {
+    line(c, -2.4 * s, 0.8, -3.8 * s, -1.4 * s, 'rgba(72,116,44,0.85)', 0.9);
+    line(c, 2.2 * s, 0.8, 3.6 * s, -1.2 * s, 'rgba(92,138,54,0.85)', 0.9);
+  }
   if (kind === 0) {
     // pine: four stacked tiers, each with a shaded and a lit half
     for (let k = 0; k < 4; k++) {
@@ -275,11 +292,24 @@ function treeBody(c, kind, tint, size, logs, snowy = false) {
       const light = hue([0.24, 0.5, 0.24]);
       polyGrad(c, [l, tip, mm, ml], css(lighten(dark, 0.15)), css(darken(dark, 0.2)));
       polyGrad(c, [mm, tip, r, mr], css(lighten(light, 0.1)), css(darken(light, 0.18)));
+      // soft cluster highlight on the lit upper-right slope
+      ellipse(c, w * 0.22, y0 - 5.2 * s, 2.6 * s, 1.4 * s, css(lighten(light, 0.35), 0.26));
       c.strokeStyle = css(lighten(light, 0.45), 0.5);
       c.lineWidth = 1;
       c.beginPath();
       c.moveTo(tip[0], tip[1]);
       c.lineTo(r[0] - 1, r[1]);
+      c.stroke();
+      // subtle INK rim along the tier silhouette
+      c.strokeStyle = INK;
+      c.lineWidth = 0.85;
+      c.lineJoin = 'round';
+      c.beginPath();
+      c.moveTo(l[0], l[1]);
+      c.lineTo(ml[0], ml[1]);
+      c.lineTo(mm[0], mm[1]);
+      c.lineTo(mr[0], mr[1]);
+      c.lineTo(r[0], r[1]);
       c.stroke();
       if (snowy) {
         poly(c, [tip, [l[0] * 0.62, y0 - 4.6 * s], [-w * 0.2, y0 - 3 * s], [w * 0.1, y0 - 4.4 * s], [w * 0.62, y0 - 4.6 * s]], 'rgb(246,249,255)');
@@ -298,6 +328,21 @@ function treeBody(c, kind, tint, size, logs, snowy = false) {
     blob(c, -3.6 * s, ty - 0.8 * s, 8 * s, top, mid);
     blob(c, 4.2 * s, ty - 1.8 * s, 7.4 * s, lighten(top, 0.05), mid);
     blob(c, 0, ty - 5.4 * s, 6.6 * s, lighten(top, 0.18), top);
+    // soft leaf-cluster highlight on the upper crown
+    ellipse(c, -1.6 * s, ty - 7.6 * s, 5.2 * s, 3.2 * s, css(lighten(top, 0.36), 0.32));
+    // subtle INK rim accents along the outer canopy clusters
+    c.strokeStyle = INK;
+    c.lineWidth = 0.85;
+    c.lineCap = 'round';
+    c.beginPath();
+    c.arc(0, ty - 5.4 * s, 6.6 * s, Math.PI * 1.15, Math.PI * 1.85);
+    c.stroke();
+    c.beginPath();
+    c.arc(-6.2 * s, ty + 5 * s, 7.5 * s, Math.PI * 0.45, Math.PI * 1.15);
+    c.stroke();
+    c.beginPath();
+    c.arc(6.2 * s, ty + 4.5 * s, 7.5 * s, -Math.PI * 0.15, Math.PI * 0.55);
+    c.stroke();
     if (snowy) {
       blob(c, -2.2 * s, ty - 8 * s, 5.4 * s, [0.97, 0.98, 1], [0.78, 0.86, 0.95]);
       blob(c, 4.4 * s, ty - 3.6 * s, 3.8 * s, [0.97, 0.98, 1], [0.78, 0.86, 0.95]);
@@ -501,7 +546,10 @@ function rockBody(c, amount, seed) {
   softShadow(c, 1, 3, 17, 6.5, 0.3);
   ellipse(c, 0, 3, 15, 6, 'rgba(150,128,92,0.45)'); // trampled earth and chippings
   for (let k = 0; k < 9; k++) {
-    circle(c, hash01(seed, k, 12) * 30 - 15, hash01(seed, k, 13) * 10 - 1, 1.1, 'rgba(226,214,184,0.9)');
+    const px = hash01(seed, k, 12) * 30 - 15;
+    const py = hash01(seed, k, 13) * 10 - 1;
+    ellipse(c, px + 0.4, py + 0.5, 1.3, 0.7, 'rgba(52,38,24,0.35)');
+    ellipse(c, px, py, 1.2, 0.75, 'rgba(214,200,170,0.92)');
   }
   const offsets = [[-8, 1], [7, 2], [-1, -6], [3, 5]];
   const order = [2, 0, 1, 3]; // back stones first
@@ -509,6 +557,13 @@ function rockBody(c, amount, seed) {
     if (k >= amount) continue;
     const r = 5.5 + hash01(seed, k, 5) * 3.5;
     stone(c, offsets[k][0], offsets[k][1], r, seed * 7 + k);
+  }
+  // small ground-contact grass tufts and pebbles around the base
+  for (let k = 0; k < 4; k++) {
+    const gx = (hash01(seed, k, 17) - 0.5) * 24;
+    const gy = 3 + hash01(seed, k, 18) * 5;
+    line(c, gx, gy, gx - 1.5, gy - 3, 'rgba(74,118,46,0.85)', 0.9);
+    line(c, gx + 0.5, gy, gx + 1.8, gy - 2.6, 'rgba(104,148,62,0.85)', 0.9);
   }
 }
 
@@ -1745,6 +1800,8 @@ function texture(c, kind, p0, p1, height) {
 function windowOn(c, p0, p1, u0, u1, v0, v1) {
   const at = (u, v) => [p0[0] + (p1[0] - p0[0]) * u, p0[1] + (p1[1] - p0[1]) * u - v];
   const q = [at(u0, v0), at(u1, v0), at(u1, v1), at(u0, v1)];
+  const ctr = at((u0 + u1) / 2, (v0 + v1) / 2);
+  softGlow(c, ctr[0], ctr[1], 8, 0.28);
   polyGrad(c, q, 'rgb(255,226,140)', 'rgb(226,160,70)');
   const m0 = at((u0 + u1) / 2, v0);
   const m1 = at((u0 + u1) / 2, v1);
@@ -2320,6 +2377,12 @@ export function drawBuilding(ctx, x, y, b, t, selected) {
   const a = anchorsOf(b.typeId);
   const gust = gustAt(t, x);
   if (b.level > 0) drawUpgrade(ctx, x, y, st, b.level, t);
+  const working = b.working || b.workTimer > 0;
+  // subtle warm window glow on constructed buildings with lit windows
+  if (st.roof > 0 && b.typeId !== 'sawmill') {
+    const pulse = 0.22 + (working ? 0.14 : 0) + Math.sin(t * 2.4 + b.id) * 0.04;
+    softGlow(ctx, x - hw * 0.48, y - LIFT + hh * 0.48 - st.h * 0.48, 12, pulse);
+  }
   switch (b.typeId) {
     case 'monument':
       drawFlag(ctx, x + a.flag[0], y + a.flag[1] - 8, t, b.player, gust);
@@ -2333,7 +2396,11 @@ export function drawBuilding(ctx, x, y, b, t, selected) {
       drawSmoke(ctx, x + a.chimney[0], y + a.chimney[1], t, 0, gust);
       break;
     case 'weaponsmith':
-      if (b.workTimer > 0) drawSmoke(ctx, x + a.chimney[0], y + a.chimney[1], t, b.id, gust);
+      if (working) {
+        softGlow(ctx, x + hw * 0.29, y - LIFT + hh * 0.29 - st.h * 0.22, 14 + Math.sin(t * 9 + b.id) * 2.5, 0.42);
+        drawSmoke(ctx, x + a.chimney[0], y + a.chimney[1], t, b.id, gust);
+        drawSparks(ctx, x + a.chimney[0], y + a.chimney[1], t, b.id, gust);
+      }
       break;
     case 'headquarters':
       if (party && b.player === viewer) drawBunting(ctx, x, y, t, st);
@@ -2342,29 +2409,37 @@ export function drawBuilding(ctx, x, y, b, t, selected) {
       drawSmoke(ctx, x + a.chimney[0], y + a.chimney[1], t, 0, gust);
       break;
     case 'sawmill':
-      drawSaw(ctx, x + a.saw[0], y + a.saw[1], b.workTimer > 0, t);
+      drawSaw(ctx, x + a.saw[0], y + a.saw[1], working, t);
       break;
     case 'water_mill':
-      drawWheel(ctx, x + (b.wheelSide || 1) * hw * 1.05, y, b.workTimer > 0, t);
+      drawWheel(ctx, x + (b.wheelSide || 1) * hw * 1.05, y, working, t);
       break;
     case 'mill':
-      drawSails(ctx, x + a.sails[0], y + a.sails[1], b.workTimer > 0, t);
+      drawSails(ctx, x + a.sails[0], y + a.sails[1], working, t);
       break;
     case 'smelter':
-      if (b.workTimer > 0) drawSmoke(ctx, x + a.chimney[0], y + a.chimney[1], t, b.id, gust);
+      if (working) {
+        softGlow(ctx, x + hw * 0.65, y - LIFT + hh * 0.35 - 12, 15 + Math.sin(t * 8 + b.id) * 2.5, 0.48);
+        drawSmoke(ctx, x + a.chimney[0], y + a.chimney[1], t, b.id, gust);
+        drawSparks(ctx, x + a.chimney[0], y + a.chimney[1], t, b.id, gust);
+      }
       break;
     case 'toolsmith':
-      if (b.workTimer > 0) {
+      if (working) {
         // the fire flares while the smith is at work
         softGlow(ctx, x + hw * 0.29, y - LIFT + hh * 0.29 - st.h * 0.22, 17 + Math.sin(t * 11 + b.id) * 3, 0.55);
         drawSmoke(ctx, x + a.chimney[0], y + a.chimney[1], t, b.id, gust);
+        drawSparks(ctx, x + a.chimney[0], y + a.chimney[1], t, b.id, gust);
       }
       break;
     case 'bakery':
-      if (b.workTimer > 0) drawSmoke(ctx, x + a.chimney[0], y + a.chimney[1], t, b.id, gust);
+      if (working) {
+        drawSmoke(ctx, x + a.chimney[0], y + a.chimney[1], t, b.id, gust);
+        drawSteam(ctx, x + a.chimney[0], y + a.chimney[1], t, b.id, gust);
+      }
       break;
     case 'stonecutter':
-      if (b.workTimer > 0) drawSmoke(ctx, x + a.chimney[0], y + a.chimney[1], t, b.id, gust);
+      if (working) drawSmoke(ctx, x + a.chimney[0], y + a.chimney[1], t, b.id, gust);
       break;
     case 'watchtower':
     case 'guard_tower':
@@ -2517,6 +2592,25 @@ function drawSmoke(ctx, x, y, t, seed, gust = 0) {
   }
 }
 
+function drawSparks(ctx, x, y, t, seed, gust = 0) {
+  for (let k = 0; k < 4; k++) {
+    const p = (t * 0.72 + k * 0.25 + seed * 0.19) % 1;
+    const px = x + Math.sin(p * 9 + k * 2.3 + seed) * 3.5 + p * 5 + p * p * gust * 18;
+    const py = y - p * 19 + p * p * gust * 6;
+    const a = Math.sin(p * Math.PI) * 0.85;
+    circle(ctx, px, py, 1.15 - p * 0.4, k % 2 ? `rgba(255,205,85,${a.toFixed(2)})` : `rgba(255,125,40,${a.toFixed(2)})`);
+  }
+}
+
+function drawSteam(ctx, x, y, t, seed, gust = 0) {
+  for (let k = 0; k < 3; k++) {
+    const p = (t * 0.44 + k / 3 + seed * 0.17) % 1;
+    const px = x - 1.5 + Math.cos(p * 6 + k + seed) * 2 + p * 5 + p * p * gust * 20;
+    const py = y - 2 - p * 17 + p * p * gust * 7;
+    circle(ctx, px, py, 1.8 + p * 2.6, `rgba(255,248,236,${((1 - p) * 0.32).toFixed(2)})`);
+  }
+}
+
 function drawSite(ctx, x, y, b, st) {
   const hw = st.hw;
   const hh = hw / 2;
@@ -2615,6 +2709,12 @@ export function drawShoal(c, x, y, seed, time) {
     c.strokeStyle = `rgba(255,255,255,${(0.35 * (1 - grow)).toFixed(3)})`;
     c.beginPath();
     c.ellipse(x, y, 8 + grow * 15, 4 + grow * 7, 0, 0, Math.PI * 2);
+    c.stroke();
+    // lightweight sine-animated shimmer dash on the ripple arc
+    const a0 = Math.sin(t * 1.8 + k * 2.1) * 0.6 + k * Math.PI;
+    c.strokeStyle = `rgba(225,248,255,${(0.45 * (1 - grow)).toFixed(3)})`;
+    c.beginPath();
+    c.ellipse(x, y, 8 + grow * 15, 4 + grow * 7, 0, a0, a0 + 0.55);
     c.stroke();
   }
   const way = hash01(seed, 4, 160) < 0.5 ? -1 : 1; // which way round they swim

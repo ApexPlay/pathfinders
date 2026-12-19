@@ -36,6 +36,7 @@ export class Menu {
     buildTownPage($('townform'), (town) => on.onTown?.(town));
     $('townbtn').addEventListener('click', () => this.page('town'));
     $('photobtn').addEventListener('click', () => on.onPhoto?.());
+    $('controlsbtn').addEventListener('click', () => this.page('controls'));
     // the kind of island the next game is played on, kept between visits
     this.island = 'green';
     try { this.island = islandId(localStorage.getItem(ISLAND_KEY)); } catch (e) { /* no storage */ }

@@ -101,8 +101,31 @@
           <button id="townbtn" class="quiet" type="button">Your town</button>
           <button id="awake" class="quiet" type="button" hidden></button>
           <button id="photobtn" class="quiet" type="button" hidden>Photo mode</button>
+          <button id="controlsbtn" class="quiet" type="button">Controls</button>
           <button id="showlog" class="quiet" type="button">Match log</button>
         </div>
+      </div>
+      <div data-page="controls" hidden>
+        <div style="text-align:left;font-size:13px;line-height:1.5;background:#0e1424;border:1px solid #3a4560;border-radius:10px;padding:12px 14px">
+          <div style="color:#ffe9a8;font-weight:700;margin-bottom:4px">Mouse &amp; Touch</div>
+          <div style="display:grid;grid-template-columns:auto 1fr;gap:3px 12px;margin-bottom:10px">
+            <b>Drag</b><span>Pan the map</span>
+            <b>Scroll / Pinch</b><span>Zoom in or out</span>
+            <b>Click / Tap</b><span>Select building or place</span>
+          </div>
+          <div style="color:#ffe9a8;font-weight:700;margin-bottom:4px">Keyboard</div>
+          <div style="display:grid;grid-template-columns:auto 1fr;gap:3px 12px">
+            <b>WASD / Arrows</b><span>Pan camera</span>
+            <b>Q / E</b><span>Rotate map</span>
+            <b>Space</b><span>Pause or resume</span>
+            <b>1 / 2 / 3</b><span>Game speed (1x, 2x, 4x)</span>
+            <b>H</b><span>Jump to headquarters</span>
+            <b>N</b><span>Next waiting building</span>
+            <b>X</b><span>Toggle demolish mode</span>
+            <b>Esc</b><span>Cancel current mode</span>
+          </div>
+        </div>
+        <button class="back quiet" type="button">Back</button>
       </div>
       <div data-page="town" hidden>
         <div id="townform"></div>
