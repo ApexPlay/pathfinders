@@ -23,6 +23,7 @@ import { remove, cancelDeliveries, releaseWorker, returnTool, returnCarried } fr
 
 export const DEFENDER_HP = 4;
 export const ATTACKER_HP = 3;
+export const ARMOR_HP = 2;   // what a piece of armor adds to a soldier sent out or put in a tower
 export const GOLD_HP = 2;    // what a paid soldier has on top, attacking or defending
 const ROUND_TICKS = 5;      // fights advance every 5 ticks (half a second)
 const HIT_CHANCE = 0.5;
@@ -136,6 +137,7 @@ export function updateMilitary(world) {
     runFights(world);
   }
   archery(world);
+  autoReinforce(world);
 }
 
 // --- Sending troops ---------------------------------------------------------------
@@ -255,6 +257,15 @@ function pay(world, player) {
   return GOLD_HP;
 }
 
+/** Puts one piece of armor on a soldier, if there is any in your stores; returns the extra hit points. */
+function dress(world, player, troop) {
+  if (troop !== 'soldier') return 0;
+  const src = world.sourceOf('armor', player);
+  if (!src) return 0;
+  add(src.stockOut, 'armor', -1);
+  return ARMOR_HP;
+}
+
 /** Player command: send up to this many soldiers and archers from the headquarters against `targetId`. */
 export function attack(world, targetId, wanted, player = 1) {
   const t = world.buildings[targetId];
@@ -266,7 +277,7 @@ export function attack(world, targetId, wanted, player = 1) {
   if (counts.soldier + counts.archer === 0) return 'Nobody to send. Train soldiers in a Barracks or archers in an Archery Range.';
   const out = march(world, player, t, counts);
   if (out.length === 0) return "Your army can't reach it";
-  for (const s of out) s.hp += pay(world, player);
+  for (const s of out) s.hp += pay(world, player) + dress(world, player, s.role);
   shield(world, player, out);
   const named = ['soldier', 'archer']
     .map((role) => [role, out.filter((s) => s.role === role).length])
@@ -289,8 +300,35 @@ export function reinforce(world, id, player = 1) {
   if (b.garrison.length + awayFrom(world, b) >= b.capacity) return 'The tower is full';
   if (hq.availableOut(troop) <= 0) return `No ${troop}s in the headquarters`;
   add(hq.stockOut, troop, -1);
-  b.garrison.push((troop === 'archer' ? ARCHER_HP : DEFENDER_HP) + pay(world, player) + veteranHp(world, player, troop));
+  b.garrison.push((troop === 'archer' ? ARCHER_HP : DEFENDER_HP) + pay(world, player) + dress(world, player, troop) + veteranHp(world, player, troop));
   return '';
+}
+
+// --- Defending ----------------------------------------------------------------------
+export const REINFORCE_EVERY = 30; // ticks between one soldier or archer arriving at a tower under attack
+const THREAT_RANGE = 10;           // cells: foes this close to a tower count as an attack on it
+
+/**
+ * Your towers with foes on their way or at the door get help from the headquarters: while there is room
+ * and troops in store, one more defender joins every half second or so. Only for the players, not the computer.
+ */
+export function autoReinforce(world) {
+  if (world.tick % REINFORCE_EVERY !== 0 || world.result) return;
+  const threatened = new Set();
+  for (const s of world.settlers) {
+    if (!isTroopOut(s) || s.target < 0 || (s.state !== S.ATTACKING && s.state !== S.FIGHTING && s.state !== S.SHOOTING)) continue;
+    const b = world.buildings[s.target];
+    if (b && troopOf(b.def) && b.claimed && world.foes(s.player, b.player) && world.dist2(s.cell, b.door) <= THREAT_RANGE ** 2) threatened.add(b.id);
+  }
+  for (const id of [...threatened].sort((a, b) => a - b)) {
+    const b = world.buildings[id];
+    if (!world.humans.includes(b.player) || world.out[b.player]) continue;
+    if (reinforce(world, id, b.player) === '') {
+      world.stats.reinforced = (world.stats.reinforced || 0) + 1;
+      if (world.tick - (world.stats.helpSaid ?? -1e9) > 600) world.say(b.player, `Reinforcements are on their way to your ${b.name}!`);
+      world.stats.helpSaid = world.tick;
+    }
+  }
 }
 
 // --- Arriving, fighting, going home -------------------------------------------------
