@@ -281,20 +281,21 @@ export const UPGRADES = {
 // Library), needs the steps in `needs`, and unlocks the buildings in `unlocks` (and so the goods and
 // tools they make). A recipe with `tech: 'x'` is not made until x is researched. Anything in no
 // `unlocks` list is there from the start.
+export const TECH_GROUPS = ['Mining and metals', 'Farming', 'Transport', 'Magic and sea']; // how the Research panel groups the steps
 export const TECHS = {
-  mining: { name: 'Mining', cost: 6, needs: [], unlocks: ['coal_mine', 'iron_mine'], gives: 'coal and iron ore' },
-  smelting: { name: 'Smelting', cost: 8, needs: ['mining'], unlocks: ['smelter'], gives: 'iron' },
-  arms: { name: 'Weaponsmithing', cost: 10, needs: ['smelting'], unlocks: ['weaponsmith'], gives: 'swords and armor' },
-  copper: { name: 'Copper working', cost: 10, needs: ['smelting'], unlocks: ['copper_mine'], gives: 'copper ore, copper and copper tools' },
-  gold: { name: 'Prospecting', cost: 8, needs: ['mining'], unlocks: ['gold_mine'], gives: 'gold' },
-  animals: { name: 'Animal husbandry', cost: 6, needs: [], unlocks: ['cattle_farm', 'goat_farm', 'chicken_coop', 'dairy', 'cheesery'], gives: 'cows, goats, chickens, eggs, milk, butter and cheese' },
-  groves: { name: 'Bees and olives', cost: 5, needs: [], unlocks: ['beekeeper', 'olive_grove', 'oil_press'], gives: 'honey, olives and olive oil' },
-  horses: { name: 'Horse breeding', cost: 8, needs: ['animals'], unlocks: ['horse_stable'], gives: 'horses, which carry two loads' },
-  camels: { name: 'Camel breeding', cost: 8, needs: ['horses'], unlocks: ['camel_stable'], gives: 'camels, which carry three' },
-  wagons: { name: 'Carriages', cost: 10, needs: ['horses', 'smelting'], unlocks: ['carriage_works'], gives: 'carriages, which carry four' },
-  magic: { name: 'Spellcraft', cost: 12, needs: ['gold', 'groves'], unlocks: ['mage_hut'], gives: 'spells to shield your attackers' },
-  sailing: { name: 'Seafaring', cost: 10, needs: [], unlocks: ['shipyard'], gives: 'boats, to fish at sea or shoot from' },
-  roads: { name: 'Paved roads', cost: 8, needs: ['mining'], unlocks: [], gives: 'stone-paved roads that speed up carriers' },
+  mining: { group: 'Mining and metals', name: 'Mining', cost: 6, needs: [], unlocks: ['coal_mine', 'iron_mine'], gives: 'coal and iron ore' },
+  smelting: { group: 'Mining and metals', name: 'Smelting', cost: 8, needs: ['mining'], unlocks: ['smelter'], gives: 'iron' },
+  arms: { group: 'Mining and metals', name: 'Weaponsmithing', cost: 10, needs: ['smelting'], unlocks: ['weaponsmith'], gives: 'swords and armor' },
+  copper: { group: 'Mining and metals', name: 'Copper working', cost: 10, needs: ['smelting'], unlocks: ['copper_mine'], gives: 'copper ore, copper and copper tools' },
+  gold: { group: 'Mining and metals', name: 'Prospecting', cost: 8, needs: ['mining'], unlocks: ['gold_mine'], gives: 'gold' },
+  animals: { group: 'Farming', name: 'Animal husbandry', cost: 6, needs: [], unlocks: ['cattle_farm', 'goat_farm', 'chicken_coop', 'dairy', 'cheesery'], gives: 'cows, goats, chickens, eggs, milk, butter and cheese' },
+  groves: { group: 'Farming', name: 'Bees and olives', cost: 5, needs: [], unlocks: ['beekeeper', 'olive_grove', 'oil_press'], gives: 'honey, olives and olive oil' },
+  horses: { group: 'Transport', name: 'Horse breeding', cost: 8, needs: ['animals'], unlocks: ['horse_stable'], gives: 'horses, which carry two loads' },
+  camels: { group: 'Transport', name: 'Camel breeding', cost: 8, needs: ['horses'], unlocks: ['camel_stable'], gives: 'camels, which carry three' },
+  wagons: { group: 'Transport', name: 'Carriages', cost: 10, needs: ['horses', 'smelting'], unlocks: ['carriage_works'], gives: 'carriages, which carry four' },
+  magic: { group: 'Magic and sea', name: 'Spellcraft', cost: 12, needs: ['gold', 'groves'], unlocks: ['mage_hut'], gives: 'spells to shield your attackers' },
+  sailing: { group: 'Magic and sea', name: 'Seafaring', cost: 10, needs: [], unlocks: ['shipyard'], gives: 'boats, to fish at sea or shoot from' },
+  roads: { group: 'Transport', name: 'Paved roads', cost: 8, needs: ['mining'], unlocks: [], gives: 'stone-paved roads that speed up carriers' },
 };
 
 /** The research that unlocks a building, or '' if it is there from the start. */

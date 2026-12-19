@@ -1,6 +1,6 @@
 // Checks that the definitions in js/data.js hang together and have pictures.
 // Run with:  node tests/data.test.js   (exit code = number of failures)
-import { BUILDINGS, GOODS, FOODS, TOOLS, TROOPS, recipesOf } from '../js/data.js';
+import { BUILDINGS, GOODS, FOODS, TOOLS, TROOPS, recipesOf, TECHS, TECH_GROUPS } from '../js/data.js';
 import { check as need, finish, section } from './report.js';
 import { STYLES, ROLE_COLORS, goodBody } from '../js/view/art.js';
 
@@ -77,6 +77,12 @@ section('Kids and pets');
   const kids = Array.from({ length: 300 }, (_, id) => looksOf(id, 'carrier')).filter((l) => l.age === 0);
   need(kids.length > 20 && kids.every((l) => l.size < 0.75), 'kids are clearly smaller than adults');
   need(Array.from({ length: 200 }, (_, id) => looksOf(id, 'soldier')).every((l) => l.age !== 0), 'soldiers are never kids');
+}
+
+section('Research groups');
+for (const [id, t] of Object.entries(TECHS)) {
+  need(TECH_GROUPS.includes(t.group), `${id} belongs to a known group`);
+  need(t.needs.every((n) => TECHS[n]), `${id} only needs steps that exist`);
 }
 
 finish('data');

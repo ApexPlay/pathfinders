@@ -1,5 +1,5 @@
 // The Research panel: your points, and each step of the tree with what it opens up and a button to buy it.
-import { TECHS, BUILDINGS } from '../data.js';
+import { TECHS, TECH_GROUPS, BUILDINGS } from '../data.js';
 import { MASTERY, researchOf, whyNot, allResearched, masteryLevel, masteryCost } from '../sim/research.js';
 
 const names = (ids) => ids.map((id) => BUILDINGS[id].name).join(', ');
@@ -35,15 +35,25 @@ export class ResearchPanel {
     const r = researchOf(world, me);
     const libraries = world.buildings.filter((b) => b.typeId === 'library' && b.player === me && b.constructed && !b.demolished && !b.razed);
     const working = libraries.filter((b) => b.workerInside).length;
-    const rows = Object.entries(TECHS).map(([id, t]) => {
+    const row = (id, depth) => {
+      const t = TECHS[id];
       const done = r.done.includes(id);
       const why = done ? '' : whyNot(world, me, id);
       const ready = !done && why === '';
       const blocked = !done && t.needs.some((n) => !r.done.includes(n));
       const need = t.needs.length ? `Needs ${t.needs.map((n) => TECHS[n].name).join(' and ')}. ` : '';
       const state = done ? '<span>Done</span>' : `<button type="button" data-tech="${id}"${ready ? '' : ' disabled'}>${t.cost} points</button>`;
-      return `<div class="tech ${done ? 'done' : blocked ? 'locked' : ''}"><div class="what"><b>${t.name}</b>`
+      return `<div class="tech d${depth} ${done ? 'done' : blocked ? 'locked' : ''}"><div class="what"><b>${t.name}</b>`
         + `<small>Opens ${t.gives}.</small><small>${t.unlocks.length ? `${names(t.unlocks)}. ` : ''}${done ? '' : need}</small></div>${state}</div>`;
+    };
+    // a tree for each group: a step sits under the step it needs in its own group, and is indented one more
+    const tree = (id, depth) => row(id, depth)
+      + Object.keys(TECHS).filter((c) => TECHS[c].group === TECHS[id].group && TECHS[c].needs.find((n) => TECHS[n].group === TECHS[id].group) === id).map((c) => tree(c, depth + 1)).join('');
+    const rows = TECH_GROUPS.map((g) => {
+      const ids = Object.keys(TECHS).filter((id) => TECHS[id].group === g);
+      const roots = ids.filter((id) => !TECHS[id].needs.some((n) => TECHS[n].group === g));
+      const left = ids.filter((id) => r.done.includes(id)).length;
+      return `<h4>${g} <span>${left}/${ids.length}</span></h4>` + roots.map((id) => tree(id, 0)).join('');
     }).join('');
     const unlocked = allResearched(world, me);
     const masteryRows = Object.entries(MASTERY).map(([id, m]) => {

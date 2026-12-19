@@ -401,6 +401,15 @@ button.on { background: #3f7a3a; border-color: #7bd06f; }
 #researchbody .tech .what { flex: 1; min-width: 0; }
 #researchbody .tech b { display: block; }
 #researchbody .tech small { display: block; color: #9fb0cc; line-height: 1.3; }
+#researchbody h4 span { float: right; font-weight: 500; letter-spacing: 0; }
+#researchbody .tech.d1 { margin-left: 18px; }
+#researchbody .tech.d2 { margin-left: 36px; }
+#researchbody .tech.d3 { margin-left: 54px; }
+#researchbody .tech[class*=' d'] { position: relative; }
+#researchbody .tech.d1::before, #researchbody .tech.d2::before, #researchbody .tech.d3::before {
+  content: ''; position: absolute; left: -10px; top: -6px; bottom: 50%; width: 8px;
+  border-left: 2px solid rgba(159, 176, 204, 0.45); border-bottom: 2px solid rgba(159, 176, 204, 0.45); border-bottom-left-radius: 6px;
+}
 #researchbody .tech.done { background: rgba(80, 160, 90, 0.18); }
 #researchbody .tech.locked { opacity: 0.55; }
 #researchbody .tech button { white-space: nowrap; min-width: 84px; }
