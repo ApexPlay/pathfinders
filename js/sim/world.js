@@ -766,7 +766,7 @@ export class World {
     recipesOf(b.def).forEach((r, k) => {
       const have = r.output ? this.stored(r.output, b.player) + cnt(b.stockOut, r.output) : 0;
       if (r.hqLimit && this.stored(r.output, b.player) >= r.hqLimit) return;
-      if (r.effect === 'heal' && woundedNear(this, b, b.def.radius || 12).length === 0) return; // nobody to mend
+      if (r.effect === 'heal' && woundedNear(this, b, b.radius || 12).length === 0) return; // nobody to mend
       if (Object.keys(r.input).some((g) => cnt(b.stockIn, g) < r.input[g])) return;
       if (have < least) { least = have; pick = k; }
     });

@@ -209,10 +209,19 @@ export const BUILDINGS = {
 // headquarters and stores. `costs[0]` buys level 1, `costs[1]` level 2. Each level multiplies the time
 // its work takes by `speed`, and adds `capacity` (people it holds or goods it stores) and `range`.
 const FASTER = (speed = 0.8) => ({ costs: [{ plank: 4, stone: 2 }, { plank: 6, stone: 4, iron: 2 }], speed });
+// Training buildings also make everyone they train tougher: each level gives every soldier (barracks) or
+// archer (archery range) you send out, or put in a tower, `veteran` more hit points.
+const TRAINING = { costs: [{ plank: 4, stone: 4, iron: 2 }, { plank: 6, stone: 6, iron: 4, gold: 1 }], speed: 0.8, veteran: 1 };
 export const UPGRADES = {
   woodcutter: FASTER(), stonecutter: FASTER(), fisher: FASTER(), hunter: FASTER(), forager: FASTER(),
   quarry: FASTER(), sawmill: FASTER(), farm: FASTER(), mill: FASTER(), water_mill: FASTER(), bakery: FASTER(),
   pig_farm: FASTER(), cattle_farm: FASTER(), smelter: FASTER(), toolsmith: FASTER(),
+  forester: FASTER(), beekeeper: FASTER(), dairy: FASTER(), butcher: FASTER(),
+  coal_mine: FASTER(), iron_mine: FASTER(), copper_mine: FASTER(), gold_mine: FASTER(),
+  weaponsmith: FASTER(), mage_hut: FASTER(), shipyard: FASTER(),
+  horse_stable: FASTER(), camel_stable: FASTER(), carriage_works: FASTER(),
+  barracks: TRAINING, archery_range: TRAINING,
+  healer: { costs: [{ plank: 4, stone: 3 }, { plank: 6, stone: 5, iron: 2 }], speed: 0.8, radius: 4 },
   storage: { costs: [{ plank: 5, stone: 3 }, { plank: 8, stone: 6 }], capacity: 15 },
   guard_tower: { costs: [{ plank: 4, stone: 5 }, { plank: 6, stone: 8, iron: 2 }], capacity: 1 },
   watchtower: { costs: [{ plank: 5, stone: 5 }, { plank: 8, stone: 8, iron: 2 }], range: 2 },

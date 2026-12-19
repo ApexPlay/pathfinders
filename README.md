@@ -31,6 +31,9 @@ maps, text and interface. Never use or trace assets from the original games.
     when it is finished. So does a town of 200 settlers. The computer never builds one.
   - **Upgrades:** select a finished woodcutter, farm, mill and so on and press Upgrade (twice at most): it works
     20% faster per level. A Storage holds 15 more, a Guard Tower one more soldier, a Watchtower shoots 2 tiles further.
+    Mines, workshops, stables and the Shipyard can be upgraded too. A **Barracks** or **Archery Range** also makes
+    every soldier or archer you send out (or put in a tower) one hit point tougher per level: a veteran corps (costs
+    iron, and gold for the second level). A **Healer** reaches 4 tiles further per level. The computer does not upgrade.
   - **Woodcutter:** cuts trees for logs.
   - **Forester:** plants new trees.
   - **Stonecutter:** breaks rocks for stone.

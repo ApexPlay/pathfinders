@@ -855,7 +855,13 @@ export class Hud {
     }
     if (b.player === this.me && b.constructed && UPGRADES[b.typeId]) {
       const up = UPGRADES[b.typeId];
-      const gain = up.speed ? `works ${Math.round((1 - up.speed) * 100)}% faster` : up.range ? `shoots ${up.range} tiles further` : `holds ${up.capacity} more`;
+      const gains = [];
+      if (up.speed) gains.push(`works ${Math.round((1 - up.speed) * 100)}% faster`);
+      if (up.veteran) gains.push(`every ${troopOf(BUILDINGS[b.typeId]) || b.def.output} it trains has ${up.veteran} more hit point`);
+      if (up.radius) gains.push(`reaches ${up.radius} tiles further`);
+      if (up.range) gains.push(`shoots ${up.range} tiles further`);
+      if (up.capacity) gains.push(`holds ${up.capacity} more`);
+      const gain = gains.join(' and ');
       lines.push(b.level ? `Upgraded to level ${b.level} of ${up.costs.length}` : `Can be upgraded ${up.costs.length} times: each level ${gain}.`);
     }
     if (b.kind === 'monument' && b.constructed) lines.push('Your Monument is finished.');
