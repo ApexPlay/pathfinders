@@ -241,9 +241,22 @@ for (const type of ['gesturestart', 'gesturechange', 'gestureend']) {
 document.addEventListener('dblclick', (e) => e.preventDefault());
 window.addEventListener('keydown', (e) => {
   if (e.key === 'Escape') hud.setMode('');
-  if (e.target.matches?.('input, textarea')) return;
+  if (e.target.matches?.('input, textarea') || menu.isOpen || inPhoto()) return;
   if (e.key === 'q' || e.key === 'Q') turnMap(-1);
-  if (e.key === 'e' || e.key === 'E') turnMap(1);
+  else if (e.key === 'e' || e.key === 'E') turnMap(1);
+  else if (e.code === 'Space') { e.preventDefault(); if (!match) hud.togglePause(); }
+  else if (e.key === '1' && !match) hud.setSpeed(0);
+  else if (e.key === '2' && !match) hud.setSpeed(1);
+  else if (e.key === '3' && !match) hud.setSpeed(2);
+  else if (e.key === 'h' || e.key === 'H') {
+    const hq = world?.hq(hud.me);
+    if (hq && view?.centerOnCell) {
+      view.centerOnCell(hq.x, hq.y);
+      ui.selectedId = hq.id;
+      hud.select(hq);
+    }
+  } else if (e.key === 'w' || e.key === 'W') hud.cycleWaiting();
+  else if (e.key === 'x' || e.key === 'X') hud.setMode(hud.mode === 'demolish' ? '' : 'demolish');
 });
 
 /** Turns the map a quarter turn (-1 left, 1 right) and remembers which way up it is. */
@@ -314,7 +327,7 @@ async function boot() {
   view = new View2D(document.getElementById('game'), callbacks, document.getElementById('minimap'));
   try { setView(Number(localStorage.getItem('settlers-turn')) || 0, 1, 1); } catch (e) { /* private mode */ }
   threats = new Threats(document.getElementById('threats'), view, (x, y) => view.centerOnCell(x, y));
-  inspect = new Inspect(document.getElementById('game'));
+  inspect = new Inspect(document.getElementById('game'), view);
   const solo = loadOrNew();
   saved = solo.saved;
   start(solo.world);

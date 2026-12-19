@@ -41,7 +41,8 @@ function settlerAt(world, x, y) {
 
 /** A small card that follows the mouse, or stays where a finger tapped. */
 export class Inspect {
-  constructor(canvas) {
+  constructor(canvas, view = null) {
+    this.view = view;
     this.x = this.y = 0;
     this.shown = '';
     const at = (e) => { this.x = e.clientX; this.y = e.clientY; };
@@ -57,11 +58,17 @@ export class Inspect {
     const m = world.map;
     let info = null;
     if (!off && c && m.inBounds(c.x, c.y) && ui.buildMode !== 'demolish') {
-      info = settlerAt(world, c.x, c.y);
-      if (!info) info = describeCell(world, m.idx(c.x, c.y));
-      // a tree stands taller than its cell, so the pointer on its crown is a cell further back
-      const base = m.inBounds(c.x + 1, c.y + 1) ? m.idx(c.x + 1, c.y + 1) : -1;
-      if (!info && base >= 0 && m.trees[base]) info = describeCell(world, base);
+      if (BUILDINGS[ui.buildMode]) {
+        const why = world.canPlace(ui.buildMode, c.x, c.y, world.viewer);
+        if (why) info = [BUILDINGS[ui.buildMode].name, why];
+      } else {
+        const near = this.view?.settlerNearScreen?.(this.x, this.y);
+        info = near ? describeSettler(near) : settlerAt(world, c.x, c.y);
+        if (!info) info = describeCell(world, m.idx(c.x, c.y));
+        // a tree stands taller than its cell, so the pointer on its crown is a cell further back
+        const base = m.inBounds(c.x + 1, c.y + 1) ? m.idx(c.x + 1, c.y + 1) : -1;
+        if (!info && base >= 0 && m.trees[base]) info = describeCell(world, base);
+      }
     }
     const text = info ? info.join('\n') : '';
     if (text !== this.shown) {
