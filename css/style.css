@@ -423,6 +423,10 @@ button.locked { opacity: 0.5; filter: grayscale(0.7); }
 #overview td { text-align: right; padding: 1px 0 1px 10px; }
 #overview thead th, #overview thead td { color: #9fb0cc; font-size: 12px; }
 #overview tr.short th, #overview tr.short td, #overview em { color: #ff8a7a; font-style: normal; }
+#overview .chains { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+#overview .chain { display: inline-flex; align-items: center; gap: 4px; padding: 3px 8px; border-radius: 8px; background: rgba(255,255,255,0.06); font-size: 12px; }
+#overview .chain.short { background: rgba(255, 110, 95, 0.18); color: #ff9a8c; }
+#overview .chain img { width: 14px; height: 14px; image-rendering: pixelated; }
 #overview .kinds { display: flex; flex-direction: column; gap: 4px; margin-top: 10px; }
 #overview .kinds button { display: flex; justify-content: space-between; gap: 10px; align-items: center; min-height: 40px; font-size: 14px; }
 #overview .kind-row { display: flex; gap: 6px; align-items: stretch; }

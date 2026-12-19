@@ -112,6 +112,14 @@ export class Hud {
       const cur = this.world?.posture?.[this.me] === 'threat' ? 'threat' : 'border';
       this.onCommand({ type: 'posture', mode: cur === 'border' ? 'threat' : 'border' });
     });
+    $('nextsamebtn').addEventListener('click', () => {
+      const b = this.selected;
+      if (!b || !this.world) return;
+      const same = this.world.buildings.filter((x) => x.player === this.me && x.typeId === b.typeId && !x.demolished && !x.razed);
+      if (same.length < 2) return;
+      const idx = same.indexOf(b);
+      this.onShowBuilding(same[(idx + 1) % same.length]);
+    });
     this.stock = $('stock');
     this.waitingBtn = $('waiting');
     // a name tip for the pictures in the stock bar: on hover with a mouse, on tap with a finger
@@ -470,6 +478,9 @@ export class Hud {
     }
     const mineNow = !!b && !w.result && b.player === me && !b.demolished && b.id !== w.hqIds[me];
     const pausable = mineNow && b.constructed && !!b.def.worker && !troopOf(b.def) && b.kind !== 'watch';
+    const same = mineNow ? w.buildings.filter((x) => x.player === me && x.typeId === b.typeId && !x.demolished && !x.razed) : [];
+    $('nextsamebtn').hidden = same.length < 2;
+    if (same.length >= 2) $('nextsamebtn').textContent = `Next (${same.indexOf(b) + 1}/${same.length}) \u25b8`;
     $('star').hidden = !mineNow;
     $('star').textContent = mineNow && b.starred ? '\u2605 Priority' : '\u2606 Priority';
     $('star').classList.toggle('on', mineNow && !!b.starred);
@@ -680,6 +691,24 @@ export class Hud {
       }
       kinds.set(b.typeId, k);
     }
+    const prod = {};
+    const cons = {};
+    for (const b of mine) {
+      if (!b.constructed || b.paused) continue;
+      for (const r of recipesOf(b.def)) {
+        if (r.output) prod[r.output] = (prod[r.output] || 0) + 1;
+        for (const g in r.input) cons[g] = (cons[g] || 0) + 1;
+      }
+    }
+    const chains = ['log', 'grain', 'flour', 'milk', 'ore', 'copper', 'coal', 'olive', 'iron', 'copper_ingot', 'gold', 'pig', 'cow', 'goat', 'chicken', 'honey']
+      .filter((g) => prod[g] || cons[g])
+      .filter((g) => cons[g] > 0)
+      .map((g) => {
+        const p = prod[g] || 0;
+        const c = cons[g] || 0;
+        return `<span class="chain${p < c ? ' short' : ''}" title="${goodName(g)}: ${p} producer${p === 1 ? '' : 's'} vs ${c} consumer${c === 1 ? '' : 's'}">`
+          + `<img src="${goodIcon(g)}" alt="${goodName(g)}">${p}\u2192${c}</span>`;
+      }).join('');
     const rows = [...kinds].map(([type, k]) => {
       const notes = [k.sites ? `${k.sites} being built` : '', k.waiting ? `<em>${k.waiting} waiting</em>` : ''].filter(Boolean).join(', ');
       const upBtn = k.upgradeable > 0 && !(type === 'library' && k.upgradeable > 1)
@@ -689,6 +718,7 @@ export class Hud {
     }).join('');
     return `<p>Settlers ${w.population(me)}/${w.maxSettlers(me)} \u00b7 ${w.idleCarriers(me).length} free carriers \u00b7 ${cnt(w.hq(me).stockOut, 'soldier')} soldiers ready</p>`
       + `<table><thead><tr><th>Goods</th><td>Stored</td><td>Sites need</td><td>Made</td></tr></thead><tbody>${goods}</tbody></table>`
+      + (chains ? `<div class="chains">${chains}</div>` : '')
       + `<div class="kinds">${rows || 'No buildings yet.'}</div>`;
   }
 
