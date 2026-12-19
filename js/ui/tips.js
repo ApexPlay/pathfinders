@@ -10,7 +10,8 @@ function recipeText(def, r) {
   if (def.eats) ins.push('food');
   const out = r.output ? `${r.yield > 1 ? `${r.yield} ` : ''}${goodName(r.output).toLowerCase()}` : (r.effect === 'heal' ? 'mends defenders' : r.effect === 'research' ? 'research points' : '');
   if (!out) return '';
-  return ins.length ? `${ins.join(' + ')} → ${out}` : `makes ${out}`;
+  const body = ins.length ? `${ins.join(' + ')} → ${out}` : `makes ${out}`;
+  return r.name ? `${r.name} (${body})` : body;
 }
 
 /** What the building does, in a line: its recipes (every one), or its job. */

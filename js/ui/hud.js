@@ -24,9 +24,9 @@ const ALL_OF_THEM = 999;
 // follow their supply chain. Anything not listed here lands in "Other".
 const GROUPS = [
   ['Wood & stone', ['woodcutter', 'forester', 'sawmill', 'stonecutter', 'quarry']],
-  ['Food', ['forager', 'fisher', 'hunter', 'farm', 'mill', 'water_mill', 'bakery', 'pig_farm', 'cattle_farm', 'goat_farm', 'chicken_coop', 'dairy', 'cheesery', 'butcher', 'beekeeper', 'olive_grove', 'oil_press']],
+  ['Food', ['forager', 'fisher', 'hunter', 'farm', 'mill', 'water_mill', 'bakery', 'pig_farm', 'cattle_farm', 'goat_farm', 'chicken_coop', 'dairy', 'cheesery', 'butcher', 'beekeeper', 'olive_grove', 'oil_press', 'explorer_post', 'workshop']],
   ['Metal', ['coal_mine', 'iron_mine', 'copper_mine', 'gold_mine', 'smelter', 'toolsmith']],
-  ['Army', ['weaponsmith', 'barracks', 'guard_tower', 'archery_range', 'watchtower']],
+  ['Army', ['weaponsmith', 'barracks', 'guard_tower', 'archery_range', 'watchtower', 'thief_den']],
   ['Magic', ['mage_hut', 'healer']],
   ['Transport', ['horse_stable', 'camel_stable', 'carriage_works', 'shipyard']],
   ['Town', ['house', 'storage', 'library', 'monument', 'bench', 'lamp_post', 'flower_bed', 'fountain']],
@@ -1058,16 +1058,21 @@ export class Hud {
       if (b.typeId === 'cheesery') lines.push('Ages milk into cheese, which miners eat and troops train with.');
       if (b.typeId === 'beekeeper') lines.push('Honey goes to the Mage Hut and the Healer.');
       if (b.typeId === 'olive_grove') lines.push('Grows olives for the Oil Press.');
-      if (b.typeId === 'oil_press') lines.push('Presses olives into olive oil for the Healer.');
+      if (b.typeId === 'oil_press') lines.push('Presses olives into olive oil for the Healer and Artisan Workshop.');
+      if (b.typeId === 'explorer_post') lines.push('Sends an explorer out for rare herbs, spices, and salt used in Workshop recipes.');
+      if (b.typeId === 'workshop') lines.push('Crafts rations (for mines), healing salve (for the Healer), and spells from multi-item recipes.');
+      if (b.typeId === 'thief_den') lines.push('Pilfers gold, iron, and spices—stealing from enemy stockpiles when available.');
       if (b.typeId === 'shipyard') lines.push('Builds boats from planks; they wait at the headquarters. Send one fishing in the open sea, or with an archer to shoot an enemy building on the coast.');
       if (b.typeId === 'library') lines.push('Its scholar makes research points: about one every 25 seconds, and each upgrade makes it faster. Spend them under Research to unlock buildings, goods and tools.');
       if (b.typeId === 'mage_hut') lines.push('Brews gold and honey into spells. Each spell shields 3 soldiers or archers you send to attack.');
-      if (b.typeId === 'healer') lines.push('Spends honey or olive oil to mend wounded defenders in towers within 12 tiles.');
+      if (b.typeId === 'healer') lines.push('Spends honey, olive oil, or healing salve to mend wounded defenders in towers within 12 tiles.');
       const tool = b.workerId >= 0 ? this.world.settlers[b.workerId].tool : '';
       if (tool) lines.push(tool === 'copper_tool' ? 'Using a copper tool: works slower' : 'Using an iron tool');
       if (b.def.deposit) lines.push(b.rich ? 'On a rich seam: digs faster' : 'On a poor seam');
-      if (b.def.eats) lines.push('Eats any food, and works faster on bread or eggs than on other food');
+      if (b.def.eats) lines.push('Eats any food, and works faster on bread, eggs, or rations than on other food');
       const list = (d) => Object.entries(d).filter(([, n]) => n > 0).map(([g, n]) => `${goodName(g)} ${n}`).join(', ');
+      const activeRecipe = b.workTimer > 0 && recipesOf(b.def)[b.recipe];
+      if (activeRecipe?.name) lines.push(`Crafting: ${activeRecipe.name}`);
       if (list(b.stockIn)) lines.push(`Waiting to use: ${list(b.stockIn)}`);
       if (list(b.stockOut)) lines.push(`Ready for pickup: ${list(b.stockOut)}`);
     }
