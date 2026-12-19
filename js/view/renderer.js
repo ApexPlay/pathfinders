@@ -39,6 +39,7 @@ function postBody(c, color = BORDER_C) {
   art.outline(c, [[-3.4, 0], [-3, -7.6], [0, -9.8], [3, -7.6], [3.4, 0], [0, 1.4]], 'rgba(40,36,30,0.6)', 0.8);
 }
 
+const PET_FAR = 0.45; // pets are small, so they stay in view further out than the rest
 const FAR = 0.7;     // zoomed out past this, what is too small to see is left out or held still
 const PEOPLE = 0.85; // about 24 tall, half the height of a small building
 const ANIMALS = 0.72;
@@ -201,7 +202,7 @@ export class Renderer {
       const p = toWorld(b.x, b.y);
       if (p.x < view.x0 || p.x > view.x1 || p.y < view.y0 || p.y > view.y1) continue;
       items.push([depth(b.x, b.y) + 0.2, BUILDING, b, p.x, p.y]);
-      if (!far && b.constructed && b.def.kind === 'housing') {
+      if (cam.zoom >= PET_FAR && b.constructed && b.def.kind === 'housing') {
         const pet = petOf(b); // a dog or cat that lives there, drawn only
         if (pet) {
           const at = petAt(pet, time);
@@ -266,6 +267,7 @@ export class Renderer {
     items.sort((a, b) => a[0] - b[0]);
     ctx.imageSmoothingEnabled = true;
     this.settlerSpots = [];
+    this.petSpots = [];
     const drawnSettlers = [];
     const occluded = new Set();
     for (const it of items) {
@@ -305,6 +307,7 @@ export class Renderer {
           break;
         case PET:
           art.drawPet(ctx, it[3], it[4], it[2].pet, it[2].at, time);
+          this.petSpots.push([it[2].pet, it[3], it[4]]);
           break;
         case BUILDING: {
           art.drawBuilding(ctx, it[3], it[4], it[2], time, it[2].id === ui.selectedId);

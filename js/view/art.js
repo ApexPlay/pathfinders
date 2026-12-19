@@ -1035,8 +1035,15 @@ export function drawGoat(c, x, y, way) {
 }
 
 /** A small dog or cat near its house, for show only. `p` is where it is (see petAt). */
-const PET_COATS = [[0.78, 0.6, 0.38], [0.3, 0.22, 0.16], [0.9, 0.88, 0.82], [0.6, 0.42, 0.26]];
-export function drawPet(ctx, x, y, pet, p, t) {
+const PET_COATS = [[0.95, 0.62, 0.28], [0.55, 0.57, 0.62], [0.97, 0.95, 0.9], [0.82, 0.62, 0.38]]; // ginger, grey, white, tan
+export function drawPet(ctx, x0, y0, pet, p, t) {
+  ctx.save(); // a third larger than the first drawing, so it can be seen
+  ctx.translate(x0, y0);
+  ctx.scale(1.35, 1.35);
+  drawPetAt(ctx, 0, 0, pet, p, t);
+  ctx.restore();
+}
+function drawPetAt(ctx, x, y, pet, p, t) {
   const coat = css(PET_COATS[pet.tone]);
   const dark = css(darken(PET_COATS[pet.tone], 0.3));
   const w = p.way;
@@ -1383,6 +1390,13 @@ function drawPerson(ctx, x, y, s, t, mapWidth, detail) {
       poly(ctx, [[hx - 2.8, headY + 1.2], [hx + 2.8, headY + 1.2], [hx + 1.6 * way, headY + 4.4], [hx - 1.2 * way, headY + 4.4]], hair);
       line(ctx, hx - 1.2 * way, headY + 1.4, hx + 2.0 * way, headY + 1.4, hairHi, 0.9);
     }
+  }
+
+  // a young helper wears a bright scarf under the chin (a cap would vanish under the hat)
+  if (look.age === 0) {
+    const scarf = css([[0.9, 0.3, 0.25], [0.25, 0.6, 0.85], [0.95, 0.75, 0.2], [0.35, 0.7, 0.4]][s.id % 4]);
+    ellipse(ctx, hx - 0.1 * way, headY + 4.3, 3.6, 1.5, scarf);
+    line(ctx, hx - 0.8 * way, headY + 5, hx - 1.4 * way, headY + 8, scarf, 1.4);
   }
 
   // expressive face: cheek blush, blinking eyes with glint, eyebrows, nose & mouth

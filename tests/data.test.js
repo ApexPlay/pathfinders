@@ -68,4 +68,15 @@ section('Hover cards for buildings');
   need(!/undefined|NaN/.test(ids.map((id) => roleSummary(id) + placeNote(id)).join('|')), 'no card reads undefined');
 }
 
+section('Kids and pets');
+{
+  const { petOf, describePet, looksOf } = await import('../js/view/looks.js');
+  const pets = Array.from({ length: 200 }, (_, id) => petOf({ id })).filter(Boolean);
+  need(pets.length > 70 && pets.length < 130, 'about half of the houses have a pet');
+  need(pets.every((p) => p.name && ['dog', 'cat'].includes(p.kind) && describePet(p)[1].includes(p.kind)), 'every pet has a name and a hover card');
+  const kids = Array.from({ length: 300 }, (_, id) => looksOf(id, 'carrier')).filter((l) => l.age === 0);
+  need(kids.length > 20 && kids.every((l) => l.size < 0.75), 'kids are clearly smaller than adults');
+  need(Array.from({ length: 200 }, (_, id) => looksOf(id, 'soldier')).every((l) => l.age !== 0), 'soldiers are never kids');
+}
+
 finish('data');
