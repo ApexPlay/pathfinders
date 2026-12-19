@@ -798,6 +798,7 @@ section('Building what is needed first');
 {
   // planks for one site only: the woodcutter goes ahead of the house placed before it
   const w = new World(20261212);
+  w.rescue.next[1] = 1e9; // (no wandering trader: the test is about what runs short)
   const spot = (type) => {
     const hq = w.hq();
     for (let r = 3; r < 9; r++) {
@@ -819,6 +820,7 @@ section('Building what is needed first');
 
   // defence goes ahead of everything, however late it was placed
   const d = new World(20261212);
+  d.rescue.next[1] = 1e9;
   d.hq().stockOut.plank = 3;
   d.hq().stockOut.stone = 3;
   for (const type of ['woodcutter', 'guard_tower']) {
