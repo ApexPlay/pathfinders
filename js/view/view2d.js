@@ -55,4 +55,22 @@ export class View2D {
     const r = this.canvas.getBoundingClientRect();
     return [r.left + r.width / 2 + (p.x - this.cam.x) * this.cam.zoom, r.top + r.height / 2 + (p.y - this.cam.y) * this.cam.zoom];
   }
+
+  settlerNearScreen(sx, sy) {
+    const spots = this.renderer.settlerSpots;
+    if (!spots || !spots.length) return null;
+    const r = this.canvas.getBoundingClientRect();
+    const wx = this.cam.x + (sx - r.left - r.width / 2) / this.cam.zoom;
+    const wy = this.cam.y + (sy - r.top - r.height / 2) / this.cam.zoom;
+    let best = null;
+    let bestD = Infinity;
+    for (const [st, px, py] of spots) {
+      const dx = wx - px;
+      const dy = wy - (py - 11);
+      if (Math.abs(dx) > 9 || Math.abs(dy) > 14) continue;
+      const d = dx * dx + dy * dy;
+      if (d < bestD) { bestD = d; best = st; }
+    }
+    return best;
+  }
 }

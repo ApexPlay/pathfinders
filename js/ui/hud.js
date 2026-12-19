@@ -175,18 +175,23 @@ export class Hud {
     this.openTab(open === null ? this.tabs[0].title : open);
     this._bindMessage();
     this._bindOverview();
-    $('pause').addEventListener('click', () => {
-      this.paused = !this.paused;
-      $('pause').textContent = this.paused ? 'Play' : 'Pause';
-      $('pause').classList.toggle('on', this.paused);
-      this.onSpeed(this.paused ? 0 : SPEEDS[this.speedIndex]);
-    });
-    $('speed').addEventListener('click', () => {
-      this.speedIndex = (this.speedIndex + 1) % SPEEDS.length;
-      $('speed').textContent = `${SPEEDS[this.speedIndex]}x`;
-      if (!this.paused) this.onSpeed(SPEEDS[this.speedIndex]);
-    });
+    $('pause').addEventListener('click', () => this.togglePause());
+    $('speed').addEventListener('click', () => this.setSpeed((this.speedIndex + 1) % SPEEDS.length));
     $('newgame').addEventListener('click', () => onNewGame());
+  }
+
+  togglePause() {
+    this.paused = !this.paused;
+    $('pause').textContent = this.paused ? 'Play' : 'Pause';
+    $('pause').classList.toggle('on', this.paused);
+    this.onSpeed(this.paused ? 0 : SPEEDS[this.speedIndex]);
+  }
+
+  setSpeed(index) {
+    this.speedIndex = Math.max(0, Math.min(SPEEDS.length - 1, index));
+    $('speed').textContent = `${SPEEDS[this.speedIndex]}x`;
+    if (this.paused) this.togglePause();
+    else this.onSpeed(SPEEDS[this.speedIndex]);
   }
 
   /** Shows one group of buildings, or none for '', and remembers which. */
@@ -283,13 +288,47 @@ export class Hud {
     return btn;
   }
 
+  roleSummary(typeId) {
+    const def = BUILDINGS[typeId];
+    if (!def) return '';
+    const recipes = recipesOf(def);
+    if (recipes.length > 0 && (recipes[0].output || recipes[0].effect)) {
+      const r = recipes[0];
+      const ins = Object.entries(r.input || {}).map(([g, n]) => `${n > 1 ? `${n} ` : ''}${goodName(g).toLowerCase()}`);
+      const outCount = r.yield && r.yield > 1 ? `${r.yield} ` : '';
+      const out = r.output ? `${outCount}${goodName(r.output).toLowerCase()}` : '';
+      if (ins.length && out) return `${ins.join(' + ')} → ${out}`;
+      if (out) return `Produces ${out}`;
+    }
+    if (def.resource === 'tree') return 'Chops nearby trees → log';
+    if (def.resource === 'rock') return 'Breaks nearby rocks → stone';
+    if (def.resource === 'fruit') return 'Picks nearby fruit';
+    if (def.resource === 'fish') return 'Catches nearby fish';
+    if (def.resource === 'game') return 'Hunts nearby game → meat';
+    if (def.kind === 'plant') return 'Plants new trees';
+    if (def.deposit) return `Mines ${def.deposit} ore`;
+    if (def.kind === 'housing') return `+${def.housing || 0} settlers`;
+    if (def.kind === 'storage') return 'Stores town goods';
+    if (def.kind === 'military') return 'Expands border & garrisons troops';
+    if (def.kind === 'watch') return 'Shoots arrows at enemies';
+    if (def.kind === 'training') return 'Trains soldiers';
+    if (def.kind === 'magic') return 'Boosts nearby workers';
+    if (def.kind === 'healing') return 'Heals nearby troops';
+    if (def.kind === 'decor') return 'Brightens the town';
+    return '';
+  }
+
   /** Puts the tooltip above its button, pushed inwards where it would leave the screen. */
   showTip(btn, name, note) {
     const tip = this.tip;
     this.tipOwner = btn;
     tip.firstElementChild.textContent = name;
-    if (this.world && BUILDINGS[btn.dataset.mode]) tip.lastElementChild.innerHTML = this.costHtml(btn.dataset.mode);
-    else tip.lastElementChild.textContent = note;
+    if (this.world && BUILDINGS[btn.dataset.mode]) {
+      const role = this.roleSummary(btn.dataset.mode);
+      const count = +btn.dataset.count ? ` · have ${btn.dataset.count}` : '';
+      const summary = role ? `<span class="summary">${role}${count}</span>` : '';
+      tip.lastElementChild.innerHTML = `${summary}${this.costHtml(btn.dataset.mode)}`;
+    } else tip.lastElementChild.textContent = note;
     tip.hidden = false;
     tip.style.left = '0px'; // measure at full width, not squeezed against the edge it was last at
     tip.style.top = '0px';
@@ -718,7 +757,9 @@ export class Hud {
     this.waiting = new Set(this.waitingIds);
     const parts = WAIT_KINDS.filter(([k]) => byKind[k].length > 0).map(([k, label]) => `${byKind[k].length} ${label}`);
     this.waitingBtn.hidden = parts.length === 0;
-    this.waitingBtn.textContent = `Waiting: ${parts.join(', ')}`;
+    const summary = `Waiting: ${parts.join(', ')}`;
+    this.waitingBtn.textContent = summary;
+    this.waitingBtn.title = `${summary} — click or press W to jump to each`;
   }
 
   /** Each tap on the amber button selects the next waiting building and brings it into view. */

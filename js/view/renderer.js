@@ -264,11 +264,17 @@ export class Renderer {
     }
     items.sort((a, b) => a[0] - b[0]);
     ctx.imageSmoothingEnabled = true;
+    this.settlerSpots = [];
+    const drawnSettlers = [];
+    const occluded = new Set();
     for (const it of items) {
       switch (it[1]) {
         case TREE:
           art.drawTree(ctx, it[3] + (struck.has(it[2]) ? Math.sin(time * 55) * 2.4 : 0), it[4], map.trees[it[2]], it[2] % W, (it[2] / W) | 0, far ? 0 : time);
           if (!far) leafy.push(it);
+          for (const ds of drawnSettlers) {
+            if (Math.abs(ds[3] - it[3]) < 16 && ds[4] > it[4] - 46 && ds[4] < it[4] + 2) occluded.add(ds);
+          }
           break;
         case ROCK:
           art.drawRock(ctx, it[3] + (struck.has(it[2]) ? Math.sin(time * 55) * 1.2 : 0), it[4], map.rocks[it[2]], it[2] % W, (it[2] / W) | 0);
@@ -299,14 +305,22 @@ export class Renderer {
         case PET:
           art.drawPet(ctx, it[3], it[4], it[2].pet, it[2].at, time);
           break;
-        case BUILDING:
+        case BUILDING: {
           art.drawBuilding(ctx, it[3], it[4], it[2], time, it[2].id === ui.selectedId);
           if (ui.marked.has(it[2].id)) markForDemolition(ctx, it[3], it[4]);
           else if (ui.waiting && ui.waiting.has(it[2].id)) markWaiting(ctx, it[3], it[4], time);
+          const bs = art.styleOf(it[2].typeId);
+          const bh = bs.h + bs.roof + 4;
+          for (const ds of drawnSettlers) {
+            if (Math.abs(ds[3] - it[3]) < bs.hw && ds[4] > it[4] - bh && ds[4] < it[4] + 2) occluded.add(ds);
+          }
           break;
+        }
         default:
           // people are drawn a size up, so they can be seen at a glance
           if (it[2].boat) art.drawBoat(ctx, it[3], it[4] + 2, time, { sail: false }); // an archer sailing: the boat is under them
+          this.settlerSpots.push([it[2], it[3], it[4]]);
+          drawnSettlers.push(it);
           ctx.save();
           ctx.translate(it[3], it[4]);
           ctx.scale(PEOPLE, PEOPLE);
@@ -315,6 +329,18 @@ export class Renderer {
       }
     }
     for (const it of leafy) art.drawLeaves(ctx, it[3], it[4], it[2] % W, (it[2] / W) | 0, time);
+    if (!far && occluded.size > 0) {
+      ctx.save();
+      ctx.globalAlpha = 0.28;
+      for (const it of occluded) {
+        ctx.save();
+        ctx.translate(it[3], it[4]);
+        ctx.scale(PEOPLE, PEOPLE);
+        art.drawSettler(ctx, 0, 0, it[2], time, map.width, false);
+        ctx.restore();
+      }
+      ctx.restore();
+    }
     for (const [x, y, st] of chips) art.drawChips(ctx, x, y, st, time);
     this._drawScouts(ctx);
     this.fog.draw(ctx, world);
@@ -502,8 +528,28 @@ export class Renderer {
       art.poly(ctx, diamond(dp.x, dp.y, 0.6), doorOk ? 'rgba(102,255,102,0.3)' : 'rgba(255,90,77,0.35)');
       art.outline(ctx, diamond(dp.x, dp.y, 0.6), doorOk ? GOOD : BAD, 1.5);
       const radius = BUILDINGS[ui.buildMode].radius || BUILDINGS[ui.buildMode].range || 0;
+      const res = BUILDINGS[ui.buildMode].resource;
       if (radius > 0) {
-        ctx.strokeStyle = 'rgba(255,255,255,0.35)';
+        if (res) {
+          const r2 = radius * radius;
+          const x0 = Math.max(0, c.x - radius), x1 = Math.min(map.width - 1, c.x + radius);
+          const y0 = Math.max(0, c.y - radius), y1 = Math.min(map.height - 1, c.y + radius);
+          for (let ry = y0; ry <= y1; ry++) {
+            for (let rx = x0; rx <= x1; rx++) {
+              if ((rx - c.x) ** 2 + (ry - c.y) ** 2 > r2) continue;
+              const ri = map.idx(rx, ry);
+              const hit = (res === 'tree' && map.trees[ri] > 0)
+                || (res === 'rock' && map.rocks[ri] > 0)
+                || (res === 'fruit' && map.plants[ri] > 0)
+                || (res === 'fish' && map.fish[ri] > 0)
+                || (res === 'game' && map.game[ri] > 0);
+              if (!hit) continue;
+              const rp = toWorld(rx, ry);
+              art.outline(ctx, diamond(rp.x, rp.y, 0.55), 'rgba(255,235,120,0.75)', 1.4);
+            }
+          }
+        }
+        ctx.strokeStyle = 'rgba(255,255,255,0.42)';
         ctx.lineWidth = 1.5;
         ctx.beginPath();
         for (let i = 0; i <= 32; i++) {
@@ -514,6 +560,11 @@ export class Renderer {
         }
         ctx.stroke();
       }
+      ctx.save();
+      ctx.translate(p.x, p.y);
+      ctx.globalAlpha = spotOk && doorOk ? 0.58 : 0.32;
+      art.drawBuildingStill(ctx, ui.buildMode);
+      ctx.restore();
     }
     art.outline(ctx, diamond(p.x, p.y), color, 2);
   }
