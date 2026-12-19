@@ -131,6 +131,7 @@ export function restore(snap, World) {
     placeSeaFish(w.map, w.sea, (i) => chance(w.seed, i, 91));
   }
   if (!w.research) { w.research = {}; unlockAll(w); } // a town from before the research tree has it all
+  w.helpCall ??= null;
   w.rescue ??= newRescue();
   w.fleet ??= [];
   w.fleetSeq ??= 0;

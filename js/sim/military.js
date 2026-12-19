@@ -226,7 +226,52 @@ function launchRaid(world, ai) {
   world.stats.raids = (world.stats.raids || 0) + 1;
   world.say(target.player, `Enemy soldiers are marching on your ${target.name}!`);
   const ally = world.allyOf(target.player);
-  if (ally && !world.out[ally]) world.say(ally, `Enemy soldiers are marching on your ally's ${target.name}!`);
+  if (ally && !world.out[ally]) {
+    world.say(ally, `Enemy soldiers are marching on your ally's ${target.name}!`);
+    world.helpCall = { to: ally, target: target.id, tick: world.tick }; // asks the ally whether to send help (see sendHelp)
+  }
+}
+
+export const HELP_TICKS = 900; // how long the "send help?" question stays open
+
+/** Is there an open call for help to this player? Returns it, or null. */
+export function openHelpCall(world, player) {
+  const c = world.helpCall;
+  return c && c.to === player && world.tick - c.tick < HELP_TICKS ? c : null;
+}
+
+/**
+ * Co-op: your spare soldiers and archers walk from your headquarters into your ally's threatened
+ * tower (up to its room), or into your ally's headquarters when the target is not a tower.
+ */
+export function sendHelp(world, player) {
+  const call = openHelpCall(world, player);
+  if (!call) return 'Nobody is asking for help';
+  const ally = world.allyOf(player);
+  const hq = world.hq(player);
+  const b = world.buildings[call.target];
+  if (!ally || world.out[ally] || !b || b.player !== ally || b.demolished || b.razed) { world.helpCall = null; return 'Your ally no longer needs help there'; }
+  let sent = 0;
+  for (const troop of ['soldier', 'archer']) {
+    const kind = troopOf(b.def);
+    if (kind) {
+      if (kind !== troop) continue;
+      while (b.garrison.length + awayFrom(world, b) < b.capacity && hq.availableOut(troop) > 0) {
+        add(hq.stockOut, troop, -1);
+        b.garrison.push((troop === 'archer' ? ARCHER_HP : DEFENDER_HP) + pay(world, player) + dress(world, player, troop) + veteranHp(world, player, troop));
+        sent++;
+      }
+    } else {
+      const home = world.hq(ally);
+      const n = Math.max(0, hq.availableOut(troop) - (troop === 'soldier' ? MILITIA : 0));
+      if (n > 0) { add(hq.stockOut, troop, -n); add(home.stockOut, troop, n); sent += n; }
+    }
+  }
+  if (!sent) return 'You have no spare soldiers to send';
+  world.helpCall = null;
+  world.say(player, `You sent ${sent} to help your ally`);
+  world.say(ally, `Your ally sent ${sent} to help`);
+  return '';
 }
 
 export const SPELL_HP = 2;      // extra hit points a spell gives

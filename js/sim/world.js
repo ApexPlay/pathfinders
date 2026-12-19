@@ -33,7 +33,7 @@ import { updateEnemyTown } from './enemy.js';
 import { newTally, updateTally } from './tally.js';
 import { cropGrowth, announceSeasons, chance } from './seasons.js';
 import { newEvents, updateEvents } from './events.js';
-import { placeEnemy, updateMilitary, heal, woundedNear, attack, reinforce, recallExtras, setPosture, arrive, retire, returnToPost, DEFENDER_HP, ARCHER_HP, MILITIA } from './military.js';
+import { placeEnemy, updateMilitary, heal, woundedNear, attack, reinforce, sendHelp, recallExtras, setPosture, arrive, retire, returnToPost, DEFENDER_HP, ARCHER_HP, MILITIA } from './military.js';
 import { islandId } from './islands.js';
 import { setupFog, updateFog, uncovered, sendScout } from './fog.js';
 import { newRescue, updateRescue } from './rescue.js';
@@ -123,6 +123,7 @@ export class World {
     this.enemy = null;          // the first of them (the only one, unless there is a party)
     this.winner = 0;            // the team that won, once the game is over (`result` tells it from player 1's side)
     this.result = '';           // '', 'won' or 'lost'
+    this.helpCall = null;          // { to, target, tick }: an ally's town is raided, and this player may send help
     this.signals = newSignals();   // pings on the map (see signals.js)
     this.finds = [];               // ruins, treasure, caves and wrecks to find (see finds.js)
     this.quests = newQuests();     // how many goals each player has finished (see quests.js)
@@ -510,6 +511,7 @@ export class World {
       else if (c.type === 'attack') err = attack(this, c.target, { soldier: c.soldiers ?? c.count, archer: c.archers }, player);
       else if (c.type === 'demolish') err = demolish(this, c.id, player);
       else if (c.type === 'reinforce') err = reinforce(this, c.id, player);
+      else if (c.type === 'help') err = sendHelp(this, player);
       else if (c.type === 'recall') err = recallExtras(this, c.id, player);
       else if (c.type === 'posture') err = setPosture(this, player, c.mode);
       else if (c.type === 'pause') err = this.setPaused(c.id, player);
