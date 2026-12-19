@@ -181,7 +181,7 @@ const menu = new Menu({
   onMessage(msg, seat) {
     heard = performance.now();
     if (msg.k === 'start' && !match) startMatch(msg.seed, msg.party ? msg.seat : msg.coop ? 3 : 2, { coop: !!msg.coop, hard: !!msg.hard, easy: !!msg.easy, island: msg.island, fog: !!msg.fog, party: msg.party || null });
-    else if (match) match.receive(msg, seat);
+    else if (match) match.receive(msg, world?.party ? seat : undefined); // two-player games have one guest, whatever seat the link calls it
   },
   onClose() { matchLog.add('the connection closed'); endMatch('The connection to your friend was lost.'); },
 });
@@ -193,7 +193,7 @@ function startMatch(seed, me, { coop = false, hard = false, easy = false, island
   const w = new World(seed, party ? { hard, easy, island, fog, party } : { versus: !coop, coop, hard, easy, island, fog });
   w.viewer = me;
   matchLog.add(party ? `party of ${party.seats.length}, seat ${me}` : coop ? `together against the computer (${hard ? 'hard' : easy ? 'easy' : 'normal'})` : 'against each other');
-  match = new Match(w, me, (msg, seat) => link.send(msg, seat));
+  match = new Match(w, me, (msg, seat) => link.send(msg, w.party ? seat : 0));
   heard = performance.now();
   hud.setMatch(true);
   start(w);
