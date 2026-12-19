@@ -42,7 +42,7 @@ export class ResearchPanel {
       const ready = !done && why === '';
       const blocked = !done && t.needs.some((n) => !r.done.includes(n));
       const need = t.needs.length ? `Needs ${t.needs.map((n) => TECHS[n].name).join(' and ')}. ` : '';
-      const state = done ? '<span>Done</span>' : `<button type="button" data-tech="${id}"${ready ? '' : ' disabled'}>${t.cost} points</button>`;
+      const state = done ? '<span>Done</span>' : `<button type="button" data-tech="${id}"${ready ? ' class="buy"' : ' disabled'}>${t.cost} points</button>`;
       return `<div class="tech d${depth} ${done ? 'done' : blocked ? 'locked' : ''}"><div class="what"><b>${t.name}</b>`
         + `<small>Opens ${t.gives}.</small><small>${t.unlocks.length ? `${names(t.unlocks)}. ` : ''}${done ? '' : need}</small></div>${state}</div>`;
     };
@@ -62,7 +62,7 @@ export class ResearchPanel {
       const ready = unlocked && whyNot(world, me, id) === '';
       const lvText = id !== 'scholar_festival' && lv > 0 ? ` (Lv ${lv})` : '';
       return `<div class="tech ${unlocked ? '' : 'locked'}"><div class="what"><b>${m.name}${lvText}</b>`
-        + `<small>${m.desc}.</small></div><button type="button" data-tech="${id}"${ready ? '' : ' disabled'}>${cost} points</button></div>`;
+        + `<small>${m.desc}.</small></div><button type="button" data-tech="${id}"${ready ? ' class="buy"' : ' disabled'}>${cost} points</button></div>`;
     }).join('');
     const intro = libraries.length === 0
       ? '<p>Build a Library (under Town). Its scholar makes a research point about every 25 seconds; spend the points here. Upgrade the Library, up to three times, to research faster.</p>'

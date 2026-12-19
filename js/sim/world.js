@@ -469,11 +469,11 @@ export class World {
     return BASE_SETTLERS + this.buildings.reduce((n, b) => n + (b.constructed && b.player === player ? (b.def.housing || 0) : 0), 0);
   }
 
-  /** A Monument upgraded to level 2, or a population of MONUMENT_POPULATION, wins the game for that player's side. */
+  /** A Monument upgraded to level 3, or a population of MONUMENT_POPULATION, wins the game for that player's side. */
   _checkPeacefulWin() {
     for (const player of this.players) {
       if (this.out[player]) continue;
-      const monument = this.buildings.some((b) => b.kind === 'monument' && b.constructed && !b.demolished && b.level >= 2 && b.player === player);
+      const monument = this.buildings.some((b) => b.kind === 'monument' && b.constructed && !b.demolished && b.level >= 3 && b.player === player);
       if (!monument && this.population(player) < MONUMENT_POPULATION) continue;
       this.winner = this.teamOf(player);
       this.result = this.teamOf(player) === this.teamOf(1) ? 'won' : 'lost';

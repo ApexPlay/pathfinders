@@ -1086,9 +1086,9 @@ export class Hud {
     if (b.player === this.me && b.constructed && b.def.worker && festivalLeft(this.world, this.me) > 0) {
       lines.push('Festival boost: +20% work speed');
     }
-    if (b.kind === 'monument' && b.constructed && b.level >= 2) lines.push('Your Monument is finished.');
-    else if (b.kind === 'monument' && b.constructed && b.player === this.me) lines.push('Upgrade it to level 2 to win the game peacefully. So does a town of 200 settlers.');
-    else if (b.kind === 'monument' && !b.constructed && b.player === this.me) lines.push('Build it and upgrade it to level 2 to win the game peacefully. So does a town of 200 settlers.');
+    if (b.kind === 'monument' && b.constructed && b.level >= 3) lines.push('Your Monument is finished.');
+    else if (b.kind === 'monument' && b.constructed && b.player === this.me) lines.push('Upgrade it to level 3 to win the game peacefully. So does a town of 200 settlers.');
+    else if (b.kind === 'monument' && !b.constructed && b.player === this.me) lines.push('Build it and upgrade it to level 3 to win the game peacefully. So does a town of 200 settlers.');
     if (b.starred && b.player === this.me) lines.push('Marked as a priority: it gets materials, workers and tools first.');
     return lines.join('\n');
   }

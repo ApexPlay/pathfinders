@@ -32,7 +32,7 @@ export function roleSummary(typeId) {
   if (def.kind === 'military') return `Claims land ${def.territory} tiles around; holds ${def.capacity} soldiers`;
   if (def.kind === 'watch') return `Holds ${def.capacity} archers; shoots ${def.range} tiles`;
   if (def.kind === 'decoration') return 'Prettier town; makes a festival last longer';
-  if (def.kind === 'monument') return `Needs ${def.minSettlers} settlers; build and upgrade to Lv 2 to win`;
+  if (def.kind === 'monument') return `Needs ${def.minSettlers} settlers; build and upgrade to Lv 3 to win`;
   return '';
 }
 

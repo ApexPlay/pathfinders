@@ -34,9 +34,11 @@ export const MUSHROOMS = 3;
 export const REEDS = 4;
 export const LILY = 5;
 // how far apart two allies start, and the distance they are best at
+// How far apart two allies start, tried widest first: far enough that neither is in the way of the other's
+// growth, and nearer only on an island too small for that.
 export const ALLY_NEAR = 13;
 export const ALLY_FAR = 19;
-const ALLY_BEST = 15;
+const ALLY_RANGES = [[50, 70, 55], [42, 56, 48], [34, 46, 38], [26, 38, 30], [20, 30, 24], [ALLY_NEAR, ALLY_FAR, 15]];
 export const NEIGHBORS = [[1, 0], [-1, 0], [0, 1], [0, -1]];
 
 // not Math.hypot, which browsers may round differently; two players must build the same map
@@ -750,17 +752,20 @@ export class GameMap {
     };
     const hx = home % this.width;
     const hy = (home / this.width) | 0;
+    for (const [near, far, best] of ALLY_RANGES) {
     const spots = [];
     for (let y = 4; y < this.height - 4; y++) {
       for (let x = 4; x < this.width - 4; x++) {
         if (!this.isGrass(x, y) || !this.isGrass(x + 1, y + 1)) continue;
         const d = dist(x - hx, y - hy);
-        if (d >= ALLY_NEAR && d <= ALLY_FAR) spots.push([open(x, y) - Math.abs(d - ALLY_BEST) * 3, this.idx(x, y)]);
+        if (d >= near && d <= far) spots.push([open(x, y) - Math.abs(d - best) * 3, this.idx(x, y)]);
       }
     }
     spots.sort((a, b) => b[0] - a[0] || a[1] - b[1]);
     const found = spots.find(([, i]) => reachable(i));
-    return found ? found[1] : -1;
+    if (found) return found[1];
+    }
+    return -1;
   }
 
   /** The largest stretch of grass that can be walked from end to end. */

@@ -22,7 +22,7 @@ import { Weather } from './weather.js';
 
 const BORDER_C = [0.86, 0.18, 0.14];
 const ENEMY_BORDER_C = [0.24, 0.36, 0.9];
-const ALLY_BORDER_C = [0.2, 0.7, 0.28]; // player 3, an ally in a game against the computer
+const ALLY_BORDER_C = [0.36, 0.92, 0.4]; // player 3, an ally in a game against the computer
 export const BACKGROUND = art.css(DEEP_WATER);
 
 const TREE = 0;
@@ -486,7 +486,10 @@ export class Renderer {
       ctx.strokeStyle = art.css(color, 0.22);
       ctx.lineWidth = 8;
       ctx.stroke(border);
-      ctx.strokeStyle = art.css(color, 0.7);
+      ctx.strokeStyle = 'rgba(18,22,18,0.5)'; // a dark edge, so a green border still shows on green grass
+      ctx.lineWidth = 4.6;
+      ctx.stroke(border);
+      ctx.strokeStyle = art.css(color, 0.95);
       ctx.lineWidth = 2.4;
       ctx.stroke(border);
     }

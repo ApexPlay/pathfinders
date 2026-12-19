@@ -615,14 +615,14 @@ section('Two players against the computer');
     const d = (a, b) => Math.sqrt(w.dist2(w.hq(a).cell, w.hq(b).cell));
     const ok = w.enemy && w.hq(2).typeId === 'stronghold'
       && JSON.stringify(w.hq(1).stockOut) === JSON.stringify(w.hq(3).stockOut)
-      && d(1, 3) >= ALLY_NEAR && d(1, 3) <= ALLY_FAR + 1 && d(1, 2) >= 16 && d(3, 2) >= 16
+      && d(1, 3) >= 50 && d(1, 3) <= 75 && d(1, 2) >= 50 && d(3, 2) >= 50
       && w.population(1) === w.population(3) && seamsFor(w, 1) && seamsFor(w, 3);
     if (!ok && !why) why = ` (seed ${seed})`;
     if (!ok) fair = false;
   }
-  check(fair, `two allies start side by side with the same goods and every ore, the computer far from both${why}`);
+  check(fair, `two allies start at least 50 apart, and 50 from the computer, with the same goods and every ore, the computer far from both${why}`);
 
-  const w = new World(3, { coop: true });
+  const w = new World(4, { coop: true });
   check(w.teamOf(1) === w.teamOf(3) && w.foes(1, 2) && w.foes(3, 2) && !w.foes(1, 3), 'players 1 and 3 are one team against player 2');
   w.hq(1).stockOut.soldier = 5;
   w.queue({ type: 'attack', target: w.hqIds[3], count: 5, player: 1 });
@@ -2483,20 +2483,23 @@ section('Upgrades and peaceful wins');
   Object.assign(mon, { delivered: { ...mon.cost }, buildProgress: mon.buildTicks - 2 });
   for (let i = 0; i < 40 && !mon.constructed; i++) m.step();
   check(mon.constructed && m.result === '', 'building the Monument base does not win yet');
-  stock(m, { plank: 30, stone: 80, iron: 25, copper_ingot: 16, gold: 12 });
+  stock(m, { plank: 60, stone: 200, iron: 60, copper_ingot: 40, gold: 40 });
   m.queue({ type: 'upgrade', id: mon.id }); m.step();
   check(mon.level === 1 && m.result === '', 'upgrading Monument to level 1 does not win yet');
   m.queue({ type: 'upgrade', id: mon.id });
+  for (let i = 0; i < 40 && mon.level < 2; i++) m.step();
+  check(mon.level === 2 && m.result === '', 'upgrading Monument to level 2 does not win yet');
+  m.queue({ type: 'upgrade', id: mon.id });
   for (let i = 0; i < 40 && !m.result; i++) m.step();
-  check(mon.level === 2 && m.result === 'won' && m.resultReason === 'monument', 'upgrading Monument to level 2 wins the game');
+  check(mon.level === 3 && m.result === 'won' && m.resultReason === 'monument', 'upgrading Monument to level 3 wins the game');
   const rival = new World(20261212);
   stock(rival, {});
   while (rival.population(1) < 120) rival.settlers.push(new Settler(rival.settlers.length, rival.hq().door));
   const rm = finished(rival, 'monument');
   rm.player = 2;
-  rm.level = 2;
+  rm.level = 3;
   for (let i = 0; i < 40 && !rival.result; i++) rival.step();
-  check(rival.result === 'lost' && rival.resultReason === 'monument', "a rival's level 2 Monument loses it for you");
+  check(rival.result === 'lost' && rival.resultReason === 'monument', "a rival's level 3 Monument loses it for you");
   // 200 settlers
   const crowd = new World(20261212);
   for (let i = crowd.settlers.length; i < 199; i++) crowd.settlers.push(new Settler(i, crowd.hq().door));
@@ -3067,11 +3070,11 @@ section('More upgrades, and veterans');
   let sane = true;
   for (const [id, up] of Object.entries(UPGRADES)) {
     const gives = ['speed', 'capacity', 'range', 'radius', 'veteran', 'win'].filter((k) => up[k]);
-    if (!BUILDINGS[id] || up.costs.length !== (id === "library" ? 3 : 2) || gives.length === 0 || up.costs.some((c) => Object.keys(c).some((g) => !GOODS_OK(g)))) { sane = false; note(`    ${id}: ${JSON.stringify(up)}`); }
+    if (!BUILDINGS[id] || up.costs.length !== (id === "library" || id === "monument" ? 3 : 2) || gives.length === 0 || up.costs.some((c) => Object.keys(c).some((g) => !GOODS_OK(g)))) { sane = false; note(`    ${id}: ${JSON.stringify(up)}`); }
     if (up.veteran && !['soldier', 'archer'].includes(BUILDINGS[id].output)) { sane = false; note(`    ${id}: veterans from a building that trains nobody`); }
   }
   function GOODS_OK(g) { return ['plank', 'stone', 'iron', 'copper_ingot', 'gold', 'log'].includes(g); }
-  check(sane, 'every upgrade is for a real building, with two levels of real goods (three for the library), and gives something');
+  check(sane, 'every upgrade is for a real building, with two levels of real goods (three for the library and the monument), and gives something');
   const workshops = ['forester', 'coal_mine', 'iron_mine', 'copper_mine', 'gold_mine', 'beekeeper', 'dairy', 'butcher', 'weaponsmith', 'mage_hut', 'shipyard', 'horse_stable', 'camel_stable', 'carriage_works', 'barracks', 'archery_range', 'healer'];
   check(workshops.every((t) => !!UPGRADES[t]), 'mines, workshops, stables, the shipyard and the military buildings can all be upgraded');
   const w = new World(20261212);

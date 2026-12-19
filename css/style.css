@@ -411,6 +411,7 @@ button.on { background: #3f7a3a; border-color: #7bd06f; }
 #researchbody p { margin: 4px 0 8px; color: #b4c0d6; }
 #researchbody .tech { display: flex; align-items: center; gap: 10px; padding: 7px 8px; margin: 4px 0; border-radius: 10px; background: rgba(255, 255, 255, 0.05); }
 #researchbody .tech .what { flex: 1; min-width: 0; }
+#researchbody .tech button.buy { background: #2e9d4a; border-color: #5fd37c; color: #fff; font-weight: 700; }
 #researchbody .tech b { display: block; }
 #researchbody .tech small { display: block; color: #9fb0cc; line-height: 1.3; }
 #researchbody h4 span { float: right; font-weight: 500; letter-spacing: 0; }

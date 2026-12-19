@@ -33,7 +33,7 @@ maps, text and interface. Never use or trace assets from the original games.
 - Buildings:
   - **Storage:** (3 planks) holds up to 25 surplus items.
   - **House:** (3 planks, 2 stone) raises the settler limit by 10.
-  - **Monument:** (40 planks, 40 stone, 10 iron, 6 copper, 6 gold; slow to build) wins the game for you
+  - **Monument:** (slow to build) wins the game for you once upgraded to level 3
     when it is finished. So does a town of 200 settlers. The computer never builds one.
   - **Wandering trader:** if the town is stuck for 30 seconds on a plank, stone, log or bread that is in
     short supply, none is stored and no working building could make it, a trader leaves a small gift at the HQ

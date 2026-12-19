@@ -34,7 +34,7 @@ export class Paths {
 
   draw(ctx) {
     if (++this.age >= REFRESH) this._build();
-    const look = this.world.humans.some((p) => hasTech(this.world, p, 'roads')) ? PAVED_LOOK : LOOK;
+    const look = hasTech(this.world, this.world.viewer || 1, 'roads') ? PAVED_LOOK : LOOK;
     ctx.lineCap = 'round';
     ctx.lineJoin = 'round';
     this.outlines.forEach((path, k) => {

@@ -243,7 +243,7 @@ export const BUILDINGS = {
     effect: 'research', workTicks: 250,
     recipes: [{ input: {}, effect: 'research' }],
   },
-  // Peaceful win: build the Monument base, then upgrade it to level 2 to win the game.
+  // Peaceful win: build the Monument base, then upgrade it to level 3 to win the game.
   monument: {
     name: 'Monument', kind: 'monument', cost: { plank: 30, stone: 30, copper_ingot: 4 }, buildTicks: 1200, minSettlers: 120,
   },
@@ -274,7 +274,7 @@ export const UPGRADES = {
   storage: { costs: [{ plank: 5, stone: 3 }, { plank: 8, stone: 6 }], capacity: 15 },
   guard_tower: { costs: [{ plank: 4, stone: 5 }, { plank: 6, stone: 8, iron: 2 }], capacity: 1 },
   watchtower: { costs: [{ plank: 5, stone: 5 }, { plank: 8, stone: 8, iron: 2 }], range: 2 },
-  monument: { costs: [{ plank: 30, stone: 35, iron: 10, copper_ingot: 6 }, { stone: 45, iron: 15, copper_ingot: 10, gold: 12 }], win: true },
+  monument: { costs: [{ plank: 30, stone: 35, iron: 10, copper_ingot: 6 }, { stone: 45, iron: 15, copper_ingot: 10, gold: 12 }, { plank: 30, stone: 60, iron: 20, copper_ingot: 14, gold: 20 }], win: true },
 };
 
 // The research tree. Each step costs research points (one per finished spell of a scholar's work at a
