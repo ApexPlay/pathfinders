@@ -13,7 +13,7 @@
 //   7. unused paths slowly grow over
 import { BUILDINGS, STORE_GROUPS, GOODS, FOODS, BREAD_DIG_TIME, TOOLS, COPPER_TOOL_TIME, needsTool, recipesOf, troopOf, staysAtHq, MOUNTS, MOUNT_PARTS } from '../data.js';
 import { Rng } from './rng.js';
-import { GameMap, GRASS, WATER, MOUNTAIN, APPLE } from './map.js';
+import { GameMap, GRASS, WATER, MOUNTAIN, APPLE, GOLD, GOLD_SEAMS } from './map.js';
 import { Pathfinder } from './pathfinding.js';
 import { Territory } from './territory.js';
 import { carveRivers, carveBrook, HOME_CLEAR } from './river.js';
@@ -182,6 +182,7 @@ export class World {
     this.map.placePlants(this.seed, starts);
     this._syncPaths();
     for (const p of this.humans) this._ensureRiverBank(p); // outcrops and ponds can have cut a brook off
+    this._pruneUnbuildableSeams();
     this.finds = placeFinds(this); // last, so it never changes how the rest of the island came out
     // the open sea, its shoals and the boats on it: last, so nothing before it comes out differently
     this.sea = openSea(this.map);
@@ -253,6 +254,53 @@ export class World {
     // a town walled in by mountains gets its brook through them, round any seams
     if (!carveBrook(m, blocked, reach, bank)) carveBrook(m, blocked, reach, bank, (i) => m.terrain[i] !== WATER && !m.deposits[i]);
     this._syncPaths();
+  }
+
+  /** Removes any ore seam whose doorway is blocked by a starting building or unreachable from any town, and clears plants from valid doorways. */
+  _pruneUnbuildableSeams() {
+    const m = this.map;
+    const hqDoors = this.hqIds.filter((id) => id >= 0).map((id) => this.buildings[id].door);
+    let cleared = false;
+    let goldCount = 0;
+    const validDoor = (x, y) => {
+      if (!m.mineable(x, y)) return -1;
+      const door = m.idx(x + 1, y + 1);
+      if (this.occupancy.has(door) || this.reserved.has(door)) return -1;
+      return hqDoors.some((hqd) => this.paths.find(hqd, door) !== null) ? door : -1;
+    };
+    for (let i = 0; i < m.deposits.length; i++) {
+      if (!m.deposits[i]) continue;
+      const x = i % m.width;
+      const y = (i / m.width) | 0;
+      const door = validDoor(x, y);
+      if (door < 0) {
+        m.deposits[i] = 0;
+        m.rich[i] = 0;
+        cleared = true;
+      } else {
+        if (m.deposits[i] === GOLD) goldCount++;
+        m.trees[door] = 0;
+        m.rocks[door] = 0;
+        m.plants[door] = 0;
+      }
+    }
+    if (goldCount < GOLD_SEAMS) {
+      for (let i = 0; i < m.deposits.length && goldCount < GOLD_SEAMS; i++) {
+        if (m.deposits[i]) continue;
+        const x = i % m.width;
+        const y = (i / m.width) | 0;
+        if (this.territory.ownerAt(x, y) !== 0 || this.territory.ownerAt(x + 1, y + 1) !== 0) continue;
+        const door = validDoor(x, y);
+        if (door < 0) continue;
+        m.deposits[i] = GOLD;
+        m.trees[door] = 0;
+        m.rocks[door] = 0;
+        m.plants[door] = 0;
+        goldCount++;
+        cleared = true;
+      }
+    }
+    if (cleared) m.version++;
   }
 
   /** Rivers come once the towns are settled, so they keep well clear of all of them. */

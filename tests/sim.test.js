@@ -3522,3 +3522,26 @@ section('Turning the map');
     check(hq.stockOut.soldier === HQ_RESERVE && t1.garrison.length === 3 && t2.garrison.length === 3, 'by default, auto-reinforce fills towers to full');
   }
 }
+
+// --- Every ore seam on the map can have a mine built on it -----------------------
+{
+  const mines = { 1: 'coal_mine', 2: 'iron_mine', 3: 'copper_mine', 4: 'gold_mine' };
+  let checked = 0;
+  let unbuildable = 0;
+  for (const island of ['green', 'lakes', 'rocky', 'twin', 'ring']) {
+    for (const seed of [1, 6, 7, 8, 9]) {
+      const w = new World(seed, { island });
+      const m = w.map;
+      w.territory.owners.fill(1);
+      for (let i = 0; i < m.deposits.length; i++) {
+        const d = m.deposits[i];
+        if (!d) continue;
+        checked++;
+        const x = i % m.width;
+        const y = (i / m.width) | 0;
+        if (w.canPlace(mines[d], x, y, 1) !== '') unbuildable++;
+      }
+    }
+  }
+  check(checked > 0 && unbuildable === 0, `every ore seam across islands allows mine creation (${checked} seams checked)`);
+}
