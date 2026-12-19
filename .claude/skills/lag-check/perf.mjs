@@ -40,6 +40,7 @@ await size(1100, 750, false);
 await wait(800);
 await send('Page.navigate', { url: `http://localhost:${port}/` });
 await wait(2500);
+if (process.argv.includes('--fog')) await run("settlers.menu.chooseFog(true)"); // measure a game with fog of war
 await run("document.getElementById('solo').click()");
 await wait(300);
 await run("document.getElementById('normal')?.click()");
