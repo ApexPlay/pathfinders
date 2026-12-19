@@ -619,14 +619,14 @@ export class Hud {
     const left = festivalLeft(w, this.me);
     const err = canFestival(w, this.me);
     const sec = Math.ceil(left / TICKS_PER_SECOND);
-    const text = left > 0 ? `Festival ${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, '0')}` : 'Festival';
+    const text = left > 0 ? `Festival +20% \u00b7 ${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, '0')}` : 'Festival';
     if (btn.textContent !== text) btn.textContent = text;
     btn.classList.toggle('on', left > 0);
     btn.classList.toggle('dim', left === 0 && !!err);
     const cost = Object.entries(FESTIVAL_COST).map(([g, n]) => `${n} ${goodName(g).toLowerCase()}`).join(' and ');
     const minutes = Math.round(festivalLength(w, this.me) / TICKS_PER_SECOND / 6) / 10;
     const tip = `Hold a festival for ${cost}: everyone works 20% faster for ${minutes} minutes (30 seconds more for each decoration).`;
-    const title = left > 0 ? 'The people are celebrating' : err ? `${tip} ${err}.` : tip;
+    const title = left > 0 ? 'Festival active: everyone works 20% faster' : err ? `${tip} ${err}.` : tip;
     if (btn.title !== title) btn.title = title;
   }
 
@@ -857,6 +857,9 @@ export class Hud {
       const up = UPGRADES[b.typeId];
       const gain = up.speed ? `works ${Math.round((1 - up.speed) * 100)}% faster` : up.range ? `shoots ${up.range} tiles further` : `holds ${up.capacity} more`;
       lines.push(b.level ? `Upgraded to level ${b.level} of ${up.costs.length}` : `Can be upgraded ${up.costs.length} times: each level ${gain}.`);
+    }
+    if (b.player === this.me && b.constructed && b.def.worker && festivalLeft(this.world, this.me) > 0) {
+      lines.push('Festival boost: +20% work speed');
     }
     if (b.kind === 'monument' && b.constructed) lines.push('Your Monument is finished.');
     if (b.kind === 'monument' && !b.constructed && b.player === this.me) lines.push('Finish it to win the game peacefully. So does a town of 200 settlers.');
