@@ -55,6 +55,7 @@ const foodText = `food (${foodNames.slice(0, -1).join(', ')} or ${foodNames.at(-
 const costText = (def) => Object.entries(def.cost).map(([g, n]) => `${n} ${goodName(g).toLowerCase()}`).join(', ');
 /** The same, tighter, for a button: '3 planks \u00b7 2 stone'. */
 const costShort = (cost) => Object.entries(cost).map(([g, n]) => `${n} ${goodName(g).toLowerCase()}`).join(' \u00b7 ');
+const costPics = (cost) => Object.entries(cost).map(([g, n]) => `<span class="cost"><img src="${goodIcon(g)}" alt="${goodName(g)}">${n}</span>`).join('');
 
 /** 'Autumn, rain' for the top bar. */
 function seasonLabel(w) {
@@ -461,7 +462,8 @@ export class Hud {
     const next = mineNow && b.constructed ? nextUpgrade(b) : null;
     $('upgradebtn').hidden = !next;
     if (next) {
-      $('upgradebtn').textContent = `Upgrade to Lv ${b.level + 1} \u00b7 ${costShort(next)}`;
+      $('upgradebtn').innerHTML = `Lv ${b.level + 1} ${costPics(next)}`;
+      $('upgradebtn').title = `Upgrade to level ${b.level + 1} (${costText({ cost: next })})`;
       $('upgradebtn').disabled = !!canUpgrade(w, b.id, me);
     }
     const groupUps = mineNow && UPGRADES[b.typeId]
@@ -475,18 +477,26 @@ export class Hud {
         for (const [g, n] of Object.entries(s.stockOut)) if (n > 0) stock[g] = (stock[g] || 0) + n;
       }
       const totalCost = {};
+      const affordCost = {};
       let canAfford = 0;
       for (const x of groupUps) {
         const c = nextUpgrade(x);
         for (const [g, n] of Object.entries(c)) totalCost[g] = (totalCost[g] || 0) + n;
         if (Object.entries(c).every(([g, n]) => (stock[g] || 0) >= n)) {
-          for (const [g, n] of Object.entries(c)) stock[g] -= n;
+          for (const [g, n] of Object.entries(c)) {
+            stock[g] -= n;
+            affordCost[g] = (affordCost[g] || 0) + n;
+          }
           canAfford++;
         }
       }
-      $('upgradeallbtn').textContent = canAfford > 0 && canAfford < groupUps.length
-        ? `Upgrade ${canAfford} of ${groupUps.length}`
-        : `Upgrade all ${groupUps.length} \u00b7 ${costShort(totalCost)}`;
+      const partial = canAfford > 0 && canAfford < groupUps.length;
+      $('upgradeallbtn').innerHTML = partial
+        ? `All ${canAfford}/${groupUps.length} ${costPics(affordCost)}`
+        : `All ${groupUps.length} ${costPics(totalCost)}`;
+      $('upgradeallbtn').title = partial
+        ? `Upgrade ${canAfford} of ${groupUps.length} ${b.name}s (${costText({ cost: affordCost })})`
+        : `Upgrade all ${groupUps.length} ${b.name}s (${costText({ cost: totalCost })})`;
       $('upgradeallbtn').disabled = canAfford === 0;
     }
     // boats: fish from your finished shipyard, or sail archers against an enemy building

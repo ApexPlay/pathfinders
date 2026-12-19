@@ -277,7 +277,13 @@ button.on { background: #3f7a3a; border-color: #7bd06f; }
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12);
   color: #fff; font: 600 14px system-ui, sans-serif;
 }
-#actions button#upgradebtn, #actions button#upgradeallbtn { background: linear-gradient(180deg, #3c7a48, #2a5934); border-color: #7bd06f; }
+#actions button#upgradebtn, #actions button#upgradeallbtn {
+  display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+  min-width: auto; padding: 6px 11px;
+  background: linear-gradient(180deg, #3c7a48, #2a5934); border-color: #7bd06f;
+}
+#actions .cost { display: inline-flex; align-items: center; gap: 2px; font-variant-numeric: tabular-nums; }
+#actions .cost img { width: 16px; height: 16px; image-rendering: pixelated; }
 #actions button#demolish { background: linear-gradient(180deg, #7a2d28, #591e1a); border-color: rgba(255, 130, 120, 0.55); }
 #actions button#addsoldier { background: linear-gradient(180deg, #3678c8, #235390); border-color: rgba(140, 195, 255, 0.5); }
 #actions button:disabled { opacity: 0.55; }
