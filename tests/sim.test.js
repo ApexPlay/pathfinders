@@ -3412,3 +3412,29 @@ section('Turning the map');
     }
   }
 }
+
+// --- Group upgrade ----------------------------------------------------------------
+{
+  const w = new World(20261212);
+  const hq = w.hq(1);
+  hq.stockOut.plank = 20;
+  hq.stockOut.stone = 10;
+  const spots = [];
+  for (let r = 3; r < 10 && spots.length < 2; r++) {
+    for (let dy = -r; dy <= r && spots.length < 2; dy++) {
+      for (let dx = -r; dx <= r && spots.length < 2; dx++) {
+        if (w.canPlace('woodcutter', hq.x + dx, hq.y + dy, 1) === '') {
+          const b = w._addBuilding('woodcutter', w.map.idx(hq.x + dx, hq.y + dy));
+          b.constructed = true;
+          spots.push(b);
+        }
+      }
+    }
+  }
+  if (spots.length === 2) {
+    w.queue({ type: 'upgradeGroup', building: 'woodcutter' }, 1);
+    w.step();
+    check(spots[0].level === 1 && spots[1].level === 1, 'upgradeGroup upgrades all affordable buildings of that type');
+    check(w.stored('plank', 1) === 12 && w.stored('stone', 1) === 6, 'upgradeGroup deducts the combined upgrade cost');
+  }
+}

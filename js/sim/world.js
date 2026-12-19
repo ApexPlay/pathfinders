@@ -23,7 +23,7 @@ import { runDispatcher } from './dispatcher.js';
 import { sitePriority } from './priority.js';
 import { Wear, FAINT } from './wear.js';
 import { demolish, claimsLand, cancelDeliveries, releaseWorker, returnTool, claimOrder, returnCarried } from './demolish.js';
-import { upgrade } from './upgrade.js';
+import { upgrade, upgradeGroup } from './upgrade.js';
 import { newQuests, updateQuests } from './quests.js';
 import { placeFinds, updateFinds } from './finds.js';
 import { newSignals, updateSignals, gift, offerTrade, acceptTrade, declineTrade, ping, emote } from './signals.js';
@@ -425,6 +425,7 @@ export class World {
       else if (c.type === 'reinforce') err = reinforce(this, c.id, player);
       else if (c.type === 'pause') err = this.setPaused(c.id, player);
       else if (c.type === 'upgrade') err = upgrade(this, c.id, player);
+      else if (c.type === 'upgradeGroup') err = upgradeGroup(this, c.building, player);
       else if (c.type === 'festival') err = startFestival(this, player);
       else if (c.type === 'gift') err = gift(this, player, c.good, c.n);
       else if (c.type === 'offer') err = offerTrade(this, player, c.giveGood, c.giveN, c.wantGood, c.wantN);

@@ -88,6 +88,7 @@ export class Hud {
     $('seasend').addEventListener('click', () => { if (this.selected) this.onCommand({ type: 'seaattack', target: this.selected.id, n: this.seaCrew() }); });
     $('fishboat').addEventListener('click', () => { if (this.selected) this.onCommand({ type: 'fishboat', id: this.selected.id }); });
     $('upgradebtn').addEventListener('click', () => { if (this.selected) this.onCommand({ type: 'upgrade', id: this.selected.id }); });
+    $('upgradeallbtn').addEventListener('click', () => { if (this.selected) this.onCommand({ type: 'upgradeGroup', building: this.selected.typeId }); });
     $('pausebtn').addEventListener('click', () => { if (this.selected) this.onCommand({ type: 'pause', id: this.selected.id }); });
     $('enemy').addEventListener('click', () => onShowEnemy());
     this.wanted = { soldier: 3, archer: 0 }; // who to send; ALL_OF_THEM means however many there are
@@ -454,6 +455,31 @@ export class Hud {
       $('upgradebtn').textContent = `Upgrade to level ${b.level + 1} (${costText({ cost: next })})`;
       $('upgradebtn').disabled = !!canUpgrade(w, b.id, me);
     }
+    const groupUps = mineNow && UPGRADES[b.typeId]
+      ? w.buildings.filter((x) => x.player === me && x.typeId === b.typeId && x.constructed && !x.demolished && !x.razed && nextUpgrade(x) !== null)
+        .sort((x, y) => x.level - y.level || x.id - y.id)
+      : [];
+    $('upgradeallbtn').hidden = groupUps.length < 2;
+    if (groupUps.length >= 2) {
+      const stock = {};
+      for (const s of [w.hq(me), ...w.stores(me)]) {
+        for (const [g, n] of Object.entries(s.stockOut)) if (n > 0) stock[g] = (stock[g] || 0) + n;
+      }
+      const totalCost = {};
+      let canAfford = 0;
+      for (const x of groupUps) {
+        const c = nextUpgrade(x);
+        for (const [g, n] of Object.entries(c)) totalCost[g] = (totalCost[g] || 0) + n;
+        if (Object.entries(c).every(([g, n]) => (stock[g] || 0) >= n)) {
+          for (const [g, n] of Object.entries(c)) stock[g] -= n;
+          canAfford++;
+        }
+      }
+      $('upgradeallbtn').textContent = canAfford > 0 && canAfford < groupUps.length
+        ? `Upgrade ${canAfford}/${groupUps.length} ${b.name}s`
+        : `Upgrade all ${groupUps.length} (${costText({ cost: totalCost })})`;
+      $('upgradeallbtn').disabled = canAfford === 0;
+    }
     // boats: fish from your finished shipyard, or sail archers against an enemy building
     const boats = cnt(w.hq(me).stockOut, 'boat');
     const yards = w.buildings.some((y) => y.typeId === 'shipyard' && y.player === me && y.constructed && !y.demolished);
@@ -552,6 +578,12 @@ export class Hud {
     $('overviewclose').addEventListener('click', () => this.showOverview(false));
     // each tap on a row goes to the next building of that kind
     $('overviewbody').addEventListener('click', (e) => {
+      const upBtn = e.target.closest('[data-upgrade-type]');
+      if (upBtn) {
+        this.onCommand({ type: 'upgradeGroup', building: upBtn.dataset.upgradeType });
+        this.refreshLeft = 0;
+        return;
+      }
       const row = e.target.closest('[data-type]');
       if (!row) return;
       const type = row.dataset.type;
@@ -589,15 +621,24 @@ export class Hud {
     const kinds = new Map();
     for (const b of mine) {
       if (w.isHq(b)) continue;
-      const k = kinds.get(b.typeId) || { name: b.name, total: 0, sites: 0, waiting: 0 };
+      const k = kinds.get(b.typeId) || { name: b.name, total: 0, sites: 0, waiting: 0, upgradeable: 0, affordable: false };
       k.total++;
       if (!b.constructed) k.sites++;
-      else if (this.waitingKind(b)) k.waiting++;
+      else {
+        if (this.waitingKind(b)) k.waiting++;
+        if (nextUpgrade(b)) {
+          k.upgradeable++;
+          if (!canUpgrade(w, b.id, me)) k.affordable = true;
+        }
+      }
       kinds.set(b.typeId, k);
     }
     const rows = [...kinds].map(([type, k]) => {
       const notes = [k.sites ? `${k.sites} being built` : '', k.waiting ? `<em>${k.waiting} waiting</em>` : ''].filter(Boolean).join(', ');
-      return `<button type="button" data-type="${type}"><b>${k.name} \u00d7${k.total}</b><span>${notes || 'all well'}</span></button>`;
+      const upBtn = k.upgradeable > 0
+        ? `<button type="button" class="kind-up" data-upgrade-type="${type}"${k.affordable ? '' : ' disabled'}>${k.upgradeable > 1 ? `Upgrade all (${k.upgradeable})` : 'Upgrade'}</button>`
+        : '';
+      return `<div class="kind-row"><button type="button" class="kind-jump" data-type="${type}"><b>${k.name} \u00d7${k.total}</b><span>${notes || 'all well'}</span></button>${upBtn}</div>`;
     }).join('');
     return `<p>Settlers ${w.population(me)}/${w.maxSettlers(me)} \u00b7 ${w.idleCarriers(me).length} free carriers \u00b7 ${cnt(w.hq(me).stockOut, 'soldier')} soldiers ready</p>`
       + `<table><thead><tr><th>Goods</th><td>Stored</td><td>Sites need</td><td>Made</td></tr></thead><tbody>${goods}</tbody></table>`
