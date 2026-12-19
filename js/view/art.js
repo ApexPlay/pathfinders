@@ -579,39 +579,47 @@ export function drawRock(ctx, px, py, amount, cx, cy) {
  * 0 (head up) to 1 (nose in the grass); `chew` nibbles; `step` swings the legs.
  */
 export function drawDeer(c, x, y, way, graze = 0, chew = 0, step = 0) {
-  softShadow(c, x, y + 1, 9, 3, 0.25);
+  softShadow(c, x, y + 1, 9.5, 3.2, 0.25);
   [-5, -2, 3, 6].forEach((dx, k) => {
     const swing = k % 2 ? step : -step;
-    line(c, x + dx * way, y - 6, x + (dx + swing) * way, y, 'rgb(96,62,36)', 1.4);
+    line(c, x + dx * way, y - 6, x + (dx + swing) * way, y, 'rgb(96,62,36)', 1.5);
+    circle(c, x + (dx + swing) * way, y, 0.9, 'rgb(42,26,18)'); // hoof
   });
+  ellipse(c, x, y - 8, 8.6, 4.9, INK);
   ellipse(c, x, y - 8, 8, 4.4, 'rgb(172,118,66)');
+  ellipse(c, x + 0.5 * way, y - 6.2, 5.4, 2.0, 'rgb(220,188,144)'); // pale underbelly
   ellipse(c, x - 7 * way, y - 9, 2.2, 2.6, 'rgb(240,230,210)');
   // the neck swings down from the shoulder to reach the grass
   const hx = x + (10 + graze * 3) * way;
   const hy = y - 15.5 + graze * 13 + chew;
-  line(c, x + 5 * way, y - 9, hx - way, hy + 0.5, 'rgb(172,118,66)', 3.4);
+  line(c, x + 5 * way, y - 9, hx - way, hy + 0.5, 'rgb(172,118,66)', 3.6);
+  poly(c, [[hx - 2.2 * way, hy - 1.5], [hx - 4.2 * way, hy - 4.2], [hx - 0.8 * way, hy - 2.4]], 'rgb(156,104,56)'); // ear
+  ellipse(c, hx, hy, 3.9, 2.9, INK);
   ellipse(c, hx, hy, 3.4, 2.4, 'rgb(186,132,78)');
-  for (const lean of [-2.6, 1.6]) line(c, hx - way, hy - 1.5, hx + (lean - 1) * way, hy - 7.5, 'rgb(230,214,180)', 1.1);
-  circle(c, hx + way, hy - 0.5, 0.7, '#201008');
+  for (const lean of [-2.6, 1.6]) line(c, hx - way, hy - 1.5, hx + (lean - 1) * way, hy - 7.5, 'rgb(230,214,180)', 1.2);
+  circle(c, hx + way, hy - 0.5, 0.75, '#201008');
 }
 
 /** A wild boar: low, dark and bristly, rooting with its snout when `graze` is near 1. */
 function drawBoar(c, x, y, way, graze = 0, chew = 0, step = 0) {
-  softShadow(c, x, y + 1, 9, 3, 0.25);
+  softShadow(c, x, y + 1, 9.5, 3.2, 0.25);
   [-5, -2, 2, 5].forEach((dx, k) => {
     const swing = k % 2 ? step : -step;
-    line(c, x + dx * way, y - 4, x + (dx + swing * 0.6) * way, y, 'rgb(52,36,28)', 1.8);
+    line(c, x + dx * way, y - 4, x + (dx + swing * 0.6) * way, y, 'rgb(52,36,28)', 1.9);
   });
+  ellipse(c, x - way, y - 7, 9.0, 5.9, INK);
   ellipse(c, x - way, y - 7, 8.4, 5.4, 'rgb(104,74,54)');
-  for (const dx of [-5, -2, 1]) line(c, x + dx * way, y - 11.5, x + (dx - 1) * way, y - 14, 'rgb(62,44,34)', 1.2);
-  line(c, x - 9 * way, y - 8, x - 11.5 * way, y - 11 + chew, 'rgb(62,44,34)', 1);
+  ellipse(c, x - 1.5 * way, y - 9.4, 5.5, 2.0, 'rgb(126,92,68)'); // shoulder highlight
+  for (const dx of [-5, -2, 1]) line(c, x + dx * way, y - 11.5, x + (dx - 1) * way, y - 14, 'rgb(62,44,34)', 1.3);
+  line(c, x - 9 * way, y - 8, x - 11.5 * way, y - 11 + chew, 'rgb(62,44,34)', 1.1);
   const hx = x + 7.5 * way;
   const hy = y - 8 + graze * 4 + chew * 0.6;
+  ellipse(c, hx, hy, 5.1, 4.3, INK);
   ellipse(c, hx, hy, 4.6, 3.8, 'rgb(120,86,62)');
-  ellipse(c, hx + 4.2 * way, hy + 1.2, 2, 1.7, 'rgb(170,120,100)');
+  ellipse(c, hx + 4.2 * way, hy + 1.2, 2.1, 1.8, 'rgb(170,120,100)');
   poly(c, [[hx - 2 * way, hy - 3], [hx - way, hy - 6.5], [hx + way, hy - 3.4]], 'rgb(78,54,40)');
-  line(c, hx + 3 * way, hy + 2.4, hx + 4.4 * way, hy - 0.2, 'rgb(244,236,214)', 1);
-  circle(c, hx + 1.4 * way, hy - 1, 0.7, '#180c08');
+  line(c, hx + 3 * way, hy + 2.4, hx + 4.4 * way, hy - 0.2, 'rgb(244,236,214)', 1.1);
+  circle(c, hx + 1.4 * way, hy - 1, 0.75, '#180c08');
 }
 
 /** A rabbit that sits and nibbles, and hops when it moves: `step` lifts it off the ground. */
@@ -619,17 +627,19 @@ function drawRabbit(c, x, y, way, graze = 0, chew = 0, step = 0) {
   const lift = Math.abs(step) * 2.2;
   softShadow(c, x, y + 1, 5.5, 2, 0.22);
   const by = y - 4 - lift;
+  ellipse(c, x - way, by, 5.1, 3.9, INK);
   ellipse(c, x - way, by, 4.6, 3.4, 'rgb(188,176,160)');
-  circle(c, x - 5.4 * way, by - 0.6, 1.8, 'rgb(250,248,242)');
+  circle(c, x - 5.4 * way, by - 0.6, 1.9, 'rgb(250,248,242)');
   ellipse(c, x - 2 * way, by + 2.6, 2.8, 1.2, 'rgb(160,148,134)');
   const hx = x + 3.6 * way;
   const hy = by - 2.8 + graze * 4 + chew * 0.5;
   for (const lean of [-1.6, 0.4]) {
-    line(c, hx + (lean * 0.5) * way, hy - 2, hx + (lean - graze) * way, hy - 7.5 + graze, 'rgb(188,176,160)', 1.8);
-    line(c, hx + (lean * 0.6) * way, hy - 3, hx + (lean - graze) * way, hy - 6.6 + graze, 'rgb(226,166,166)', 0.6);
+    line(c, hx + (lean * 0.5) * way, hy - 2, hx + (lean - graze) * way, hy - 7.5 + graze, 'rgb(188,176,160)', 1.9);
+    line(c, hx + (lean * 0.6) * way, hy - 3, hx + (lean - graze) * way, hy - 6.6 + graze, 'rgb(226,166,166)', 0.7);
   }
+  circle(c, hx, hy, 3.2, INK);
   circle(c, hx, hy, 2.7, 'rgb(200,189,173)');
-  circle(c, hx + 1.1 * way, hy - 0.6, 0.6, '#201008');
+  circle(c, hx + 1.1 * way, hy - 0.6, 0.65, '#201008');
 }
 
 /** Which animal a patch holds: all are game to the hunter, this is only how they look. */
@@ -666,38 +676,57 @@ export function drawGrazingAnimal(c, x, y, seed, time, still = false) {
 // Riding animals, facing right when `way` is 1. (x, y) is the ground under the
 // belly; `step` swings the legs.
 export function drawHorse(c, x, y, way, step = 0) {
-  const coat = 'rgb(140,84,44)';
-  const dark = 'rgb(62,38,24)';
+  const coat = 'rgb(144,86,44)';
+  const light = 'rgb(172,110,60)';
+  const dark = 'rgb(58,34,20)';
   [-7, -4, 4, 7].forEach((dx, k) => {
     const swing = k % 2 ? step : -step;
-    line(c, x + dx * way, y - 9, x + (dx + swing) * way, y, k < 2 ? dark : coat, 2);
+    line(c, x + dx * way, y - 9, x + (dx + swing) * way, y, k < 2 ? dark : coat, 2.1);
+    circle(c, x + (dx + swing) * way, y, 1.1, 'rgb(34,22,16)'); // hoof
   });
-  line(c, x - 9 * way, y - 13, x - 13 * way, y - 5, dark, 2.6);
+  line(c, x - 9 * way, y - 13, x - 13.5 * way, y - 4.5, dark, 2.8);
+  ellipse(c, x, y - 11.5, 10.6, 5.9, INK);
   ellipse(c, x, y - 11.5, 10, 5.4, coat);
-  line(c, x + 7 * way, y - 13, x + 11.5 * way, y - 20, coat, 4.6);
-  line(c, x + 6 * way, y - 15, x + 10.5 * way, y - 22, dark, 1.8);
+  ellipse(c, x - 1 * way, y - 13.4, 6.2, 2.2, light); // back highlight
+  // saddle blanket
+  poly(c, [[x - 4.5 * way, y - 16.2], [x + 3.5 * way, y - 16.2], [x + 2.5 * way, y - 11], [x - 3.5 * way, y - 11]], 'rgb(168,48,42)');
+  line(c, x - 3.5 * way, y - 11, x + 2.5 * way, y - 11, 'rgb(232,196,82)', 1.0);
+  line(c, x + 7 * way, y - 13, x + 11.5 * way, y - 20, coat, 4.8);
+  line(c, x + 5.8 * way, y - 15, x + 10.2 * way, y - 22.6, dark, 2.2); // mane
+  ellipse(c, x + 13.5 * way, y - 20, 4.7, 3.3, INK);
   ellipse(c, x + 13.5 * way, y - 20, 4.2, 2.8, coat);
-  poly(c, [[x + 10.5 * way, y - 22], [x + 11 * way, y - 25.5], [x + 13 * way, y - 22.4]], dark);
-  circle(c, x + 13.5 * way, y - 20.8, 0.7, '#180c08');
+  line(c, x + 11.2 * way, y - 21.4, x + 15.8 * way, y - 19.2, 'rgb(76,46,24)', 1.0); // bridle
+  poly(c, [[x + 10.5 * way, y - 22], [x + 11 * way, y - 25.8], [x + 13 * way, y - 22.4]], dark);
+  circle(c, x + 13.5 * way, y - 20.8, 0.75, '#180c08');
 }
 
 export function drawCamel(c, x, y, way, step = 0) {
-  const coat = 'rgb(204,164,100)';
-  const dark = 'rgb(150,112,64)';
+  const coat = 'rgb(206,166,102)';
+  const light = 'rgb(228,194,132)';
+  const dark = 'rgb(142,102,56)';
   [-7, -4, 4, 7].forEach((dx, k) => {
     const swing = k % 2 ? step : -step;
-    line(c, x + dx * way, y - 11, x + (dx + swing) * way, y, k < 2 ? dark : coat, 1.8);
+    line(c, x + dx * way, y - 11, x + (dx + swing) * way, y, k < 2 ? dark : coat, 1.9);
+    ellipse(c, x + (dx + swing) * way, y, 1.5, 0.8, 'rgb(96,72,44)'); // padded foot
   });
-  line(c, x - 9 * way, y - 14, x - 11 * way, y - 8, dark, 1.4);
+  line(c, x - 9 * way, y - 14, x - 11.5 * way, y - 7.5, dark, 1.5);
+  circle(c, x - 11.5 * way, y - 7.2, 1.2, dark); // tail tuft
+  ellipse(c, x, y - 13.5, 10.6, 5.5, INK);
   ellipse(c, x, y - 13.5, 10, 5, coat);
-  // two humps, with the saddle between them
+  // two humps with patterned saddle cloth between them
+  ellipse(c, x - 5 * way, y - 18, 4.0, 4.2, INK);
   ellipse(c, x - 5 * way, y - 18, 3.6, 3.8, coat);
+  ellipse(c, x + 4.5 * way, y - 18, 3.8, 4.0, INK);
   ellipse(c, x + 4.5 * way, y - 18, 3.4, 3.6, coat);
-  line(c, x + 8 * way, y - 13, x + 13 * way, y - 13.5, coat, 4);
-  line(c, x + 13 * way, y - 13.5, x + 14 * way, y - 23, coat, 3.2);
+  ellipse(c, x - 5 * way, y - 19.2, 2.0, 1.6, light);
+  ellipse(c, x + 4.5 * way, y - 19.2, 1.8, 1.5, light);
+  poly(c, [[x - 3 * way, y - 16.5], [x + 2.5 * way, y - 16.5], [x + 2 * way, y - 12], [x - 2.5 * way, y - 12]], 'rgb(156,48,46)');
+  line(c, x + 8 * way, y - 13, x + 13 * way, y - 13.5, coat, 4.2);
+  line(c, x + 13 * way, y - 13.5, x + 14 * way, y - 23, coat, 3.4);
+  ellipse(c, x + 15.6 * way, y - 23.4, 4.3, 2.9, INK);
   ellipse(c, x + 15.6 * way, y - 23.4, 3.8, 2.4, coat);
-  line(c, x + 13.6 * way, y - 25, x + 13.2 * way, y - 27, dark, 1.4);
-  circle(c, x + 15.4 * way, y - 24, 0.7, '#180c08');
+  line(c, x + 13.6 * way, y - 25, x + 13.2 * way, y - 27.2, dark, 1.5);
+  circle(c, x + 15.4 * way, y - 24, 0.75, '#180c08');
 }
 
 /** The cart alone, centred on (x, y) on the ground. */
@@ -1026,43 +1055,62 @@ export function drawGood(ctx, x, y, good) {
 
 /** A black and white dairy cow, facing `way`. */
 export function drawCow(c, x, y, way) {
-  softShadow(c, x, y + 1, 11, 3.4, 0.25);
-  for (const dx of [-7, -4, 3, 6]) line(c, x + dx * way, y - 6, x + dx * way, y, 'rgb(70,56,50)', 2);
+  softShadow(c, x, y + 1, 11.5, 3.6, 0.25);
+  for (const dx of [-7, -4, 3, 6]) {
+    line(c, x + dx * way, y - 6, x + dx * way, y, 'rgb(70,56,50)', 2.1);
+    circle(c, x + dx * way, y, 1.0, 'rgb(34,26,22)'); // hoof
+  }
+  line(c, x - 9.5 * way, y - 10, x - 11.8 * way, y - 4.5, 'rgb(70,56,50)', 1.3); // tail
+  circle(c, x - 11.8 * way, y - 4.2, 1.2, 'rgb(46,38,36)');
+  ellipse(c, x, y - 9, 10.6, 6.5, INK);
   ellipse(c, x, y - 9, 10, 6, 'rgb(244,240,232)');
   ellipse(c, x - 3 * way, y - 10, 4, 3, 'rgb(46,38,36)');
   ellipse(c, x + 4 * way, y - 7, 2.6, 2.2, 'rgb(46,38,36)');
   ellipse(c, x - 4 * way, y - 4, 3, 2, 'rgb(236,160,158)'); // udder
+  poly(c, [[x + 7.2 * way, y - 12], [x + 5.0 * way, y - 14], [x + 7.4 * way, y - 10.5]], 'rgb(214,204,192)'); // ear
+  ellipse(c, x + 10 * way, y - 12, 4.5, 4.1, INK);
   ellipse(c, x + 10 * way, y - 12, 4, 3.6, 'rgb(244,240,232)');
   ellipse(c, x + 12.6 * way, y - 10.8, 2.4, 2, 'rgb(236,170,160)');
-  for (const lean of [-2, 2]) line(c, x + 10 * way + lean * 0.6, y - 15, x + 10 * way + lean * 1.6, y - 18, 'rgb(222,206,170)', 1.3);
+  circle(c, x + 8.6 * way, y - 8.2, 1.2, 'rgb(228,184,64)'); // brass bell
+  for (const lean of [-2, 2]) line(c, x + 10 * way + lean * 0.6, y - 15, x + 10 * way + lean * 1.6, y - 18, 'rgb(222,206,170)', 1.4);
   circle(c, x + 11 * way, y - 13, 0.8, '#201008');
 }
 
-/** A cream-and-tan dairy goat with curved horns and a goatee, facing `way`. */
+/** A cream-and-tan dairy goat with curved horns, a goatee, and a collar bell, facing `way`. */
 export function drawGoat(c, x, y, way) {
-  softShadow(c, x, y + 1, 8.5, 2.6, 0.24);
-  for (const dx of [-5, -2.5, 2, 4.5]) line(c, x + dx * way, y - 5, x + dx * way, y, 'rgb(88,68,52)', 1.7);
+  softShadow(c, x, y + 1, 9, 2.8, 0.24);
+  for (const dx of [-5, -2.5, 2, 4.5]) {
+    line(c, x + dx * way, y - 5, x + dx * way, y, 'rgb(88,68,52)', 1.7);
+    circle(c, x + dx * way, y, 0.85, 'rgb(42,30,22)');
+  }
+  ellipse(c, x, y - 7.4, 8.1, 4.9, INK);
   ellipse(c, x, y - 7.4, 7.6, 4.4, 'rgb(244,238,224)');
   ellipse(c, x - 2.4 * way, y - 8, 3.2, 2.4, 'rgb(198,176,144)');
   line(c, x - 6.8 * way, y - 8.5, x - 8.2 * way, y - 11.2, 'rgb(224,214,196)', 1.6); // short tail up
+  poly(c, [[x + 5.6 * way, y - 10.6], [x + 3.4 * way, y - 11.8], [x + 5.8 * way, y - 9.2]], 'rgb(198,176,144)'); // ear
+  ellipse(c, x + 7.6 * way, y - 10.4, 3.7, 3.2, INK);
   ellipse(c, x + 7.6 * way, y - 10.4, 3.2, 2.7, 'rgb(244,238,224)');
   ellipse(c, x + 9.4 * way, y - 9.4, 1.8, 1.4, 'rgb(218,196,174)'); // muzzle
   poly(c, [[x + 7.8 * way, y - 8.2], [x + 9.2 * way, y - 5.2], [x + 6.8 * way, y - 6.8]], 'rgb(216,204,182)'); // goatee
+  circle(c, x + 6.2 * way, y - 7.6, 1.0, 'rgb(228,184,64)'); // brass bell
   for (const off of [-1.2, 1.2]) line(c, x + 7.2 * way + off, y - 12.6, x + 5.2 * way + off, y - 16.4, 'rgb(138,108,74)', 1.3); // horns
-  circle(c, x + 8.4 * way, y - 11.0, 0.7, '#201008');
+  circle(c, x + 8.4 * way, y - 11.0, 0.75, '#201008');
 }
 
-/** A plump speckled hen with a red comb and beak, facing `way`. */
+/** A plump speckled hen with a red comb, wattle, and beak, facing `way`. */
 export function drawChicken(c, x, y, way) {
-  softShadow(c, x, y + 0.8, 5.2, 1.8, 0.22);
-  for (const dx of [-1.4, 1.4]) line(c, x + dx * way, y - 2.6, x + dx * way, y, 'rgb(210,148,46)', 1.2);
-  poly(c, [[x - 4 * way, y - 5], [x - 7.2 * way, y - 8.4], [x - 2.8 * way, y - 7.2]], 'rgb(168,104,54)'); // tail
+  softShadow(c, x, y + 0.8, 5.5, 2.0, 0.22);
+  for (const dx of [-1.4, 1.4]) line(c, x + dx * way, y - 2.6, x + dx * way, y, 'rgb(210,148,46)', 1.3);
+  poly(c, [[x - 4 * way, y - 5], [x - 7.6 * way, y - 8.8], [x - 2.8 * way, y - 7.4]], 'rgb(148,88,42)'); // tail
+  ellipse(c, x, y - 5.2, 5.3, 3.8, INK);
   ellipse(c, x, y - 5.2, 4.8, 3.3, 'rgb(236,210,164)'); // body
-  ellipse(c, x - 0.8 * way, y - 5.2, 2.5, 1.8, 'rgb(198,158,102)'); // wing
+  ellipse(c, x - 0.8 * way, y - 5.2, 2.6, 1.9, 'rgb(198,158,102)'); // wing
+  circle(c, x + 4.2 * way, y - 8.2, 2.6, INK);
   circle(c, x + 4.2 * way, y - 8.2, 2.1, 'rgb(244,222,180)'); // head
-  circle(c, x + 4.0 * way, y - 10.6, 1.2, 'rgb(208,48,38)'); // comb
-  poly(c, [[x + 6.0 * way, y - 8.5], [x + 8.0 * way, y - 7.8], [x + 6.0 * way, y - 7.2]], 'rgb(232,164,42)'); // beak
-  circle(c, x + 4.8 * way, y - 8.4, 0.6, '#201008');
+  circle(c, x + 4.0 * way, y - 10.6, 1.3, 'rgb(208,48,38)'); // comb
+  circle(c, x + 5.2 * way, y - 7.0, 0.85, 'rgb(208,48,38)'); // wattle
+  poly(c, [[x + 6.0 * way, y - 8.5], [x + 8.2 * way, y - 7.8], [x + 6.0 * way, y - 7.2]], 'rgb(232,164,42)'); // beak
+  circle(c, x + 4.8 * way, y - 8.4, 0.65, '#201008');
 }
 
 /** A small dog or cat near its house, for show only. `p` is where it is (see petAt). */
@@ -2338,10 +2386,15 @@ function buildingBody(c, typeId, cast) {
     if (shade) { c.fillStyle = 'rgba(20,10,30,0.10)'; c.fillRect(-hw - 2, base - st.h - 2, hw * 2 + 4, st.h + hh + 6); }
     c.restore();
   }
-  // under-eave ambient occlusion shadow along top of walls
+  // under-eave ambient occlusion shadow and corner timber framing
   if (st.roof > 0) {
     poly(c, [up(L, st.h), up(B, st.h), up(B, st.h - 3.6), up(L, st.h - 3.6)], 'rgba(22,12,8,0.28)');
     poly(c, [up(B, st.h), up(R, st.h), up(R, st.h - 3.6), up(B, st.h - 3.6)], 'rgba(22,12,8,0.22)');
+    for (const p of [L, B, R]) line(c, p[0], p[1], p[0], p[1] - st.h, 'rgba(62,40,22,0.45)', 1.4);
+    for (const [p0, p1] of [[L, B], [B, R]]) {
+      const m = lerpPt(p0, p1, 0.5);
+      line(c, m[0], m[1] - st.h + 4, m[0], m[1] - st.h, 'rgba(62,40,22,0.55)', 1.2);
+    }
   }
   // corner edge highlight and base shadow line
   line(c, B[0], B[1], B[0], B[1] - st.h, css(lighten(wall, 0.35), 0.5), 1);
@@ -2368,6 +2421,25 @@ function buildingBody(c, typeId, cast) {
   } else {
     doorOn(c, B, R, 0.16, 0.44, Math.min(20, st.h * 0.72));
     windowOn(c, L, B, 0.38, 0.62, st.h * 0.42, st.h * 0.42 + 9);
+    if (typeId === 'house' || typeId === 'bakery' || typeId === 'cheesery' || typeId === 'dairy') {
+      const fx = L[0] + (B[0] - L[0]) * 0.5;
+      const fy = L[1] + (B[1] - L[1]) * 0.5 - st.h * 0.42 + 1.8;
+      rect(c, fx - 4.2, fy, 8.4, 2.2, 'rgb(112,72,38)');
+      for (const [dx, col] of [[-2.4, 'rgb(232,74,92)'], [0, 'rgb(248,208,72)'], [2.4, 'rgb(220,96,158)']]) {
+        circle(c, fx + dx, fy - 0.6, 1.3, 'rgb(64,132,52)');
+        circle(c, fx + dx, fy - 1.2, 0.9, col);
+      }
+    }
+    if (typeId === 'bakery' || typeId === 'toolsmith' || typeId === 'weaponsmith' || typeId === 'cheesery' || typeId === 'butcher' || typeId === 'barracks') {
+      const sx = B[0] + (R[0] - B[0]) * 0.68;
+      const sy = B[1] + (R[1] - B[1]) * 0.68 - st.h * 0.55;
+      line(c, sx - 2, sy - 3, sx + 3.5, sy - 3, 'rgb(52,38,28)', 1.2);
+      rect(c, sx + 0.5, sy - 2.6, 5.2, 4.4, 'rgb(218,196,152)');
+      outline(c, [[sx + 0.5, sy - 2.6], [sx + 5.7, sy - 2.6], [sx + 5.7, sy + 1.8], [sx + 0.5, sy + 1.8]], 'rgba(42,26,14,0.8)', 0.8);
+      const badge = typeId === 'bakery' ? 'rgb(196,126,52)' : typeId === 'cheesery' ? 'rgb(238,194,54)'
+        : typeId === 'butcher' || typeId === 'barracks' ? 'rgb(186,46,42)' : 'rgb(76,84,94)';
+      circle(c, sx + 3.1, sy - 0.4, 1.3, badge);
+    }
     if (typeId === 'toolsmith') forgeAt(c, B, R, st.h);
   }
 
@@ -2683,12 +2755,18 @@ export function drawBuilding(ctx, x, y, b, t, selected) {
 function drawUpgrade(ctx, x, y, st, level, t) {
   const hw = st.hw;
   const hh = hw / 2;
-  const gold = css([0.92, 0.76, 0.26]);
-  const dark = css([0.6, 0.42, 0.1]);
-  const top = st.h * 0.82;
+  const gold = css([0.94, 0.78, 0.28]);
+  const dark = css([0.58, 0.4, 0.1]);
+  const top = st.h * 0.84;
   for (const [p0, p1] of [[[x - hw, y - LIFT], [x, y - LIFT + hh]], [[x, y - LIFT + hh], [x + hw, y - LIFT]]]) {
-    line(ctx, p0[0], p0[1] - top, p1[0], p1[1] - top, gold, level > 1 ? 3 : 2);
+    line(ctx, p0[0], p0[1] - top, p1[0], p1[1] - top, gold, level > 1 ? 3 : 2.2);
     line(ctx, p0[0], p0[1] - top + 2, p1[0], p1[1] - top + 2, dark, 1);
+    if (st.roof > 0) line(ctx, p0[0], p0[1] - st.h, p1[0], p1[1] - st.h, gold, level > 1 ? 2 : 1.3);
+  }
+  // gilded corner quoins at the front edge
+  for (let q = 0; q < level; q++) {
+    const qy = y + hh - LIFT - 4 - q * 5;
+    rect(ctx, x - 2, qy - 2, 4, 3, gold);
   }
   // a pip of gold for each level, on the front corner
   for (let k = 0; k < level; k++) poly(ctx, [[x - 5 + k * 10 - 3, y + hh - LIFT - top * 0.45 + 1.5], [x - 5 + k * 10, y + hh - LIFT - top * 0.45 - 3],
@@ -2697,10 +2775,11 @@ function drawUpgrade(ctx, x, y, st, level, t) {
     const px = x + hw * 0.62;
     const py = y + hh * 0.55;
     line(ctx, px, py, px, py - st.h - st.roof * 0.9, css([0.4, 0.28, 0.14]), 2);
-    circle(ctx, px, py - st.h - st.roof * 0.9, 2.6, gold);
+    circle(ctx, px, py - st.h - st.roof * 0.9, 2.8, gold);
     const fy = py - st.h - st.roof * 0.9 + 3;
-    const wave = Math.sin(t * 4) * 1.2;
-    poly(ctx, [[px + 1, fy], [px + 13, fy + 3 + wave], [px + 1, fy + 7]], css([0.8, 0.2, 0.18]));
+    const wave = Math.sin(t * 4) * 1.3;
+    poly(ctx, [[px + 1, fy], [px + 14, fy + 3 + wave], [px + 1, fy + 7.5]], css([0.82, 0.2, 0.18]));
+    line(ctx, px + 1, fy, px + 14, fy + 3 + wave, gold, 0.9);
   }
 }
 
