@@ -264,6 +264,25 @@ export class GameMap {
         have++;
       }
     }
+    // Guarantee at least 2 bare mountainside spots with clear grass doorways for Quarries.
+    let haveQ = spots.filter(([x, y]) => this.mineable(x, y) && !this.deposits[this.idx(x, y)] && this.isClear(this.idx(x + 1, y + 1)) && roomy([x, y])).length;
+    if (haveQ < 2) {
+      const bareQ = spots.filter(([x, y]) => this.mineable(x, y) && !this.deposits[this.idx(x, y)] && roomy([x, y]));
+      const grassQ = spots.filter(([x, y]) => this.isGrass(x, y) && dist(x - cx, y - cy) >= 6);
+      const nearQ = spots.filter(([x, y]) => this.isGrass(x, y) && roomy([x, y]));
+      for (const [x, y] of [...bareQ, ...grassQ, ...nearQ]) {
+        if (haveQ >= 2) break;
+        const i = this.idx(x, y);
+        const door = this.idx(x + 1, y + 1);
+        if (this.deposits[i] || !this.isGrass(x + 1, y + 1) || !(this.terrain[i] === MOUNTAIN || this.isGrass(x, y))) continue;
+        if (this.isGrass(x - 1, y - 1) === false && this.deposits[this.idx(x - 1, y - 1)]) continue;
+        if (this.terrain[i] !== MOUNTAIN && !this._canRaise(x, y)) continue;
+        this.terrain[i] = MOUNTAIN;
+        this.trees[i] = this.rocks[i] = 0;
+        this.trees[door] = this.rocks[door] = 0;
+        haveQ++;
+      }
+    }
     return spots;
   }
 
