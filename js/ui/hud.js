@@ -12,6 +12,7 @@ import { currentQuest, rewardText } from '../sim/quests.js';
 import { BOATS_PER_RAID } from '../sim/boats.js';
 import { FESTIVAL_COST, canFestival, festivalLeft, festivalLength } from '../sim/festival.js';
 import { buildIcon, goodIcon, pictureIcon } from './icons.js';
+import { roleSummary, placeNote } from './tips.js';
 import { Help } from './help.js';
 
 const SPEEDS = [1, 2, 4];
@@ -305,46 +306,18 @@ export class Hud {
     return btn;
   }
 
-  roleSummary(typeId) {
-    const def = BUILDINGS[typeId];
-    if (!def) return '';
-    const recipes = recipesOf(def);
-    if (recipes.length > 0 && (recipes[0].output || recipes[0].effect)) {
-      const r = recipes[0];
-      const ins = Object.entries(r.input || {}).map(([g, n]) => `${n > 1 ? `${n} ` : ''}${goodName(g).toLowerCase()}`);
-      const outCount = r.yield && r.yield > 1 ? `${r.yield} ` : '';
-      const out = r.output ? `${outCount}${goodName(r.output).toLowerCase()}` : '';
-      if (ins.length && out) return `${ins.join(' + ')} → ${out}`;
-      if (out) return `Produces ${out}`;
-    }
-    if (def.resource === 'tree') return 'Chops nearby trees → log';
-    if (def.resource === 'rock') return 'Breaks nearby rocks → stone';
-    if (def.resource === 'fruit') return 'Picks nearby fruit';
-    if (def.resource === 'fish') return 'Catches nearby fish';
-    if (def.resource === 'game') return 'Hunts nearby game → meat';
-    if (def.kind === 'plant') return 'Plants new trees';
-    if (def.deposit) return `Mines ${def.deposit} ore`;
-    if (def.kind === 'housing') return `+${def.housing || 0} settlers`;
-    if (def.kind === 'storage') return 'Stores town goods';
-    if (def.kind === 'military') return 'Expands border & garrisons troops';
-    if (def.kind === 'watch') return 'Shoots arrows at enemies';
-    if (def.kind === 'training') return 'Trains soldiers';
-    if (def.kind === 'magic') return 'Boosts nearby workers';
-    if (def.kind === 'healing') return 'Heals nearby troops';
-    if (def.kind === 'decor') return 'Brightens the town';
-    return '';
-  }
-
   /** Puts the tooltip above its button, pushed inwards where it would leave the screen. */
   showTip(btn, name, note) {
     const tip = this.tip;
     this.tipOwner = btn;
     tip.firstElementChild.textContent = name;
     if (this.world && BUILDINGS[btn.dataset.mode]) {
-      const role = this.roleSummary(btn.dataset.mode);
+      const role = roleSummary(btn.dataset.mode);
+      const place = placeNote(btn.dataset.mode);
       const count = +btn.dataset.count ? ` · have ${btn.dataset.count}` : '';
-      const summary = role ? `<span class="summary">${role}${count}</span>` : '';
-      tip.lastElementChild.innerHTML = `${summary}${this.costHtml(btn.dataset.mode)}`;
+      const summary = role || count ? `<span class="summary">${role}${count}</span>` : '';
+      const where = place ? `<span class="summary place">${place}</span>` : '';
+      tip.lastElementChild.innerHTML = `${summary}${where}${this.costHtml(btn.dataset.mode)}`;
     } else tip.lastElementChild.textContent = note;
     tip.hidden = false;
     tip.style.left = '0px'; // measure at full width, not squeezed against the edge it was last at

@@ -54,4 +54,18 @@ for (const [id, good] of Object.entries(GOODS)) {
 }
 
 if (plain.size) console.log(`  warn  no colour in ROLE_COLORS, so drawn like a carrier: ${[...plain].join(', ')}`);
+
+section('Hover cards for buildings');
+{
+  const { roleSummary, placeNote } = await import('../js/ui/tips.js');
+  const ids = Object.keys(BUILDINGS);
+  const blank = ids.filter((id) => !roleSummary(id));
+  need(blank.length === 0, 'every building has a line saying what it does');
+  if (blank.length) console.log('    none for: ' + blank.join(', '));
+  need(/sword.*armor/.test(roleSummary('weaponsmith')), 'a workshop with two recipes shows both');
+  need(/food/.test(roleSummary('barracks')) && /food/.test(roleSummary('coal_mine')), 'buildings that eat show food going in');
+  need(/coast/.test(placeNote('shipyard')) && /river/.test(placeNote('water_mill')) && /mountain/.test(placeNote('coal_mine')), 'the awkward spots are explained');
+  need(!/undefined|NaN/.test(ids.map((id) => roleSummary(id) + placeNote(id)).join('|')), 'no card reads undefined');
+}
+
 finish('data');
