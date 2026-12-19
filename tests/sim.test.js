@@ -925,6 +925,7 @@ section('Ore seams');
   check(dig('fish', false) === 70 && dig('fish', true) === 45, 'a rich seam digs faster');
   check(dig('meat', false) === 70 && dig('meat', true) === 45, 'meat gives no digging bonus');
   check(dig('bread', false) === 56 && dig('bread', true) === 36, 'a miner fed bread digs 20% faster than on fish');
+  check(dig('egg', false) === 56 && dig('egg', true) === 36, 'a miner fed eggs digs 20% faster just like bread');
 }
 
 section('Worn paths');
@@ -3436,5 +3437,32 @@ section('Turning the map');
     w.step();
     check(spots[0].level === 1 && spots[1].level === 1, 'upgradeGroup upgrades all affordable buildings of that type');
     check(w.stored('plank', 1) === 12 && w.stored('stone', 1) === 6, 'upgradeGroup deducts the combined upgrade cost');
+  }
+}
+
+// --- Chicken coop -> eggs (count like bread) & chickens --------------------------
+{
+  const w = new World(20261212);
+  const hq = w.hq(1);
+  hq.stockOut.grain = 8;
+  hq.stockOut.bread = 0;
+  hq.stockOut.egg = 6;
+  hq.stockOut.honey = 2;
+  const { canFestival, startFestival, festivalLeft } = await import('../js/sim/festival.js');
+  check(canFestival(w, 1) === '', 'festival can be held with eggs instead of bread');
+  check(startFestival(w, 1) === '' && festivalLeft(w, 1) > 0 && hq.stockOut.egg === 1, 'festival spends eggs when no bread is stored');
+  let spot = null;
+  for (let r = 3; r < 10 && !spot; r++) {
+    for (let dy = -r; dy <= r && !spot; dy++) {
+      for (let dx = -r; dx <= r && !spot; dx++) {
+        if (w.canPlace('chicken_coop', hq.x + dx, hq.y + dy, 1) === '') spot = [hq.x + dx, hq.y + dy];
+      }
+    }
+  }
+  if (spot) {
+    const coop = w._addBuilding('chicken_coop', w.map.idx(spot[0], spot[1]));
+    coop.constructed = true;
+    for (let i = 0; i < 600; i++) w.step();
+    check((w.stats.egg || 0) >= 2 && (w.stats.chicken || 0) >= 1, 'chicken coop produces eggs and chickens from grain');
   }
 }

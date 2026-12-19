@@ -872,6 +872,24 @@ export function goodBody(c, good) {
       c.restore();
       break;
     }
+    case 'chicken': {
+      c.save();
+      c.scale(0.92, 0.92);
+      drawChicken(c, -1, 5, 1);
+      c.restore();
+      break;
+    }
+    case 'egg': {
+      // straw nest with speckled cream-white eggs
+      softShadow(c, 0, 3, 7, 2.4, 0.25);
+      ellipse(c, 0, 1.5, 6.2, 2.6, 'rgb(168,128,62)');
+      ellipse(c, 0, 0.6, 5.2, 1.9, 'rgb(132,96,42)');
+      for (const [ex, ey, col] of [[-2.2, -0.4, 'rgb(252,244,224)'], [2.0, -0.2, 'rgb(246,232,202)'], [0, -1.6, 'rgb(255,248,232)']]) {
+        ellipse(c, ex, ey, 2.1, 2.6, col);
+        outline(c, [[ex - 2, ey], [ex, ey - 2.5], [ex + 2, ey], [ex, ey + 2.5]], 'rgba(90,70,40,0.28)', 0.6);
+      }
+      break;
+    }
     case 'milk': {
       // a metal churn
       softShadow(c, 0, 3, 6, 2.2, 0.26);
@@ -1034,6 +1052,19 @@ export function drawGoat(c, x, y, way) {
   circle(c, x + 8.4 * way, y - 11.0, 0.7, '#201008');
 }
 
+/** A plump speckled hen with a red comb and beak, facing `way`. */
+export function drawChicken(c, x, y, way) {
+  softShadow(c, x, y + 0.8, 5.2, 1.8, 0.22);
+  for (const dx of [-1.4, 1.4]) line(c, x + dx * way, y - 2.6, x + dx * way, y, 'rgb(210,148,46)', 1.2);
+  poly(c, [[x - 4 * way, y - 5], [x - 7.2 * way, y - 8.4], [x - 2.8 * way, y - 7.2]], 'rgb(168,104,54)'); // tail
+  ellipse(c, x, y - 5.2, 4.8, 3.3, 'rgb(236,210,164)'); // body
+  ellipse(c, x - 0.8 * way, y - 5.2, 2.5, 1.8, 'rgb(198,158,102)'); // wing
+  circle(c, x + 4.2 * way, y - 8.2, 2.1, 'rgb(244,222,180)'); // head
+  circle(c, x + 4.0 * way, y - 10.6, 1.2, 'rgb(208,48,38)'); // comb
+  poly(c, [[x + 6.0 * way, y - 8.5], [x + 8.0 * way, y - 7.8], [x + 6.0 * way, y - 7.2]], 'rgb(232,164,42)'); // beak
+  circle(c, x + 4.8 * way, y - 8.4, 0.6, '#201008');
+}
+
 /** A small dog or cat near its house, for show only. `p` is where it is (see petAt). */
 const PET_COATS = [[0.95, 0.62, 0.28], [0.55, 0.57, 0.62], [0.97, 0.95, 0.9], [0.82, 0.62, 0.38]]; // ginger, grey, white, tan
 export function drawPet(ctx, x0, y0, pet, p, t) {
@@ -1087,6 +1118,7 @@ export const ROLE_COLORS = {
   pigfarmer: [0.9, 0.6, 0.66],
   cowherd: [0.55, 0.36, 0.22],
   goatherd: [0.62, 0.54, 0.36],
+  poulterer: [0.84, 0.64, 0.32],
   dairymaid: [0.66, 0.82, 0.94],
   cheesemaker: [0.88, 0.78, 0.42],
   oilmaker: [0.46, 0.56, 0.28],
@@ -1661,6 +1693,12 @@ function drawHat(ctx, x, y, role, way = 1, rank = 0) {
       ellipse(ctx, x, y - 3.9, 3.5, 2.2, INK);
       ellipse(ctx, x, y - 3.9, 3.0, 1.8, css([0.62, 0.54, 0.36]));
       break;
+    case 'poulterer':
+      ellipse(ctx, x, y - 2.3, 6.8, 2.0, INK);
+      ellipse(ctx, x, y - 2.4, 6.2, 1.6, css([0.84, 0.68, 0.34]));
+      ellipse(ctx, x, y - 3.8, 3.4, 2.0, INK);
+      ellipse(ctx, x, y - 3.8, 2.9, 1.6, css([0.92, 0.78, 0.42]));
+      break;
     case 'dairymaid':
     case 'cheesemaker':
       // a white bonnet / cap
@@ -1785,6 +1823,7 @@ export const STYLES = {
   shipyard: { hw: 27, h: 15, roof: 12, wall: [0.5, 0.4, 0.3], roofCol: [0.18, 0.34, 0.5], tex: 'plank' },
   cattle_farm: { hw: 26, h: 15, roof: 15, wall: [0.7, 0.26, 0.2], roofCol: [0.36, 0.3, 0.28], tex: 'plank' },
   goat_farm: { hw: 24, h: 14, roof: 14, wall: [0.76, 0.66, 0.5], roofCol: [0.48, 0.38, 0.24], tex: 'plank' },
+  chicken_coop: { hw: 21, h: 12, roof: 13, wall: [0.82, 0.68, 0.44], roofCol: [0.72, 0.44, 0.24], tex: 'plank' },
   dairy: { hw: 20, h: 15, roof: 14, wall: [0.92, 0.9, 0.84], roofCol: [0.36, 0.55, 0.74], tex: 'plaster' },
   cheesery: { hw: 20, h: 15, roof: 14, wall: [0.92, 0.88, 0.74], roofCol: [0.76, 0.56, 0.18], tex: 'plaster' },
   butcher: { hw: 21, h: 15, roof: 14, wall: [0.82, 0.76, 0.68], roofCol: [0.56, 0.16, 0.16], tex: 'plaster' },
@@ -1892,31 +1931,60 @@ function windowOn(c, p0, p1, u0, u1, v0, v1) {
   const at = (u, v) => [p0[0] + (p1[0] - p0[0]) * u, p0[1] + (p1[1] - p0[1]) * u - v];
   const q = [at(u0, v0), at(u1, v0), at(u1, v1), at(u0, v1)];
   const ctr = at((u0 + u1) / 2, (v0 + v1) / 2);
-  softGlow(c, ctr[0], ctr[1], 8, 0.28);
-  polyGrad(c, q, 'rgb(255,226,140)', 'rgb(226,160,70)');
+  softGlow(c, ctr[0], ctr[1], 9, 0.32);
+  // subtle timber shutters flanking the window
+  const sw = (u1 - u0) * 0.28;
+  const sl = [at(u0 - sw, v0), at(u0, v0), at(u0, v1), at(u0 - sw, v1)];
+  const sr = [at(u1, v0), at(u1 + sw, v0), at(u1 + sw, v1), at(u1, v1)];
+  poly(c, sl, 'rgba(92,58,34,0.85)');
+  poly(c, sr, 'rgba(92,58,34,0.85)');
+  outline(c, sl, 'rgba(38,22,12,0.75)', 0.8);
+  outline(c, sr, 'rgba(38,22,12,0.75)', 0.8);
+  // warm lit glass pane
+  polyGrad(c, q, 'rgb(255,232,150)', 'rgb(228,158,64)');
   const m0 = at((u0 + u1) / 2, v0);
   const m1 = at((u0 + u1) / 2, v1);
-  line(c, m0[0], m0[1], m1[0], m1[1], 'rgba(60,35,15,0.7)', 0.9);
+  line(c, m0[0], m0[1], m1[0], m1[1], 'rgba(60,35,15,0.75)', 0.9);
   const h0 = at(u0, (v0 + v1) / 2);
   const h1 = at(u1, (v0 + v1) / 2);
-  line(c, h0[0], h0[1], h1[0], h1[1], 'rgba(60,35,15,0.7)', 0.9);
-  outline(c, q, 'rgba(60,35,15,0.9)', 1.3);
+  line(c, h0[0], h0[1], h1[0], h1[1], 'rgba(60,35,15,0.75)', 0.9);
+  outline(c, q, 'rgba(54,30,14,0.95)', 1.4);
+  // projecting stone/timber window sill
+  const sill0 = at(u0 - sw * 0.5, v0);
+  const sill1 = at(u1 + sw * 0.5, v0);
+  poly(c, [sill0, sill1, [sill1[0], sill1[1] + 1.8], [sill0[0], sill0[1] + 1.8]], 'rgb(164,154,138)');
+  line(c, sill0[0], sill0[1] + 1.8, sill1[0], sill1[1] + 1.8, 'rgba(28,18,12,0.65)', 0.8);
 }
 
 function doorOn(c, p0, p1, u0, u1, h) {
   const at = (u, v) => [p0[0] + (p1[0] - p0[0]) * u, p0[1] + (p1[1] - p0[1]) * u - v];
+  // outer timber doorframe
+  const fw = (u1 - u0) * 0.14;
+  const f = [at(u0 - fw, 0), at(u1 + fw, 0), at(u1 + fw, h + 1.6), at(u0 - fw, h + 1.6)];
+  poly(c, f, 'rgb(74,46,24)');
+  outline(c, f, 'rgba(24,14,8,0.85)', 1.0);
+  // recessed plank door
   const q = [at(u0, 0), at(u1, 0), at(u1, h), at(u0, h)];
-  polyGrad(c, q, 'rgb(98,62,32)', 'rgb(54,32,16)');
-  const m0 = at((u0 + u1) / 2, 0);
-  const m1 = at((u0 + u1) / 2, h);
-  line(c, m0[0], m0[1], m1[0], m1[1], 'rgba(20,10,4,0.55)', 0.8);
-  outline(c, q, 'rgba(28,16,8,0.95)', 1.5);
+  polyGrad(c, q, 'rgb(108,68,36)', 'rgb(56,32,16)');
+  for (const frac of [0.28, 0.5, 0.72]) {
+    const pm0 = at(u0 + (u1 - u0) * frac, 0);
+    const pm1 = at(u0 + (u1 - u0) * frac, h);
+    line(c, pm0[0], pm0[1], pm1[0], pm1[1], 'rgba(20,10,4,0.5)', 0.75);
+  }
+  outline(c, q, 'rgba(24,14,8,0.95)', 1.3);
+  // iron hinge straps + brass knob
+  for (const hv of [0.25, 0.72]) {
+    const hs0 = at(u0, h * hv);
+    const hs1 = at(u0 + (u1 - u0) * 0.35, h * hv);
+    line(c, hs0[0], hs0[1], hs1[0], hs1[1], 'rgba(38,40,44,0.9)', 1.3);
+  }
   const k = at(u1 - (u1 - u0) * 0.2, h * 0.45);
-  circle(c, k[0], k[1], 0.9, 'rgb(230,200,110)');
-  // doorstep
-  const s0 = at(u0 - 0.03, 0);
-  const s1 = at(u1 + 0.03, 0);
-  poly(c, [s0, s1, [s1[0], s1[1] + 2], [s0[0], s0[1] + 2]], 'rgb(150,146,138)');
+  circle(c, k[0], k[1], 1.0, 'rgb(235,205,115)');
+  // stone doorstep
+  const s0 = at(u0 - fw - 0.02, 0);
+  const s1 = at(u1 + fw + 0.02, 0);
+  poly(c, [s0, s1, [s1[0], s1[1] + 2.2], [s0[0], s0[1] + 2.2]], 'rgb(154,150,142)');
+  line(c, s0[0], s0[1] + 2.2, s1[0], s1[1] + 2.2, 'rgba(24,16,10,0.6)', 0.8);
 }
 
 /** Four posts and a floor, with a log on trestles under the roof. */
@@ -1987,7 +2055,17 @@ function siloAt(c, x, y) {
 function chimneyAt(c, x, y) {
   poly(c, [[x - 3.5, y], [x, y + 1.8], [x, y - 9], [x - 3.5, y - 10.8]], 'rgb(112,92,84)');
   poly(c, [[x, y + 1.8], [x + 3.5, y], [x + 3.5, y - 10.8], [x, y - 9]], 'rgb(150,126,114)');
-  poly(c, [[x - 4, y - 10.8], [x, y - 9], [x + 4, y - 10.8], [x, y - 12.6]], 'rgb(60,50,48)');
+  // brick mortar courses
+  for (const dy of [-3, -6]) {
+    line(c, x - 3.5, y + dy, x, y + 1.8 + dy, 'rgba(60,40,34,0.45)', 0.7);
+    line(c, x, y + 1.8 + dy, x + 3.5, y + dy, 'rgba(60,40,34,0.35)', 0.7);
+  }
+  // projecting stone cap + terracotta pot
+  poly(c, [[x - 4.4, y - 10.6], [x, y - 8.6], [x + 4.4, y - 10.6], [x, y - 12.6]], 'rgb(164,154,142)');
+  outline(c, [[x - 4.4, y - 10.6], [x, y - 8.6], [x + 4.4, y - 10.6], [x, y - 12.6]], 'rgba(28,18,12,0.75)', 0.8);
+  ellipse(c, x, y - 12.4, 2.0, 0.9, 'rgb(172,96,68)');
+  rect(c, x - 1.6, y - 15.2, 3.2, 2.8, 'rgb(164,86,58)');
+  ellipse(c, x, y - 15.2, 1.6, 0.7, 'rgb(52,38,34)');
 }
 
 function hipRoof(c, hw, hh, base, roofH, color, tiles) {
@@ -2006,24 +2084,28 @@ function hipRoof(c, hw, hh, base, roofH, color, tiles) {
   polyGrad(c, [L, T, A], css(darken(color, 0.1)), css(darken(color, 0.28)));
   polyGrad(c, [L, B, P, A], css(lighten(color, 0.08)), css(darken(color, 0.1)));
   polyGrad(c, [B, R, P], css(darken(color, 0.1)), css(darken(color, 0.34)));
-  // eave thickness
-  poly(c, [L, B, [B[0], B[1] + 2.2], [L[0], L[1] + 2.2]], css(darken(color, 0.5)));
-  poly(c, [B, R, [R[0], R[1] + 2.2], [B[0], B[1] + 2.2]], css(darken(color, 0.62)));
-  // tile rows
+  // eave thickness with crisp INK trim
+  poly(c, [L, B, [B[0], B[1] + 2.4], [L[0], L[1] + 2.4]], css(darken(color, 0.5)));
+  poly(c, [B, R, [R[0], R[1] + 2.4], [B[0], B[1] + 2.4]], css(darken(color, 0.62)));
+  line(c, L[0], L[1] + 2.4, B[0], B[1] + 2.4, INK, 0.9);
+  line(c, B[0], B[1] + 2.4, R[0], R[1] + 2.4, INK, 0.9);
+  // tile rows with subtle sunlit upper edge for layered shingle depth
   c.lineCap = 'butt';
   for (let r = 1; r < tiles; r++) {
     const u = r / tiles;
     const a = lerpPt(L, A, u);
     const b = lerpPt(B, P, u);
-    line(c, a[0], a[1], b[0], b[1], css(darken(color, 0.45), 0.5), 0.9);
+    line(c, a[0], a[1] - 0.8, b[0], b[1] - 0.8, css(lighten(color, 0.22), 0.35), 0.8);
+    line(c, a[0], a[1], b[0], b[1], css(darken(color, 0.45), 0.58), 1.0);
     const d = lerpPt(B, P, u);
     const e = lerpPt(R, P, u);
-    line(c, d[0], d[1], e[0], e[1], css(darken(color, 0.55), 0.5), 0.9);
+    line(c, d[0], d[1] - 0.8, e[0], e[1] - 0.8, css(lighten(color, 0.12), 0.25), 0.8);
+    line(c, d[0], d[1], e[0], e[1], css(darken(color, 0.55), 0.58), 1.0);
   }
-  // ridge and edges
-  line(c, A[0], A[1], P[0], P[1], css(lighten(color, 0.3)), 2);
-  c.strokeStyle = css(darken(color, 0.55), 0.8);
-  c.lineWidth = 1;
+  // ridge cap and crisp INK edges
+  line(c, A[0], A[1], P[0], P[1], css(lighten(color, 0.32)), 2.4);
+  c.strokeStyle = INK;
+  c.lineWidth = 1.1;
   c.lineJoin = 'round';
   c.beginPath();
   c.moveTo(L[0], L[1]); c.lineTo(A[0], A[1]); c.lineTo(P[0], P[1]); c.lineTo(R[0], R[1]);
@@ -2215,13 +2297,23 @@ function buildingBody(c, typeId, cast) {
     drawGood(c, hw + 4, 1.5, 'plank');
   }
 
-  // plinth
+  // plinth with stone block joints and crisp base outline
   const pk = 1.07;
   const pl = [-hw * pk, 0];
   const pb = [0, hh * pk];
   const pr = [hw * pk, 0];
   poly(c, [pl, pb, up(pb, LIFT), up(pl, LIFT)], 'rgb(108,104,98)');
   poly(c, [pb, pr, up(pr, LIFT), up(pb, LIFT)], 'rgb(146,142,134)');
+  for (const frac of [0.25, 0.5, 0.75]) {
+    const jl = lerpPt(pl, pb, frac);
+    line(c, jl[0], jl[1], jl[0], jl[1] - LIFT, 'rgba(32,26,22,0.4)', 0.8);
+    const jr = lerpPt(pb, pr, frac);
+    line(c, jr[0], jr[1], jr[0], jr[1] - LIFT, 'rgba(42,36,30,0.3)', 0.8);
+  }
+  line(c, pl[0], pl[1] - LIFT, pb[0], pb[1] - LIFT, 'rgba(220,214,200,0.35)', 0.8);
+  line(c, pb[0], pb[1] - LIFT, pr[0], pr[1] - LIFT, 'rgba(240,234,220,0.45)', 0.8);
+  line(c, pl[0], pl[1], pb[0], pb[1], INK, 1.0);
+  line(c, pb[0], pb[1], pr[0], pr[1], INK, 1.0);
 
   // walls
   const L = [-hw, base];
@@ -2245,6 +2337,11 @@ function buildingBody(c, typeId, cast) {
     texture(c, st.tex, p0, p1, st.h);
     if (shade) { c.fillStyle = 'rgba(20,10,30,0.10)'; c.fillRect(-hw - 2, base - st.h - 2, hw * 2 + 4, st.h + hh + 6); }
     c.restore();
+  }
+  // under-eave ambient occlusion shadow along top of walls
+  if (st.roof > 0) {
+    poly(c, [up(L, st.h), up(B, st.h), up(B, st.h - 3.6), up(L, st.h - 3.6)], 'rgba(22,12,8,0.28)');
+    poly(c, [up(B, st.h), up(R, st.h), up(R, st.h - 3.6), up(B, st.h - 3.6)], 'rgba(22,12,8,0.22)');
   }
   // corner edge highlight and base shadow line
   line(c, B[0], B[1], B[0], B[1] - st.h, css(lighten(wall, 0.35), 0.5), 1);
@@ -2431,6 +2528,13 @@ function buildingBody(c, typeId, cast) {
     drawGoat(c, hw + 7, 8, -1);
     for (let k = 0; k < 4; k++) line(c, hw - 6 + k * 7, 14 - k * 2, hw - 6 + k * 7, 9 - k * 2, 'rgb(96,64,36)', 1.3);
     line(c, hw - 6, 10.5, hw + 15, 5, 'rgb(136,96,58)', 1.3);
+  }
+  if (typeId === 'chicken_coop') {
+    drawChicken(c, -hw - 4, 7, 1);
+    drawChicken(c, hw + 5, 7, -1);
+    drawGood(c, hw + 8, 11, 'egg');
+    for (let k = 0; k < 4; k++) line(c, hw - 5 + k * 6, 13 - k * 1.8, hw - 5 + k * 6, 8.5 - k * 1.8, 'rgb(112,76,42)', 1.1);
+    line(c, hw - 5, 10, hw + 13, 5, 'rgb(150,108,64)', 1.1);
   }
   if (typeId === 'dairy') {
     drawGood(c, -hw - 4, 6, 'milk');

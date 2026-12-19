@@ -36,7 +36,8 @@ export function canFestival(world, player = 1) {
   const wait = (world.festival.ready[player] || 0) - world.tick;
   if (wait > 0) return `The people need ${Math.ceil(wait / 600)} more minutes to rest before the next one`;
   for (const good in FESTIVAL_COST) {
-    if (available(world, good, player) < FESTIVAL_COST[good]) return `Needs ${FESTIVAL_COST[good]} ${goodName(good).toLowerCase()} in store`;
+    const have = good === 'bread' ? available(world, 'bread', player) + available(world, 'egg', player) : available(world, good, player);
+    if (have < FESTIVAL_COST[good]) return good === 'bread' ? `Needs ${FESTIVAL_COST[good]} bread or eggs in store` : `Needs ${FESTIVAL_COST[good]} ${goodName(good).toLowerCase()} in store`;
   }
   return '';
 }
@@ -46,7 +47,10 @@ export function startFestival(world, player = 1) {
   const err = canFestival(world, player);
   if (err) return err;
   for (const good in FESTIVAL_COST) {
-    for (let n = 0; n < FESTIVAL_COST[good]; n++) add(world.sourceOf(good, player).stockOut, good, -1);
+    for (let n = 0; n < FESTIVAL_COST[good]; n++) {
+      const take = good === 'bread' && !world.sourceOf('bread', player) ? 'egg' : good;
+      add(world.sourceOf(take, player).stockOut, take, -1);
+    }
   }
   const length = festivalLength(world, player);
   world.festival.until[player] = world.tick + length;

@@ -21,7 +21,7 @@ const ALL_OF_THEM = 999;
 // follow their supply chain. Anything not listed here lands in "Other".
 const GROUPS = [
   ['Wood & stone', ['woodcutter', 'forester', 'sawmill', 'stonecutter', 'quarry']],
-  ['Food', ['forager', 'fisher', 'hunter', 'farm', 'mill', 'water_mill', 'bakery', 'pig_farm', 'cattle_farm', 'goat_farm', 'dairy', 'cheesery', 'butcher', 'beekeeper', 'olive_grove', 'oil_press']],
+  ['Food', ['forager', 'fisher', 'hunter', 'farm', 'mill', 'water_mill', 'bakery', 'pig_farm', 'cattle_farm', 'goat_farm', 'chicken_coop', 'dairy', 'cheesery', 'butcher', 'beekeeper', 'olive_grove', 'oil_press']],
   ['Metal', ['coal_mine', 'iron_mine', 'copper_mine', 'gold_mine', 'smelter', 'toolsmith']],
   ['Army', ['weaponsmith', 'barracks', 'guard_tower', 'archery_range', 'watchtower']],
   ['Magic', ['mage_hut', 'healer']],
@@ -886,6 +886,7 @@ export class Hud {
       lines.push(this.workerStatus(b));
       if (b.typeId === 'cattle_farm') lines.push('Milk goes to the Dairy or Cheesery and cows to the Butcher.');
       if (b.typeId === 'goat_farm') lines.push('Milk goes to the Dairy or Cheesery and goats to the Butcher.');
+      if (b.typeId === 'chicken_coop') lines.push('Turns grain into eggs (which count like bread) and chickens for the Butcher.');
       if (b.typeId === 'dairy') lines.push('Churns milk into butter, which miners eat.');
       if (b.typeId === 'cheesery') lines.push('Ages milk into cheese, which miners eat and troops train with.');
       if (b.typeId === 'beekeeper') lines.push('Honey goes to the Mage Hut and the Healer.');
@@ -897,7 +898,7 @@ export class Hud {
       const tool = b.workerId >= 0 ? this.world.settlers[b.workerId].tool : '';
       if (tool) lines.push(tool === 'copper_tool' ? 'Using a copper tool: works slower' : 'Using an iron tool');
       if (b.def.deposit) lines.push(b.rich ? 'On a rich seam: digs faster' : 'On a poor seam');
-      if (b.def.eats) lines.push('Eats any food, and works faster on bread than on other food');
+      if (b.def.eats) lines.push('Eats any food, and works faster on bread or eggs than on other food');
       const list = (d) => Object.entries(d).filter(([, n]) => n > 0).map(([g, n]) => `${goodName(g)} ${n}`).join(', ');
       if (list(b.stockIn)) lines.push(`Waiting to use: ${list(b.stockIn)}`);
       if (list(b.stockOut)) lines.push(`Ready for pickup: ${list(b.stockOut)}`);
