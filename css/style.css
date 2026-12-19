@@ -482,12 +482,16 @@ body.photo #photobar[hidden] { display: flex; }
 @media (max-width: 480px) { #top button { padding-left: 7px; padding-right: 7px; font-size: 13px; min-width: 0; } #mute { min-width: 0; } }
 
 /* talking to the other player */
-#signalbtn { position: absolute; right: 12px; top: 258px; padding: 6px 12px; z-index: 4; pointer-events: auto; }
+#signalbtn { position: absolute; right: 12px; top: calc(var(--top-h, 108px) + 172px); padding: 6px 12px; z-index: 4; pointer-events: auto; }
 #signalbtn[hidden], #signals[hidden] { display: none; }
-#scoutbtn { position: absolute; right: 12px; top: 298px; padding: 6px 12px; z-index: 4; pointer-events: auto; }
+#scoutbtn { position: absolute; right: 12px; top: calc(var(--top-h, 108px) + 216px); padding: 6px 12px; z-index: 4; pointer-events: auto; }
 #scoutbtn[hidden] { display: none; }
 #scoutbtn.on { background: #3a7a46; border-color: #ffe9a8; }
-#signals { position: absolute; right: 12px; top: 300px; width: min(300px, 80vw); max-height: 60vh; overflow: auto; display: flex; flex-direction: column; gap: 10px; padding: 10px; z-index: 5; pointer-events: auto; }
+#signals { position: absolute; right: 12px; top: calc(var(--top-h, 108px) + 216px); width: min(300px, 80vw); max-height: 60vh; overflow: auto; display: flex; flex-direction: column; gap: 10px; padding: 10px; z-index: 5; pointer-events: auto; }
+@media (max-width: 760px) {
+  #signalbtn { top: calc(var(--top-h, 150px) + 164px); }
+  #scoutbtn, #signals { top: calc(var(--top-h, 150px) + 212px); }
+}
 #signals .sigrow { display: flex; flex-direction: column; gap: 6px; }
 #signals .sigrow[hidden] { display: none; }
 #signals b { font-size: 13px; color: #ffe9a8; font-weight: 600; }
