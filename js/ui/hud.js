@@ -462,7 +462,7 @@ export class Hud {
     const next = mineNow && b.constructed ? nextUpgrade(b) : null;
     $('upgradebtn').hidden = !next;
     if (next) {
-      $('upgradebtn').innerHTML = `Lv ${b.level + 1} ${costPics(next)}`;
+      $('upgradebtn').innerHTML = `\u2191 Lv ${b.level + 1} ${costPics(next)}`;
       $('upgradebtn').title = `Upgrade to level ${b.level + 1} (${costText({ cost: next })})`;
       $('upgradebtn').disabled = !!canUpgrade(w, b.id, me);
     }
@@ -492,8 +492,8 @@ export class Hud {
       }
       const partial = canAfford > 0 && canAfford < groupUps.length;
       $('upgradeallbtn').innerHTML = partial
-        ? `All ${canAfford}/${groupUps.length} ${costPics(affordCost)}`
-        : `All ${groupUps.length} ${costPics(totalCost)}`;
+        ? `\u2191 All ${canAfford}/${groupUps.length} ${costPics(affordCost)}`
+        : `\u2191 All ${groupUps.length} ${costPics(totalCost)}`;
       $('upgradeallbtn').title = partial
         ? `Upgrade ${canAfford} of ${groupUps.length} ${b.name}s (${costText({ cost: affordCost })})`
         : `Upgrade all ${groupUps.length} ${b.name}s (${costText({ cost: totalCost })})`;
