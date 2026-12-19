@@ -259,6 +259,12 @@ export class Hud {
     btn.setAttribute('aria-label', btn.dataset.label);
     btn.setAttribute('aria-pressed', 'false');
     btn.appendChild(buildIcon(mode));
+    if (mode !== 'demolish') {
+      const lbl = document.createElement('span');
+      lbl.className = 'lbl';
+      lbl.textContent = name;
+      btn.appendChild(lbl);
+    }
 
     let timer = 0;
     let held = false;
