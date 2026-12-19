@@ -3811,3 +3811,83 @@ finish('sim');
   c.advance(w.wear, w.map.ford, true);
   check(basePace === PACE[2] && c.pace > basePace, 'Paved roads research makes carriers faster on worn paths');
 }
+
+// --- Explorer's Lodge, Artisan Workshop, Thief's Hideout, and 2-4p map sizes ---
+{
+  const { MAP_SIZE, COOP_SIZE, PARTY_SIZES } = await import('../js/sim/world.js');
+  check(MAP_SIZE >= 102 && COOP_SIZE >= 115 && PARTY_SIZES[4] >= 140, 'Map sizes sized for 2-4 players');
+  const w4 = new World(20261219, { party: { seats: ['human', 'ai', 'ai', 'ai'], teams: [1, 2, 3, 4] } });
+  check(w4.map.width === PARTY_SIZES[4] && w4.map.height === PARTY_SIZES[4], '4-player party uses expanded map size');
+
+  const w = new World(20261219);
+  const hq1 = w.hq(1);
+  const hq2 = new Building('headquarters', hq1.x + 2, hq1.y + 2, 2);
+  hq2.constructed = true;
+  w.buildings.push(hq2);
+
+  const place = (typeId, player = 1) => {
+    const spot = findSpot(w, typeId);
+    check(spot != null, `found site for ${typeId}`);
+    if (!spot) return null;
+    const b = new Building(typeId, spot[0], spot[1], player);
+    b.constructed = true;
+    b.workerInside = true;
+    const s = new Settler(w.nextSettlerId++, b.def.worker, player, b.door);
+    s.home = b.id;
+    w.settlers.push(s);
+    b.workerId = s.id;
+    w.buildings.push(b);
+    return b;
+  };
+
+  // Explorer's Lodge produces herbs, spices, and salt
+  const exp = place('explorer_post');
+  exp.workTimer = 1;
+  w.step();
+  check(exp.totalOut() > 0, "Explorer's Lodge produces rare items");
+
+  // Artisan Workshop crafts rations from flour+egg+salt and salve from herbs+olive_oil
+  const ws = place('workshop');
+  ws.stockIn.flour = 1; ws.stockIn.egg = 1; ws.stockIn.salt = 1;
+  for (let i = 0; i < (ws.def.workTicks || 100) + 5; i++) w.step();
+  check((ws.stockOut.rations || 0) === 2, 'Artisan Workshop crafts 2 rations from flour, egg, and salt');
+
+  ws.stockIn.herbs = 1; ws.stockIn.olive_oil = 1;
+  for (let i = 0; i < (ws.def.workTicks || 100) + 5; i++) w.step();
+  check((ws.stockOut.salve || 0) === 2, 'Artisan Workshop crafts 2 salve from herbs and olive oil');
+
+  // Rations give the bread/egg speed bonus in mines
+  const mine = new Building('coal_mine', hq1.x - 4, hq1.y, 1);
+  mine.constructed = true; mine.workerInside = true;
+  const ms1 = new Settler(w.nextSettlerId++, 'miner', 1, mine.door); ms1.home = mine.id; w.settlers.push(ms1); mine.workerId = ms1.id;
+  w.buildings.push(mine);
+  mine.stockIn.rations = 1;
+  w.step();
+  const rationsTimer = mine.workTimer;
+
+  const mine2 = new Building('coal_mine', hq1.x - 6, hq1.y, 1);
+  mine2.constructed = true; mine2.workerInside = true;
+  const ms2 = new Settler(w.nextSettlerId++, 'miner', 1, mine2.door); ms2.home = mine2.id; w.settlers.push(ms2); mine2.workerId = ms2.id;
+  w.buildings.push(mine2);
+  mine2.stockIn.bread = 1;
+  w.step();
+  check(rationsTimer > 0 && rationsTimer === mine2.workTimer, 'Rations give miners the fast bread/egg work speed');
+
+  // Healer uses salve to mend wounded defenders
+  const tower = place('watchtower');
+  tower.garrison = [1];
+  const healer = place('healer');
+  healer.stockIn.salve = 1;
+  for (let i = 0; i < (healer.def.workTicks || 100) + 5; i++) w.step();
+  check(tower.garrison[0] > 1, 'Healer uses salve to mend wounded defenders');
+
+  // Thief's Hideout steals from enemy stockOut when available
+  const den = place('thief_den');
+  hq2.stockOut.gold = 3;
+  den.recipe = 0;
+  den.workTimer = 1;
+  w.step();
+  check((den.stockOut.gold || 0) >= 1 && hq2.stockOut.gold === 2, "Thief's Hideout steals gold from enemy store");
+}
+
+

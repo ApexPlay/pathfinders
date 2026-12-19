@@ -1044,6 +1044,47 @@ export function goodBody(c, good) {
       line(c, 2.4, 2, 5.6, 5.4, 'rgb(130,86,46)', 1.6);
       break;
     }
+    case 'herbs': {
+      softShadow(c, 0, 3.2, 7, 2.4, 0.26);
+      for (const [dx, dy, ang] of [[-2, 0, -0.5], [2, 0, 0.5], [0, -1, 0]]) {
+        line(c, dx, 3, dx + Math.sin(ang) * 4, -5, 'rgb(64,132,54)', 1.4);
+        ellipse(c, dx + Math.sin(ang) * 3.2, -3.6 + dy, 2.4, 1.3, 'rgb(88,168,70)');
+      }
+      line(c, -2.5, 1.6, 2.5, 1.6, 'rgb(156,112,62)', 1.4);
+      break;
+    }
+    case 'spices': {
+      softShadow(c, 0, 3.2, 7, 2.4, 0.26);
+      polyGrad(c, [[-5.2, 2.6], [-4, -2.2], [4, -2.2], [5.2, 2.6]], 'rgb(176,120,66)', 'rgb(112,72,36)');
+      ellipse(c, 0, -2.2, 4.2, 1.6, 'rgb(214,82,36)');
+      circle(c, -1.2, -2.4, 1.1, 'rgb(236,158,42)');
+      circle(c, 1.4, -2, 1.0, 'rgb(186,46,28)');
+      break;
+    }
+    case 'salt': {
+      softShadow(c, 0, 3.2, 7, 2.4, 0.26);
+      poly(c, [[-5.5, 2.6], [-2.5, -2.4], [0.5, -4.4], [3.5, -2], [5.5, 2.6]], 'rgb(244,246,250)');
+      outline(c, [[-5.5, 2.6], [-2.5, -2.4], [0.5, -4.4], [3.5, -2], [5.5, 2.6]], 'rgba(130,140,160,0.45)', 0.8);
+      circle(c, -1.5, -0.5, 0.9, '#ffffff');
+      circle(c, 1.6, 0.4, 0.8, '#ffffff');
+      break;
+    }
+    case 'rations': {
+      softShadow(c, 0, 3.4, 7.6, 2.4, 0.28);
+      polyGrad(c, [[-5.4, 2.8], [-5, -3.4], [5, -3.4], [5.4, 2.8]], 'rgb(196,152,96)', 'rgb(138,98,52)');
+      outline(c, [[-5.4, 2.8], [-5, -3.4], [5, -3.4], [5.4, 2.8]], 'rgb(96,64,32)', 0.9);
+      line(c, -5, -0.2, 5, -0.2, 'rgb(148,54,42)', 1.5);
+      line(c, 0, -3.4, 0, 2.8, 'rgb(148,54,42)', 1.5);
+      break;
+    }
+    case 'salve': {
+      softShadow(c, 0, 3.2, 6.8, 2.4, 0.26);
+      polyGrad(c, [[-4.4, 2.8], [-4.6, -2.2], [4.6, -2.2], [4.4, 2.8]], 'rgb(112,164,132)', 'rgb(64,108,82)');
+      ellipse(c, 0, -2.2, 4.6, 1.6, 'rgb(154,220,168)');
+      rect(c, -0.8, -0.6, 1.6, 2.2, 'rgb(245,248,244)');
+      rect(c, -1.4, -0.1, 2.8, 1.1, 'rgb(245,248,244)');
+      break;
+    }
     default:
       circle(c, 0, 0, 3, '#fff');
   }
@@ -1190,6 +1231,9 @@ export const ROLE_COLORS = {
   shipwright: [0.2, 0.36, 0.5],
   smelter: [0.8, 0.28, 0.14],
   toolsmith: [0.2, 0.42, 0.55],
+  explorer: [0.24, 0.48, 0.38],
+  artisan: [0.68, 0.44, 0.24],
+  thief: [0.18, 0.16, 0.22],
 };
 const roleColor = (role) => ROLE_COLORS[role] || ROLE_COLORS.carrier;
 export { looksOf } from './looks.js';
@@ -1794,6 +1838,26 @@ function drawHat(ctx, x, y, role, way = 1, rank = 0) {
       rect(ctx, x - 3.6, y - 5.2, 7.2, 2.8, css([0.95, 0.95, 0.92]));
       ctx.strokeStyle = INK; ctx.lineWidth = 0.9; ctx.strokeRect(x - 3.6, y - 5.2, 7.2, 2.8);
       break;
+    case 'explorer':
+      // wide-brimmed adventure hat with a compass/buckle band
+      ellipse(ctx, x, y - 2.3, 7.2, 2.1, INK);
+      ellipse(ctx, x, y - 2.4, 6.6, 1.7, css([0.32, 0.52, 0.36]));
+      ellipse(ctx, x, y - 4.0, 3.8, 2.2, INK);
+      ellipse(ctx, x, y - 4.0, 3.3, 1.8, css([0.4, 0.62, 0.44]));
+      rect(ctx, x - 3.0, y - 3.1, 6.0, 0.9, 'rgb(212,174,78)');
+      break;
+    case 'artisan':
+      // warm leather-banded craftsman cap
+      circle(ctx, x, y - 2.2, 4.7, INK);
+      circle(ctx, x, y - 2.2, 4.2, css([0.74, 0.48, 0.26]));
+      rect(ctx, x - 4.4, y - 1.3, 8.8, 1.3, css([0.46, 0.28, 0.14]));
+      break;
+    case 'thief':
+      // dark pointed hood and face mask
+      poly(ctx, [[x - 5.4, y - 0.5], [x - 1.5 * way, y - 7.8], [x + 5.4, y - 0.5]], css([0.16, 0.14, 0.22]));
+      outline(ctx, [[x - 5.4, y - 0.5], [x - 1.5 * way, y - 7.8], [x + 5.4, y - 0.5]], INK, 1.0);
+      rect(ctx, x - 3.6, y + 0.2, 7.2, 2.4, css([0.12, 0.1, 0.16]));
+      break;
     default:
       break;
   }
@@ -1903,6 +1967,9 @@ export const STYLES = {
   fountain: { hw: 18, h: 18, roof: 0, wall: [0.72, 0.72, 0.72], roofCol: [0.5, 0.6, 0.8], tex: 'stone', deco: 'fountain' },
   monument: { hw: 26, h: 52, roof: 28, wall: [0.9, 0.88, 0.82], roofCol: [0.86, 0.7, 0.24], tex: 'stone' },
   guard_tower: { hw: 15, h: 42, roof: 0, wall: [0.74, 0.72, 0.68], roofCol: [0.5, 0.5, 0.5], tex: 'stone' },
+  explorer_post: { hw: 22, h: 15, roof: 15, wall: [0.68, 0.56, 0.38], roofCol: [0.24, 0.46, 0.34], tex: 'log' },
+  workshop: { hw: 25, h: 17, roof: 15, wall: [0.82, 0.76, 0.66], roofCol: [0.64, 0.34, 0.22], tex: 'plaster' },
+  thief_den: { hw: 20, h: 14, roof: 13, wall: [0.38, 0.36, 0.42], roofCol: [0.2, 0.18, 0.26], tex: 'stone' },
 };
 // Buildings are drawn bigger than the sizes above, mostly taller, so that a settler
 // stands about half as high as a small house without the houses crowding their neighbours.

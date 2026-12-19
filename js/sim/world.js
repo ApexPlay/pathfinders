@@ -51,7 +51,7 @@ export const REGROW_TICKS = 1200; // a picked wild plant is ripe again after 2 m
 export const MAP_SIZE = 102;
 export const WATERED_GROWTH = 0.7; // of the usual time, for a field near water
 export const COOP_SIZE = 115; // three towns need a bigger island
-export const PARTY_SIZES = { 2: MAP_SIZE, 3: COOP_SIZE, 4: 128 }; // a bigger island for every town beyond two
+export const PARTY_SIZES = { 2: MAP_SIZE, 3: COOP_SIZE, 4: 140 }; // a bigger island for every town beyond two
 export const MONUMENT_POPULATION = 200; // a town this big wins the game peacefully, as a finished Monument does
 export const SPARE_TOOL_TICKS = 1200; // with no tool anywhere, the headquarters forges one in 2 minutes
 
@@ -886,10 +886,14 @@ export class World {
     if (meal) { add(b.stockIn, meal, -1); add(this.statsOf(b.player), 'meals', 1); }
     const time = (b.rich && b.def.richTicks) || b.def.workTicks || 40;
     b.recipe = pick;
-    b.workTimer = this.workTime(this.settlers[b.workerId], (meal === 'bread' || meal === 'egg' ? time * BREAD_DIG_TIME : time) * b.speed);
+    b.workTimer = this.workTime(this.settlers[b.workerId], (meal === 'bread' || meal === 'egg' || meal === 'rations' ? time * BREAD_DIG_TIME : time) * b.speed);
   }
 
   _produce(b, good, n = 1) {
+    if (b.typeId === 'thief_den') {
+      const foe = this.buildings.find((o) => o.constructed && o.player !== b.player && this.foes(b.player, o.player) && cnt(o.stockOut, good) > 0);
+      if (foe) add(foe.stockOut, good, -1);
+    }
     add(b.stockOut, good, n);
     add(this.statsOf(b.player), good, n);
   }
