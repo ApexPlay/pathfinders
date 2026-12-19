@@ -1,6 +1,6 @@
 // The Research panel: your points, and each step of the tree with what it opens up and a button to buy it.
 import { TECHS, BUILDINGS } from '../data.js';
-import { researchOf, whyNot } from '../sim/research.js';
+import { MASTERY, researchOf, whyNot, allResearched, masteryLevel, masteryCost } from '../sim/research.js';
 
 const names = (ids) => ids.map((id) => BUILDINGS[id].name).join(', ');
 
@@ -45,16 +45,25 @@ export class ResearchPanel {
       return `<div class="tech ${done ? 'done' : blocked ? 'locked' : ''}"><div class="what"><b>${t.name}</b>`
         + `<small>Opens ${t.gives}.</small><small>${names(t.unlocks)}. ${done ? '' : need}</small></div>${state}</div>`;
     }).join('');
+    const unlocked = allResearched(world, me);
+    const masteryRows = Object.entries(MASTERY).map(([id, m]) => {
+      const lv = masteryLevel(world, me, id);
+      const cost = masteryCost(world, me, id);
+      const ready = unlocked && whyNot(world, me, id) === '';
+      const lvText = id !== 'scholar_festival' && lv > 0 ? ` (Lv ${lv})` : '';
+      return `<div class="tech ${unlocked ? '' : 'locked'}"><div class="what"><b>${m.name}${lvText}</b>`
+        + `<small>${m.desc}.</small></div><button type="button" data-tech="${id}"${ready ? '' : ' disabled'}>${cost} points</button></div>`;
+    }).join('');
     const intro = libraries.length === 0
       ? '<p>Build a Library (under Town). Its scholar makes a research point about every 25 seconds; spend the points here. Upgrade the Library, up to three times, to research faster.</p>'
       : `<p>${working ? 'Your scholar is working' : 'Your Library has no scholar yet'}: ${Math.round(25 * (0.7 ** libraries[0].level))} seconds a point (level ${libraries[0].level} of 3). Upgrade the Library to go faster.</p>`;
-    return intro + rows;
+    return intro + rows + `<p style="margin-top:10px"><b>Mastery</b>${unlocked ? ' — spend surplus points:' : ' — unlocks once all research is done:'}</p>` + masteryRows;
   }
 
   update(world, me) {
     const r = researchOf(world, me);
-    // the button glows when a step can be bought
-    const buyable = Object.keys(TECHS).some((id) => whyNot(world, me, id) === '');
+    // the button glows when a step (or unlocked mastery) can be bought
+    const buyable = [...Object.keys(TECHS), ...Object.keys(MASTERY)].some((id) => whyNot(world, me, id) === '');
     this.button.classList.toggle('glow', buyable);
     this.button.textContent = r.points > 0 ? `Research ${r.points}` : 'Research';
     if (this.root.hidden) return;

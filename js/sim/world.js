@@ -12,7 +12,7 @@
 //   6. the headquarters occasionally adds a new carrier
 //   7. unused paths slowly grow over
 import { BUILDINGS, STORE_GROUPS, GOODS, FOODS, BREAD_DIG_TIME, TOOLS, COPPER_TOOL_TIME, needsTool, recipesOf, troopOf, staysAtHq, MOUNTS, MOUNT_PARTS } from '../data.js';
-import { newResearch, unlockAll, research, addPoints, hasTech, lockedText } from './research.js';
+import { newResearch, unlockAll, research, addPoints, hasTech, lockedText, craftPace } from './research.js';
 import { Rng } from './rng.js';
 import { GameMap, GRASS, WATER, MOUNTAIN, APPLE, GOLD, GOLD_SEAMS } from './map.js';
 import { Pathfinder } from './pathfinding.js';
@@ -388,7 +388,8 @@ export class World {
   /** How long `ticks` of work takes this settler with the tool in hand. */
   workTime(s, ticks) {
     const party = s && festivalLeft(this, s.player) > 0 ? FESTIVAL_PACE : 1; // a festival makes everyone brisk
-    return Math.round(ticks * (s?.tool === 'copper_tool' ? COPPER_TOOL_TIME : 1) * party);
+    const craft = s ? craftPace(this, s.player) : 1;
+    return Math.round(ticks * (s?.tool === 'copper_tool' ? COPPER_TOOL_TIME : 1) * party * craft);
   }
 
   dist2(a, b) {
