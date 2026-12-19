@@ -567,6 +567,18 @@ export class Renderer {
       art.outline(ctx, diamond(dp.x, dp.y, 0.6), doorOk ? GOOD : BAD, 1.5);
       const radius = BUILDINGS[ui.buildMode].radius || BUILDINGS[ui.buildMode].range || 0;
       const res = BUILDINGS[ui.buildMode].resource;
+      if (BUILDINGS[ui.buildMode].onMountain) {
+        const x0 = Math.max(0, c.x - 14), x1 = Math.min(map.width - 1, c.x + 14);
+        const y0 = Math.max(0, c.y - 14), y1 = Math.min(map.height - 1, c.y + 14);
+        for (let ry = y0; ry <= y1; ry++) {
+          for (let rx = x0; rx <= x1; rx++) {
+            if (this.world.canPlace(ui.buildMode, rx, ry, this.world.viewer) !== '') continue;
+            const rp = toWorld(rx, ry);
+            art.poly(ctx, diamond(rp.x, rp.y, 0.55), 'rgba(120,255,140,0.22)');
+            art.outline(ctx, diamond(rp.x, rp.y, 0.55), 'rgba(120,255,140,0.85)', 1.5);
+          }
+        }
+      }
       if (radius > 0) {
         if (res) {
           const r2 = radius * radius;
