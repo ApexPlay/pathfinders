@@ -2770,6 +2770,116 @@ section('Island types');
   check(restore(old, World).island === 'green', 'a town saved before island types is a green one');
 }
 
+section('Fog of war');
+{
+  const { takeSnapshot, restore } = await import('../js/sim/snapshot.js');
+  const { uncovered, SCOUT_SIGHT } = await import('../js/sim/fog.js');
+  const count = (e) => { let n = 0; for (let i = 0; i < e.length; i++) if (e[i]) n++; return n; };
+  const said = (w, text) => w.messages.some((m) => (m.text || m).includes(text));
+  // a reachable spot of open land, `d` cells from player `p`'s headquarters
+  const spotAt = (w, p, d) => {
+    const hq = w.hq(p);
+    for (let r = d; r < d + 12; r++) {
+      for (let a = 0; a < 360; a += 15) {
+        const x = Math.round(hq.x + r * Math.cos((a * Math.PI) / 180));
+        const y = Math.round(hq.y + r * Math.sin((a * Math.PI) / 180));
+        if (w.map.isGrass(x, y) && w.paths.find(hq.door, w.map.idx(x, y))) return [x, y];
+      }
+    }
+    return null;
+  };
+
+  const plain = new World(20261212);
+  check(!plain.fogOn && plain.explored.every((e) => e === null) && uncovered(plain, 1, 5), 'without fog everything is in view');
+  plain.queue({ type: 'scout', x: 5, y: 5 });
+  plain.step();
+  check(said(plain, 'no fog'), 'a scout makes no sense without fog');
+
+  const w = new World(20261212, { fog: true });
+  const e = w.explored[1];
+  const land = count(w.map.terrain.map((t) => (t === GRASS ? 1 : 0)));
+  check(!!e && w.explored[2] === null, 'with fog you have a map of what is uncovered, and the computer has none');
+  check(count(e) > 40 && count(e) < w.map.terrain.length * 0.2, 'the island starts hidden, but around your headquarters');
+  check(uncovered(w, 1, w.hq(1).cell) && !uncovered(w, 1, w.hq(2).cell), 'your own headquarters is in view and the enemy\'s is not');
+  check(uncovered(w, 2, w.hq(1).cell) && uncovered(w, 2, 0), 'the computer is not blinded');
+  w.hq().stockOut.soldier = 3;
+  w.queue({ type: 'attack', target: w.hq(2).id, count: 2 });
+  w.step();
+  check(said(w, 'not found that yet') && !w.settlers.some((s) => s.role === 'soldier' && s.state === S.ATTACKING), 'you cannot send soldiers against what you have not found');
+  const same = new World(20261212);
+  check(w.map.terrain.join() === same.map.terrain.join() && w.hq(2).cell === same.hq(2).cell, 'fog does not change the island');
+  check(land > 0, 'sanity: there is land');
+
+  // a scout
+  const spot = spotAt(w, 1, 22);
+  check(!!spot, 'found open land to send a scout to');
+  const before = count(w.explored[1]);
+  const target = w.map.idx(spot[0], spot[1]);
+  check(!uncovered(w, 1, target), 'that land is hidden');
+  w.queue({ type: 'scout', x: spot[0], y: spot[1] });
+  w.step();
+  check(w.scouts.length === 1, 'the scout sets out');
+  w.queue({ type: 'scout', x: spot[0], y: spot[1] });
+  w.step();
+  check(w.scouts.length === 1 && said(w, 'still out'), 'only one scout at a time');
+  w.queue({ type: 'scout', x: 0, y: 0 });
+  for (let i = 0; i < 400 && w.scouts.length; i++) w.step();
+  check(count(w.explored[1]) > before + 100 && uncovered(w, 1, target), 'the scout uncovered the land it walked to');
+  check(w.scouts.length === 0, 'and came home again');
+  const near = [[0, 0], [SCOUT_SIGHT - 1, 0], [0, -SCOUT_SIGHT + 1]].every(([dx, dy]) => !w.map.inBounds(spot[0] + dx, spot[1] + dy) || uncovered(w, 1, w.map.idx(spot[0] + dx, spot[1] + dy)));
+  check(near, 'it saw as far as its sight');
+  w.queue({ type: 'scout', x: 0, y: 0 });
+  w.step();
+  check(said(w, 'open land'), 'a scout will not walk onto water or mountains');
+
+  // a growing border
+  const g = new World(20261212, { fog: true });
+  const spotT = findSpot(g, 'guard_tower');
+  const start = count(g.explored[1]);
+  g.queue({ type: 'place', building: 'guard_tower', x: spotT[0], y: spotT[1] });
+  for (let i = 0; i < ticks(3 * 60); i++) g.step();
+  check(count(g.explored[1]) > start + 30, 'a new tower uncovers the land around it');
+
+  // the same game with or without fog plays out the same
+  const a = new World(7, { fog: true });
+  const b = new World(7);
+  for (const world of [a, b]) {
+    for (const t of ['woodcutter', 'sawmill', 'stonecutter']) {
+      const at = findSpot(world, t);
+      world.queue({ type: 'place', building: t, x: at[0], y: at[1] });
+      world.step();
+    }
+    for (let i = 0; i < ticks(120); i++) world.step();
+  }
+  check(JSON.stringify(a.stats) === JSON.stringify(b.stats) && a.settlers.length === b.settlers.length, 'fog changes nothing in how the game runs');
+
+  // two people: each their own fog; together: one shared fog
+  const vs = new World(20261212, { versus: true, fog: true });
+  check(vs.explored[1] && vs.explored[2] && vs.explored[1] !== vs.explored[2], 'each of two rivals has their own fog');
+  check(!uncovered(vs, 1, vs.hq(2).cell) && !uncovered(vs, 2, vs.hq(1).cell), 'and neither sees the other\'s headquarters');
+  const vspot = spotAt(vs, 1, 22);
+  vs.queue({ type: 'scout', x: vspot[0], y: vspot[1], player: 1 });
+  for (let i = 0; i < 300 && (vs.scouts.length || vs.tick < 5); i++) vs.step();
+  const vcell = vs.map.idx(vspot[0], vspot[1]);
+  check(uncovered(vs, 1, vcell) && !uncovered(vs, 2, vcell), 'what one rival uncovers stays hidden from the other');
+  const co = new World(20261212, { coop: true, fog: true });
+  check(co.explored[1] && co.explored[1] === co.explored[3] && co.explored[2] === null, 'allies share one fog; the computer has none');
+  const cspot = spotAt(co, 3, 22);
+  co.queue({ type: 'scout', x: cspot[0], y: cspot[1], player: 3 });
+  for (let i = 0; i < 300 && (co.scouts.length || co.tick < 5); i++) co.step();
+  check(uncovered(co, 1, co.map.idx(cspot[0], cspot[1])), 'a scout sent by one ally uncovers the land for both');
+
+  // saving
+  const save = JSON.parse(JSON.stringify(makeSave(vs)));
+  check(save.fog === true, 'the save knows there was fog');
+  const opened = loadSave({ ...save, v: save.v - 1 });
+  check(opened.fogOn && count(opened.explored[1]) === count(vs.explored[1]) && opened.explored[1] !== opened.explored[2], 'a saved town keeps what it uncovered');
+  const old = JSON.parse(JSON.stringify(takeSnapshot(plain)));
+  for (const node of old.nodes) if (node[0] === 'World') { delete node[1].fogOn; delete node[1].explored; delete node[1].scouts; delete node[1].exploredVersion; }
+  const reopened = restore(old, World);
+  check(reopened.fogOn === false && uncovered(reopened, 1, 3), 'a town saved before fog opens with none');
+}
+
 finish('sim');
 
 section('Turning the map');

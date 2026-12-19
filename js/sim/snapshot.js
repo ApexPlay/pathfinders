@@ -103,6 +103,7 @@ export function restore(snap, World) {
   for (const s of w.settlers) fill(s, new Settler(s.id, s.cell));
   w.easy ??= false;
   w.island ??= 'green';
+  if (w.fogOn === undefined) { w.fogOn = false; w.explored = [null, null, null, null]; w.exploredVersion = 0; w.scouts = []; } // a town from before fog
   if (!w.tally) w.tally = { ...newTally(), end: w.result ? -1 : 0 };
   if (w.seasonStart === undefined) w.seasonStart = w.tick; // a town from before the seasons starts its spring now
   if (!w.events) w.events = newEvents(w.tick);

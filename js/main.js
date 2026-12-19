@@ -22,7 +22,7 @@ const endScreen = new EndScreen(document.getElementById('end'), {
   onAgain() {
     endScreen.reset();
     if (match) { endMatch(''); return; }
-    start(randomWorld(world.hard ? 'hard' : world.easy ? 'easy' : 'normal', world.island));
+    start(randomWorld(world.hard ? 'hard' : world.easy ? 'easy' : 'normal', world.island, world.fogOn));
     saved = true;
     save();
   },
@@ -54,6 +54,11 @@ const order = (c) => (match ? match.order(c) : world.queue(c));
 const callbacks = {
   onTap(cell) {
     ui.hoverCell = cell;
+    if (ui.scouting) { // the next tap on the map sends the scout there
+      order({ type: 'scout', x: cell.x, y: cell.y });
+      ui.scouting = false;
+      return;
+    }
     if (ui.pingKind) { // the next tap on the map points it out to your ally
       order({ type: 'ping', x: cell.x, y: cell.y, kind: ui.pingKind });
       ui.pingKind = '';
@@ -79,6 +84,10 @@ const callbacks = {
 const signals = new Signals({
   send: (c) => order(c),
   arm(kind) { ui.pingKind = kind; hud.showMessage('Tap the map to point it out to your ally'); },
+});
+document.getElementById('scoutbtn').addEventListener('click', () => {
+  ui.scouting = !ui.scouting;
+  if (ui.scouting) hud.showMessage('Tap open land on the map to send your scout there');
 });
 const hud = new Hud({
   onBuildMode(typeId) {
@@ -120,7 +129,7 @@ const menu = new Menu({
   onSolo(level) {
     if (saved && !window.confirm('Start a new town on a new island? Your current one will be lost.')) return;
     // the island already behind the menu will do, if nobody has played it and it is Normal
-    if (saved || level !== 'normal' || world.hard || world.easy || world.island !== menu.island) start(randomWorld(level, menu.island));
+    if (saved || level !== 'normal' || world.hard || world.easy || world.island !== menu.island || world.fogOn !== menu.fog) start(randomWorld(level, menu.island, menu.fog));
     saved = true;
     menu.close();
     if (world.hard) hud.showMessage('Hard: the computer is stronger and raids sooner. Good luck!');
@@ -132,12 +141,12 @@ const menu = new Menu({
     matchLog.add(`connected as ${isHost ? 'host' : 'guest'}`);
     if (!isHost) { menu.status('Connected. Waiting for the island…'); return; }
     const seed = randomSeed();
-    link.send({ k: 'start', seed, coop: setup.coop, hard: setup.hard, easy: setup.easy, island: setup.island });
+    link.send({ k: 'start', seed, coop: setup.coop, hard: setup.hard, easy: setup.easy, island: setup.island, fog: setup.fog });
     startMatch(seed, 1, setup);
   },
   onMessage(msg) {
     heard = performance.now();
-    if (msg.k === 'start' && !match) startMatch(msg.seed, msg.coop ? 3 : 2, { coop: !!msg.coop, hard: !!msg.hard, easy: !!msg.easy, island: msg.island });
+    if (msg.k === 'start' && !match) startMatch(msg.seed, msg.coop ? 3 : 2, { coop: !!msg.coop, hard: !!msg.hard, easy: !!msg.easy, island: msg.island, fog: !!msg.fog });
     else if (match) match.receive(msg);
   },
   onClose() { matchLog.add('the connection closed'); endMatch('The connection to your friend was lost.'); },
@@ -145,9 +154,9 @@ const menu = new Menu({
 
 const COLOR = { 1: 'red', 2: 'blue', 3: 'green' };
 
-function startMatch(seed, me, { coop = false, hard = false, easy = false, island = 'green' } = {}) {
+function startMatch(seed, me, { coop = false, hard = false, easy = false, island = 'green', fog = false } = {}) {
   save(); // keep the town you were playing against the computer
-  const w = new World(seed, { versus: !coop, coop, hard, easy, island });
+  const w = new World(seed, { versus: !coop, coop, hard, easy, island, fog });
   w.viewer = me;
   matchLog.add(coop ? `together against the computer (${hard ? 'hard' : easy ? 'easy' : 'normal'})` : 'against each other');
   match = new Match(w, me, (msg) => link.send(msg));
@@ -178,10 +187,11 @@ let threats = null;
 let inspect = null;
 
 const randomSeed = () => crypto.getRandomValues(new Uint32Array(1))[0];
-const randomWorld = (level = 'normal', island = 'green') => new World(randomSeed(), { hard: level === 'hard', easy: level === 'easy', island });
+const randomWorld = (level = 'normal', island = 'green', fog = false) => new World(randomSeed(), { hard: level === 'hard', easy: level === 'easy', island, fog });
 
 function start(w) {
   world = w;
+  ui.scouting = false;
   setIslandLook(w.island);
   acc = 0;
   ui.selectedId = -1;
@@ -287,6 +297,9 @@ function frame(now) {
   }
   hud.update(dt);
   signals.update(world);
+  const scoutBtn = document.getElementById('scoutbtn'); // only in a game with fog
+  scoutBtn.hidden = !(world.fogOn && world.explored[world.viewer]);
+  scoutBtn.classList.toggle('on', !!ui.scouting);
   if (threats) threats.update(world, hud.me);
   endScreen.update(world, hud.me);
   sound.update(world, view, hud.me, time, !menu.isOpen && (!!match || speed > 0));

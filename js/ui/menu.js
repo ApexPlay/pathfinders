@@ -10,6 +10,7 @@ import { buildTownPage } from './town.js';
 import { ISLANDS, ISLAND_IDS, islandId } from '../sim/islands.js';
 
 const ISLAND_KEY = 'settlers-island';
+const FOG_KEY = 'settlers-fog';
 
 const $ = (id) => document.getElementById(id);
 const BAD_CODE = `A code is ${CODE_LENGTH} letters and numbers. Check it and try again.`;
@@ -22,7 +23,7 @@ const WHY = {
 export class Menu {
   /**
    * `on` has: onContinue, onSolo(level), onConnected(link, isHost, setup), onMessage(msg), onClose.
-   * `setup` is what the host chose: { coop, hard, easy, island }.
+   * `setup` is what the host chose: { coop, hard, easy, island, fog }.
    */
   constructor(on) {
     this.on = on;
@@ -39,6 +40,11 @@ export class Menu {
     try { this.island = islandId(localStorage.getItem(ISLAND_KEY)); } catch (e) { /* no storage */ }
     $('islandbtn').addEventListener('click', () => this.chooseIsland(ISLAND_IDS[(ISLAND_IDS.indexOf(this.island) + 1) % ISLAND_IDS.length]));
     this.chooseIsland(this.island);
+    // fog of war, kept between visits too
+    this.fog = false;
+    try { this.fog = localStorage.getItem(FOG_KEY) === 'on'; } catch (e) { /* no storage */ }
+    $('fogbtn').addEventListener('click', () => this.chooseFog(!this.fog));
+    this.chooseFog(this.fog);
     this.levelFor = 'solo'; // what the Normal / Hard page is choosing for: 'solo' or 'coop'
     this.setup = { coop: false, hard: false };
     $('solo').addEventListener('click', () => this.chooseLevel('solo'));
@@ -46,7 +52,7 @@ export class Menu {
     for (const level of ['easy', 'normal', 'hard']) {
       $(level).addEventListener('click', () => {
         if (this.levelFor === 'solo') on.onSolo(level);
-        else this.host({ coop: true, hard: level === 'hard', easy: level === 'easy', island: this.island });
+        else this.host({ coop: true, hard: level === 'hard', easy: level === 'easy', island: this.island, fog: this.fog });
       });
     }
     $('friend').addEventListener('click', () => this.page('friend'));
@@ -56,7 +62,7 @@ export class Menu {
     awake.addEventListener('click', () => { setAwake(!awakeWanted()); awakeLabel(); });
     $('showlog').addEventListener('click', () => this.showLog());
     $('clearlog').addEventListener('click', () => { matchLog.clear(); this.showLog(); });
-    $('hostgame').addEventListener('click', () => this.host({ coop: false, hard: false, island: this.island }));
+    $('hostgame').addEventListener('click', () => this.host({ coop: false, hard: false, island: this.island, fog: this.fog }));
     $('joingame').addEventListener('click', () => this.page('join'));
     $('join').addEventListener('click', () => this.join($('codein').value));
     $('codein').addEventListener('keydown', (e) => { if (e.key === 'Enter') this.join(e.target.value); });
@@ -67,6 +73,14 @@ export class Menu {
   }
 
   get isOpen() { return !this.el.hidden; }
+
+  /** Turns fog of war on or off for the next game. */
+  chooseFog(on) {
+    this.fog = !!on;
+    try { localStorage.setItem(FOG_KEY, this.fog ? 'on' : 'off'); } catch (e) { /* storage unavailable */ }
+    $('fogbtn').textContent = `Fog of war: ${this.fog ? 'on' : 'off'}`;
+    $('fognote').textContent = this.fog ? 'The island starts hidden: grow your border or send a scout to uncover it' : '';
+  }
 
   /** Picks the island kind for the next game and says what it is like. */
   chooseIsland(id) {

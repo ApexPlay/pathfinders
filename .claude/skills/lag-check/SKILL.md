@@ -6,10 +6,10 @@ description: Measure how long frames take in a busy town. Use before publishing 
 From the root of the checkout being measured, in the background, with nothing else heavy running:
 
 ```bash
-node --experimental-websocket .claude/skills/lag-check/perf.mjs [--layers]
+node --experimental-websocket .claude/skills/lag-check/perf.mjs [--layers] [--fog]
 ```
 
-It prints frame times at default zoom and zoomed out, still and panning. `--layers` also leaves one part out at a time, to find what is expensive.
+It prints frame times at default zoom and zoomed out, still and panning. `--layers` also leaves one part out at a time, to find what is expensive. `--fog` plays with fog of war on.
 
 Run it on `main` and on the change, and compare. 16.7 ms is 60 frames a second, 33 ms is 30. It is a headless desktop browser, not an iPad: trust the difference more than the number, and say so.
 

@@ -34,6 +34,7 @@ import { cropGrowth, announceSeasons } from './seasons.js';
 import { newEvents, updateEvents } from './events.js';
 import { placeEnemy, updateMilitary, heal, woundedNear, attack, reinforce, arrive, retire, returnToPost, DEFENDER_HP, ARCHER_HP, MILITIA } from './military.js';
 import { islandId } from './islands.js';
+import { setupFog, updateFog, uncovered, sendScout } from './fog.js';
 
 export const TICKS_PER_SECOND = 10;
 const CUT_OFF_TICKS = 300; // how long carriers leave a building alone after one could not get there
@@ -68,9 +69,9 @@ export class World {
   /**
    * Three ways to play: you against the computer (player 2); `versus`, two people (1 and 2)
    * and no computer; `coop`, two allies (1 and 3) against the computer (2).
-   * `hard` makes the computer stronger, `easy` weaker. `island` is the kind of land.
+   * `hard` makes the computer stronger, `easy` weaker. `island` is the kind of land. `fog` hides the island until it is explored (see fog.js).
    */
-  constructor(seed = 20261212, { versus = false, coop = false, hard = false, easy = false, island = 'green', width = coop && !versus ? COOP_SIZE : MAP_SIZE, height = width } = {}) {
+  constructor(seed = 20261212, { versus = false, coop = false, hard = false, easy = false, island = 'green', fog = false, width = coop && !versus ? COOP_SIZE : MAP_SIZE, height = width } = {}) {
     this.seed = seed >>> 0;
     this.versus = versus;       // two people, and no computer player
     this.coop = coop && !versus; // two people on one side, against the computer
@@ -179,6 +180,7 @@ export class World {
     this._syncPaths();
     for (const p of this.humans) this._ensureRiverBank(p); // outcrops and ponds can have cut a brook off
     this.finds = placeFinds(this); // last, so it never changes how the rest of the island came out
+    setupFog(this, fog);
   }
 
   /** Map generation changes terrain as it goes: makes what blocks walking match it again. */
@@ -351,6 +353,7 @@ export class World {
     for (const player of this.players) if (!this.out[player]) this._assignMounts(player);
     if (this.tick % 3 === 0) runDispatcher(this);
     this._updateSettlers();
+    updateFog(this);
     this._spawnCarriers();
     updateMilitary(this);
     if (this.tick % 20 === 0 && !this.result) this._checkPeacefulWin();
@@ -402,6 +405,8 @@ export class World {
       let err = '';
       if (this.out[player]) err = 'Your headquarters has fallen. You can only watch now.';
       else if (c.type === 'place') err = this.place(c.building, c.x, c.y, player);
+      else if (c.type === 'attack' && this.buildings[c.target] && !uncovered(this, player, this.buildings[c.target].cell)) err = 'You have not found that yet';
+      else if (c.type === 'scout') err = sendScout(this, player, c.x, c.y);
       else if (c.type === 'attack') err = attack(this, c.target, { soldier: c.soldiers ?? c.count, archer: c.archers }, player);
       else if (c.type === 'demolish') err = demolish(this, c.id, player);
       else if (c.type === 'reinforce') err = reinforce(this, c.id, player);
