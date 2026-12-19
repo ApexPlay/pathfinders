@@ -3,7 +3,7 @@
 // every order its tick, and the guest never runs past the last tick it has heard of.
 import { matchLog } from './log.js';
 
-export const ORDERS = ['place', 'attack', 'demolish', 'reinforce', 'storefilter', 'pause', 'star', 'upgrade', 'festival', 'gift', 'ping', 'emote']; // every order the game takes: tests/rules.test.js checks the list
+export const ORDERS = ['place', 'attack', 'demolish', 'reinforce', 'storefilter', 'pause', 'star', 'upgrade', 'festival', 'gift', 'ping', 'emote', 'scout']; // every order the game takes: tests/rules.test.js checks the list
 export const CHECK_EVERY = 100; // ticks between comparing the two games
 export const PROTOCOL = 7;      // bump when the messages change: two games on different protocols refuse to start
 export const SEND_EVERY = 4;    // ticks between the host's messages: public relays drop them if sent faster
