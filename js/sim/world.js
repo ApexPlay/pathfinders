@@ -1094,7 +1094,7 @@ export class World {
       if (s.retired) continue;
       if (s.isMoving()) {
         const cell = s.cell;
-        s.advance(this.wear, this.map.ford);
+        s.advance(this.wear, this.map.ford, hasTech(this, s.player, 'roads'));
         if (s.cell !== cell) this._tread(s.cell);
         if (s.isMoving()) continue;
       }

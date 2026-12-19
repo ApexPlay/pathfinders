@@ -84,12 +84,13 @@ export class Settler {
   }
 
   /** One tick of walking. Without `wear` it is plain ground all the way. */
-  advance(wear, ford) {
+  advance(wear, ford, paved = false) {
     if (!this.isMoving()) return;
     // only carriers are quicker on a path; the ground ahead sets the pace
     // (tower soldiers hurry out, so they can catch whoever is passing)
-    this.pace = this.state === S.INTERCEPT ? PACE[1]
-      : paceOf(this.mount)[wear && this.role === 'carrier' ? wear.level(this.toCell) : 0];
+    const level = wear && this.role === 'carrier' ? wear.level(this.toCell) : 0;
+    this.pace = this.state === S.INTERCEPT ? PACE[1] : paceOf(this.mount)[level];
+    if (paved && level > 0) this.pace += Math.round(this.pace * 0.25);
     if (ford && (ford[this.toCell] || ford[this.fromCell])) this.pace >>= 1; // wading
     this.progress += this.pace;
     if (this.progress < STEP_LENGTH) return;

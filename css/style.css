@@ -269,7 +269,8 @@ button.on { background: #3f7a3a; border-color: #7bd06f; }
   box-shadow: 0 4px 14px rgba(0, 0, 0, 0.35);
   pointer-events: auto;
 }
-#actions[hidden], #actions button[hidden], #result[hidden] { display: none; }
+#actions[hidden], #result[hidden] { display: none; }
+#actions button[hidden] { display: none !important; }
 #actions button {
   min-width: 112px; min-height: 40px; padding: 6px 14px; border-radius: 9px;
   border: 1px solid rgba(180, 194, 220, 0.35);

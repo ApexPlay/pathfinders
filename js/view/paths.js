@@ -4,6 +4,7 @@
 // only now and then; each frame just strokes them.
 import { rawToWorld as toWorld, fromView, viewSize } from './iso.js';
 import { hash01 } from './art.js';
+import { hasTech } from '../sim/research.js';
 
 // [colour, width] for shade 1 (barely trodden) to 4 (bare earth)
 const LOOK = [
@@ -11,6 +12,12 @@ const LOOK = [
   ['rgba(156,118,68,0.55)', 12],
   ['rgba(170,130,78,0.7)', 8],
   ['rgba(210,176,118,0.85)', 4.5],
+];
+const PAVED_LOOK = [
+  ['rgba(130,126,118,0.45)', 17],
+  ['rgba(126,128,132,0.72)', 13],
+  ['rgba(152,154,158,0.85)', 9],
+  ['rgba(186,184,176,0.9)', 4.5],
 ];
 // wear at which each look starts: the eye sees a path well before it speeds anyone up
 const SHOWS = [60, 140, 300, 600];
@@ -27,11 +34,12 @@ export class Paths {
 
   draw(ctx) {
     if (++this.age >= REFRESH) this._build();
+    const look = this.world.humans.some((p) => hasTech(this.world, p, 'roads')) ? PAVED_LOOK : LOOK;
     ctx.lineCap = 'round';
     ctx.lineJoin = 'round';
     this.outlines.forEach((path, k) => {
-      ctx.strokeStyle = LOOK[k][0];
-      ctx.lineWidth = LOOK[k][1];
+      ctx.strokeStyle = look[k][0];
+      ctx.lineWidth = look[k][1];
       ctx.stroke(path);
     });
   }
