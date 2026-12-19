@@ -53,6 +53,8 @@ const $ = (id) => document.getElementById(id);
 const foodNames = FOODS.map((g) => goodName(g).toLowerCase());
 const foodText = `food (${foodNames.slice(0, -1).join(', ')} or ${foodNames.at(-1)})`;
 const costText = (def) => Object.entries(def.cost).map(([g, n]) => `${n} ${goodName(g).toLowerCase()}`).join(', ');
+/** The same, tighter, for a button: '3 planks \u00b7 2 stone'. */
+const costShort = (cost) => Object.entries(cost).map(([g, n]) => `${n} ${goodName(g).toLowerCase()}`).join(' \u00b7 ');
 
 /** 'Autumn, rain' for the top bar. */
 function seasonLabel(w) {
@@ -459,7 +461,7 @@ export class Hud {
     const next = mineNow && b.constructed ? nextUpgrade(b) : null;
     $('upgradebtn').hidden = !next;
     if (next) {
-      $('upgradebtn').textContent = `Upgrade to level ${b.level + 1} (${costText({ cost: next })})`;
+      $('upgradebtn').textContent = `Upgrade to Lv ${b.level + 1} \u00b7 ${costShort(next)}`;
       $('upgradebtn').disabled = !!canUpgrade(w, b.id, me);
     }
     const groupUps = mineNow && UPGRADES[b.typeId]
@@ -483,8 +485,8 @@ export class Hud {
         }
       }
       $('upgradeallbtn').textContent = canAfford > 0 && canAfford < groupUps.length
-        ? `Upgrade ${canAfford}/${groupUps.length} ${b.name}s`
-        : `Upgrade all ${groupUps.length} (${costText({ cost: totalCost })})`;
+        ? `Upgrade ${canAfford} of ${groupUps.length}`
+        : `Upgrade all ${groupUps.length} \u00b7 ${costShort(totalCost)}`;
       $('upgradeallbtn').disabled = canAfford === 0;
     }
     // boats: fish from your finished shipyard, or sail archers against an enemy building
@@ -493,14 +495,14 @@ export class Hud {
     const fishing = mineNow && b.typeId === 'shipyard' && b.constructed;
     $('fishboat').hidden = !fishing;
     if (fishing) {
-      $('fishboat').textContent = `Send a boat fishing (${boats} ready, ${w.fleet.filter((f) => f.player === me).length} out)`;
+      $('fishboat').textContent = `Go fishing \u00b7 ${boats} ready${w.fleet.some((f) => f.player === me) ? `, ${w.fleet.filter((f) => f.player === me).length} out` : ''}`;
       $('fishboat').disabled = boats === 0;
     }
     const bySea = kind === 'attack' && yards;
     $('seasend').hidden = !bySea;
     if (bySea) {
       const crew = this.seaCrew();
-      $('seasend').textContent = crew ? `By sea: ${crew} boat${crew > 1 ? 's' : ''}, an archer in each` : 'By sea (needs a boat and an archer)';
+      $('seasend').textContent = crew ? `Sail \u00b7 ${crew} boat${crew > 1 ? 's' : ''}` : 'Sail (needs a boat + archer)';
       $('seasend').disabled = crew === 0;
     }
     const isHq = !!b && !w.result && b.player === me && b.id === w.hqIds[me];
@@ -655,7 +657,7 @@ export class Hud {
     const rows = [...kinds].map(([type, k]) => {
       const notes = [k.sites ? `${k.sites} being built` : '', k.waiting ? `<em>${k.waiting} waiting</em>` : ''].filter(Boolean).join(', ');
       const upBtn = k.upgradeable > 0
-        ? `<button type="button" class="kind-up" data-upgrade-type="${type}"${k.affordable ? '' : ' disabled'}>${k.upgradeable > 1 ? `Upgrade all (${k.upgradeable})` : 'Upgrade'}</button>`
+        ? `<button type="button" class="kind-up" data-upgrade-type="${type}"${k.affordable ? '' : ' disabled'}>${k.upgradeable > 1 ? `Upgrade all ${k.upgradeable}` : 'Upgrade'}</button>`
         : '';
       return `<div class="kind-row"><button type="button" class="kind-jump" data-type="${type}"><b>${k.name} \u00d7${k.total}</b><span>${notes || 'all well'}</span></button>${upBtn}</div>`;
     }).join('');

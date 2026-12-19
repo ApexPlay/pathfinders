@@ -111,8 +111,8 @@ export class Menu {
     this.canContinue = canContinue;
     this.hard = hard;
     $('continue').hidden = !canContinue;
-    $('continue').textContent = `Continue your town${hard ? ' (Hard)' : easy ? ' (Easy)' : ''}`;
-    $('solo').textContent = canContinue ? 'New town against the computer' : 'Play against the computer';
+    $('continue').textContent = `Continue${hard ? ' (Hard)' : easy ? ' (Easy)' : ''}`;
+    $('solo').textContent = canContinue ? 'New solo game' : 'Play solo';
     $('notice').textContent = notice;
     this.page('home');
   }
