@@ -482,7 +482,7 @@ export class Hud {
       $('upgradebtn').title = `Upgrade to level ${b.level + 1} (${costText({ cost: next })})`;
       $('upgradebtn').disabled = !!canUpgrade(w, b.id, me);
     }
-    const groupUps = mineNow && UPGRADES[b.typeId]
+    const groupUps = mineNow && UPGRADES[b.typeId] && b.typeId !== 'library'
       ? w.buildings.filter((x) => x.player === me && x.typeId === b.typeId && x.constructed && !x.demolished && !x.razed && nextUpgrade(x) !== null)
         .sort((x, y) => x.level - y.level || x.id - y.id)
       : [];
@@ -682,7 +682,7 @@ export class Hud {
     }
     const rows = [...kinds].map(([type, k]) => {
       const notes = [k.sites ? `${k.sites} being built` : '', k.waiting ? `<em>${k.waiting} waiting</em>` : ''].filter(Boolean).join(', ');
-      const upBtn = k.upgradeable > 0
+      const upBtn = k.upgradeable > 0 && !(type === 'library' && k.upgradeable > 1)
         ? `<button type="button" class="kind-up" data-upgrade-type="${type}"${k.affordable ? '' : ' disabled'}>${k.upgradeable > 1 ? `Upgrade all ${k.upgradeable}` : 'Upgrade'}</button>`
         : '';
       return `<div class="kind-row"><button type="button" class="kind-jump" data-type="${type}"><b>${k.name} \u00d7${k.total}</b><span>${notes || 'all well'}</span></button>${upBtn}</div>`;
