@@ -8,6 +8,7 @@ import { matchLog } from '../net/log.js';
 import { awakeSupported, awakeWanted, setAwake } from './awake.js';
 import { buildTownPage } from './town.js';
 import { ISLANDS, ISLAND_IDS, islandId } from '../sim/islands.js';
+import { lookOf } from '../view/islandlook.js';
 
 const ISLAND_KEY = 'settlers-island';
 const FOG_KEY = 'settlers-fog';
@@ -38,7 +39,18 @@ export class Menu {
     // the kind of island the next game is played on, kept between visits
     this.island = 'green';
     try { this.island = islandId(localStorage.getItem(ISLAND_KEY)); } catch (e) { /* no storage */ }
-    $('islandbtn').addEventListener('click', () => this.chooseIsland(ISLAND_IDS[(ISLAND_IDS.indexOf(this.island) + 1) % ISLAND_IDS.length]));
+    for (const id of ISLAND_IDS) { // one chip for each kind of island, with a dot of its colour
+      const chip = document.createElement('button');
+      chip.type = 'button';
+      chip.className = 'chip';
+      chip.dataset.island = id;
+      chip.setAttribute('role', 'radio');
+      const dot = document.createElement('i');
+      dot.style.background = `rgb(${lookOf(id).lush.map((v) => Math.round(v * 255)).join(',')})`;
+      chip.append(dot, ISLANDS[id].name.replace('Island chain', 'Chain'));
+      chip.addEventListener('click', () => this.chooseIsland(id));
+      $('islands').append(chip);
+    }
     this.chooseIsland(this.island);
     // fog of war, kept between visits too
     this.fog = false;
@@ -78,15 +90,15 @@ export class Menu {
   chooseFog(on) {
     this.fog = !!on;
     try { localStorage.setItem(FOG_KEY, this.fog ? 'on' : 'off'); } catch (e) { /* storage unavailable */ }
-    $('fogbtn').textContent = `Fog of war: ${this.fog ? 'on' : 'off'}`;
-    $('fognote').textContent = this.fog ? 'The island starts hidden: grow your border or send a scout to uncover it' : '';
+    $('fogbtn').setAttribute('aria-checked', String(this.fog));
+    $('fognote').textContent = this.fog ? 'The island starts hidden: grow your border, send a scout or sail a boat to uncover it' : 'Off: you see the whole island from the start';
   }
 
   /** Picks the island kind for the next game and says what it is like. */
   chooseIsland(id) {
     this.island = islandId(id);
     try { localStorage.setItem(ISLAND_KEY, this.island); } catch (e) { /* storage unavailable */ }
-    $('islandbtn').textContent = `Island: ${ISLANDS[this.island].name}`;
+    for (const chip of $('islands').children) chip.setAttribute('aria-checked', String(chip.dataset.island === this.island));
     $('islandnote').textContent = ISLANDS[this.island].blurb;
   }
 

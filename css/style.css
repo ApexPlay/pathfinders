@@ -271,6 +271,21 @@ button.on { background: #3f7a3a; border-color: #7bd06f; }
   -webkit-user-select: text; user-select: text;
 }
 #start button.quiet { background: transparent; }
+/* the start screen: play buttons first, then what the next game will be like, then the small things */
+#start .setup { display: flex; flex-direction: column; gap: 8px; padding: 12px; border: 1px solid #36425c; border-radius: 12px; background: rgba(255, 255, 255, 0.035); text-align: left; }
+#start .setup h2 { margin: 0; font-size: 12px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: #9fb0cc; }
+#start .chips { display: flex; flex-wrap: wrap; gap: 6px; }
+#start .chip { flex: 1 1 auto; min-width: 0; display: inline-flex; align-items: center; justify-content: center; gap: 6px; padding: 7px 10px; border-radius: 999px; font-size: 14px; }
+#start .chip i { width: 12px; height: 12px; flex: none; border-radius: 50%; border: 1px solid rgba(255, 255, 255, 0.55); }
+#start .chip[aria-checked="true"] { background: #3b4c78; border-color: #ffe9a8; color: #fff; font-weight: 600; }
+#start .toggle { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 8px 12px; }
+#start .toggle i { position: relative; flex: none; width: 40px; height: 22px; border-radius: 11px; background: #3a4560; transition: background 0.15s; }
+#start .toggle i::after { content: ""; position: absolute; top: 2px; left: 2px; width: 18px; height: 18px; border-radius: 50%; background: #cdd7ea; transition: transform 0.15s; }
+#start .toggle[aria-checked="true"] i { background: #3a7a46; }
+#start .toggle[aria-checked="true"] i::after { transform: translateX(18px); background: #fff; }
+#start .more { display: flex; flex-wrap: wrap; gap: 6px; }
+#start .more button { flex: 1 1 40%; font-size: 14px; padding: 8px 10px; }
+#start .more button[hidden] { display: none; }
 #start p.small { font-size: 13px; color: #b9c4d8; }
 #start textarea { width: 100%; box-sizing: border-box; font: 11px/1.35 ui-monospace, Menlo, monospace; background: #0e1424; color: #cdd7ea; border: 1px solid #3a4560; border-radius: 8px; padding: 8px; resize: none; }
 
