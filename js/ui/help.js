@@ -129,7 +129,7 @@ export class Help {
     html += '<section><h3>Basics &amp; shortcuts</h3><ul>'
       + '<li><b>Roads &amp; carriers</b> are automatic — place buildings with an open front doorway tile.</li>'
       + '<li><b>Gatherers</b> (Woodcutter, Stonecutter, Hunter, Fisher) need resources inside their radius ring.</li>'
-      + '<li><b>Borders</b> expand when you build a Barracks, Guard Tower, or Watchtower.</li>'
+      + '<li><b>Borders</b> expand when a <b>Guard Tower</b> is built and manned by a soldier (Barracks train soldiers; Watchtowers shoot intruders without claiming land).</li>'
       + '<li><b>Keys</b>: <code>WASD</code>/Arrows pan · <code>Q</code>/<code>E</code> rotate · <code>+</code>/<code>-</code> zoom · <code>Space</code> pause · <code>1</code>–<code>3</code> speed · <code>H</code> HQ · <code>N</code> next waiting · <code>X</code> demolish · <code>?</code> help</li>'
       + '</ul></section>';
 
