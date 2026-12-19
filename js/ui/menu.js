@@ -18,6 +18,7 @@ const BAD_CODE = `A code is ${CODE_LENGTH} letters and numbers. Check it and try
 const WHY = {
   none: "No game found with that code. Check it, and that your friend's game is still open.",
   version: 'You two have different versions of the game. Both reload the page, then start again.',
+  full: 'That game already has all its players.',
   network: 'Could not reach the relay that carries the game. Check your internet connection and try again.',
 };
 
@@ -72,11 +73,16 @@ export class Menu {
     this.party = { seats: ['computer', 'computer', 'empty'], mode: 'ffa', level: 'normal' };
     $('party').addEventListener('click', () => { this.page('party'); this.drawParty(); });
     for (const b of this.el.querySelectorAll('[data-seat]')) {
-      b.addEventListener('click', () => { const s = this.party.seats; const k = Number(b.dataset.seat); s[k] = s[k] === 'computer' ? 'empty' : 'computer'; this.drawParty(); });
+      b.addEventListener('click', () => { const s = this.party.seats; const k = Number(b.dataset.seat); s[k] = { computer: 'friend', friend: 'empty', empty: 'computer' }[s[k]]; this.drawParty(); });
     }
     $('partymode').addEventListener('click', () => { this.party.mode = this.party.mode === 'ffa' ? 'teams' : 'ffa'; this.drawParty(); });
     for (const b of $('partylevel').children) b.addEventListener('click', () => { this.party.level = b.dataset.level; this.drawParty(); });
-    $('startparty').addEventListener('click', () => on.onParty?.(this.partyConfig()));
+    $('startparty').addEventListener('click', () => {
+      const config = this.partyConfig();
+      if (config.friends > 0) this.host(null, config);
+      else on.onParty?.(config);
+    });
+    $('lobbystart').addEventListener('click', () => this.startParty());
     const awake = $('awake'); // only where the browser can keep the screen on
     const awakeLabel = () => { awake.textContent = `Keep screen on: ${awakeWanted() ? 'on' : 'off'}`; };
     if (awakeSupported()) { awake.hidden = false; awakeLabel(); }
@@ -100,13 +106,13 @@ export class Menu {
     const taken = this.party.seats.filter((s) => s !== 'empty');
     const seats = ['human', ...taken.map((s) => (s === 'friend' ? 'human' : 'ai'))];
     const teams = this.party.mode === 'teams' && seats.length === 4 ? [1, 1, 2, 2] : seats.map((_, i) => i + 1);
-    return { seats, teams, level: this.party.level };
+    return { seats, teams, level: this.party.level, friends: taken.filter((s) => s === 'friend').length };
   }
 
   drawParty() {
     const p = this.party;
     const taken = p.seats.filter((s) => s !== 'empty').length;
-    p.seats.forEach((s, k) => { $(`seat${k}`).textContent = `Town ${k + 2}: ${s === 'empty' ? 'none' : 'Computer'}`; });
+    p.seats.forEach((s, k) => { $(`seat${k}`).textContent = `Town ${k + 2}: ${s === 'empty' ? 'none' : s === 'friend' ? 'Friend' : 'Computer'}`; });
     const teamsOk = taken === 3;
     if (!teamsOk) p.mode = 'ffa';
     $('partymode').textContent = p.mode === 'ffa' ? 'Every town for itself' : 'Two teams of two';
@@ -200,27 +206,70 @@ export class Menu {
         this.making = null; // connected: it is no longer ours to cancel
         this.on.onConnected(link, isHost, this.setup);
       },
-      onMessage: (msg) => this.on.onMessage(msg),
+      onMessage: (msg, seat) => this.on.onMessage(msg, seat),
       onClose: () => this.on.onClose(),
       onFail: (why) => { if (mine === this.attempt) this.status(WHY[why] || WHY.network); },
     };
   }
 
-  async host(setup) {
+  /** The handlers for a party's host: it takes several friends, and plays once it says so (or the last one has come). */
+  partyHandlers(config) {
+    const mine = this.attempt;
+    const lobby = this.lobby;
+    const free = () => config.seats.map((k, i) => [k, i + 1]).filter(([k, seat]) => seat > 1 && k === 'human').map(([, seat]) => seat).filter((seat) => !lobby.joined.has(seat));
+    return {
+      maxGuests: config.friends,
+      onJoin: () => {
+        if (mine !== this.attempt || lobby.started) return 0;
+        const seat = free()[0] || 0;
+        if (seat) lobby.joined.add(seat);
+        return seat;
+      },
+      onGuest: () => { this.drawLobby(); if (!free().length) this.startParty(); },
+      onGuestLeft: (seat) => {
+        if (lobby.started) this.on.onGuestLeft?.(seat);
+        else { lobby.joined.delete(seat); this.drawLobby(); }
+      },
+      onOpen: () => {}, // the connection exists from the first friend, but the game starts later
+      onMessage: (msg, seat) => this.on.onMessage(msg, seat),
+      onClose: () => this.on.onClose(),
+      onFail: (why) => { if (mine === this.attempt) this.status(WHY[why] || WHY.network); },
+    };
+  }
+
+  drawLobby() {
+    const l = this.lobby;
+    if (!l) return;
+    this.status(`Friends joined: ${l.joined.size} of ${l.config.friends}`);
+    $('lobby').textContent = l.joined.size ? 'Anyone who is not here yet will be played by the computer if you start now.' : '';
+    $('lobbystart').hidden = l.joined.size === 0 || l.started;
+  }
+
+  startParty() {
+    const l = this.lobby;
+    if (!l || l.started || !this.making || l.joined.size === 0) return;
+    l.started = true;
+    this.on.onPartyStart?.(this.making.link, l.config, [...l.joined]);
+  }
+
+  async host(setup, party = null) {
     this.cancel();
-    this.setup = setup;
+    this.setup = setup || { party };
+    this.lobby = party ? { config: party, joined: new Set(), started: false } : null;
     this.page('host');
     $('code').value = '';
     $('invite').value = '';
+    $('lobby').textContent = '';
+    $('lobbystart').hidden = true;
     this.status('Making your code…');
     const mine = this.attempt;
     try {
-      const made = await host(rulesId(SAVE_VERSION, BUILDINGS, GOODS), this.handlers(true));
+      const made = await host(rulesId(SAVE_VERSION, BUILDINGS, GOODS), party ? this.partyHandlers(party) : this.handlers(true));
       if (mine !== this.attempt) { made.link.close(); return; }
       this.making = made;
       $('code').value = made.code;
       $('invite').value = `${location.origin}${location.pathname}#join=${made.code}`;
-      this.status('Waiting for your friend…');
+      this.status(party ? `Friends joined: 0 of ${party.friends}` : 'Waiting for your friend…');
     } catch (e) {
       this.status('This browser cannot start a two player game.');
     }

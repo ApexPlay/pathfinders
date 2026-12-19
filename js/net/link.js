@@ -62,16 +62,23 @@ async function meetingPlace(code) {
 }
 
 /**
- * One end of the connection. Handlers: onOpen(link), onMessage(msg), onClose() once
- * connected, and onFail(why) if it never gets that far: 'none', 'version' or 'network'.
+ * One end of the connection. Handlers: onOpen(link), onMessage(msg), onClose() once connected,
+ * and onFail(why) if it never gets that far: 'none', 'version', 'full' or 'network'.
+ *
+ * The host can take several guests (`maxGuests`). It asks `onJoin(id)` for each one, which says which
+ * seat they get (0 for none); then `onGuest(link, seat)` tells it they are in, `onMessage(msg, seat)` brings
+ * what they say and `onGuestLeft(seat)` says one has gone. `link.send(msg)` goes to every guest, and
+ * `link.send(msg, seat)` to one. Without `onGuestLeft`, the connection ends when the one guest goes.
  */
-async function end(isHost, version, code, { onOpen, onMessage, onClose, onFail }) {
+async function end(isHost, version, code, handlers) {
+  const { onOpen, onMessage, onClose, onFail, maxGuests = 1, onJoin = () => 2, onGuest, onGuestLeft } = handlers;
   const place = await meetingPlace(code);
   const inbox = isHost ? place.hostTopic : place.guestTopic;
   const outbox = isHost ? place.guestTopic : place.hostTopic;
   const me = newCode(); // so that a second try is not taken for the first
-  let them = '';
-  let relay = null; // the one both are on, once met
+  let them = '';    // the guest's side: the host
+  let relay = null; // ... and the relay both are on, once met
+  const guests = new Map(); // the host's side: guest id -> { seat, socket, heard }
   let over = false;
   let heard = 0;
   let beat = 0;
@@ -85,56 +92,106 @@ async function end(isHost, version, code, { onOpen, onMessage, onClose, onFail }
     sending = sending.then(async () => socket.publish(outbox, await place.lock(note))).catch(() => {});
   };
   const link = {
-    send(msg) { if (relay && !over) post(relay, { k: 'data', from: me, m: msg }); },
+    seat: 0, // a guest's seat, once welcomed
+    send(msg, seat = 0) {
+      if (over) return;
+      if (!isHost) { if (relay) post(relay, { k: 'data', from: me, m: msg }); return; }
+      if (seat) {
+        for (const [id, g] of guests) if (g.seat === seat) post(g.socket, { k: 'data', from: me, to: id, m: msg });
+        return;
+      }
+      for (const socket of new Set([...guests.values()].map((g) => g.socket))) post(socket, { k: 'data', from: me, m: msg });
+    },
     close() {
       if (over) return;
       over = true;
       clearInterval(beat);
       clearTimeout(wait);
       // ready made, so that it leaves even while the page is closing
-      if (relay && goodbye) relay.publish(outbox, goodbye);
+      if (goodbye) for (const socket of isHost ? new Set([...guests.values()].map((g) => g.socket)) : relay ? [relay] : []) socket.publish(outbox, goodbye);
       for (const socket of sockets) socket.close();
     },
   };
   const finish = (why) => {
     if (over) return;
     link.close();
-    if (them) onClose();
+    if (them || guests.size || (isHost && handlers.opened)) onClose();
     else onFail(why);
   };
 
-  const meet = (socket, who) => {
+  const heartbeat = () => {
+    place.lock({ k: 'bye', from: me }).then((message) => { goodbye = message; });
+    heard = performance.now();
+    beat = setInterval(() => {
+      if (isHost) {
+        for (const socket of new Set([...guests.values()].map((g) => g.socket))) post(socket, { k: 'beat', from: me });
+        for (const [id, g] of guests) if (performance.now() - g.heard > SILENT_MS) drop(id);
+      } else {
+        post(relay, { k: 'beat', from: me });
+        if (performance.now() - heard > SILENT_MS) finish('network');
+      }
+    }, BEAT_MS);
+  };
+
+  /** The host loses a guest. */
+  const drop = (id) => {
+    const g = guests.get(id);
+    if (!g) return;
+    guests.delete(id);
+    if (onGuestLeft) onGuestLeft(g.seat);
+    else finish('network');
+  };
+
+  const meet = (socket, who, seat) => {
     them = who;
     relay = socket;
+    link.seat = seat || 0;
     clearTimeout(wait);
     for (const other of sockets) {
       if (other !== socket) { other.close(); sockets.delete(other); }
     }
-    place.lock({ k: 'bye', from: me }).then((message) => { goodbye = message; });
-    heard = performance.now();
-    beat = setInterval(() => {
-      post(relay, { k: 'beat', from: me });
-      if (performance.now() - heard > SILENT_MS) finish('network');
-    }, BEAT_MS);
+    heartbeat();
     onOpen(link);
   };
 
   const receive = (socket, note) => {
     if (over) return;
+    if (isHost) {
+      if (note.k === 'hello') {
+        let g = guests.get(note.from);
+        if (!g) {
+          if (note.v !== version) { post(socket, { k: 'no', to: note.from, why: 'version' }); return; }
+          const seat = guests.size >= maxGuests ? 0 : onJoin(note.from);
+          if (!seat) { post(socket, { k: 'no', to: note.from, why: 'full' }); return; }
+          g = { seat, socket, heard: performance.now() };
+          guests.set(note.from, g);
+          if (guests.size === 1 && !beat) heartbeat();
+          post(socket, { k: 'welcome', from: me, to: note.from, seat });
+          if (!handlers.opened) { handlers.opened = true; onOpen(link); }
+          if (onGuest) onGuest(link, seat);
+        } else {
+          g.socket = socket;
+          post(socket, { k: 'welcome', from: me, to: note.from, seat: g.seat });
+        }
+        return;
+      }
+      const g = guests.get(note.from);
+      if (!g) return;
+      g.heard = performance.now();
+      if (note.k === 'data') onMessage(note.m, g.seat);
+      else if (note.k === 'bye') drop(note.from);
+      return;
+    }
     if (!them) {
-      if (isHost && note.k === 'hello') {
-        if (note.v !== version) { post(socket, { k: 'no', to: note.from, why: 'version' }); return; }
-        post(socket, { k: 'welcome', from: me, to: note.from });
-        meet(socket, note.from);
-      } else if (!isHost && note.to === me) {
-        if (note.k === 'welcome') meet(socket, note.from);
+      if (note.to === me) {
+        if (note.k === 'welcome') meet(socket, note.from, note.seat);
         else if (note.k === 'no') finish(note.why);
       }
       return;
     }
     if (note.from !== them) return;
     heard = performance.now();
-    if (note.k === 'data') onMessage(note.m);
+    if (note.k === 'data') { if (!note.to || note.to === me) onMessage(note.m); }
     else if (note.k === 'bye') finish('network');
   };
 
@@ -152,7 +209,10 @@ async function end(isHost, version, code, { onOpen, onMessage, onClose, onFail }
       },
       onDown() {
         sockets.delete(socket);
-        if (socket === relay || sockets.size === 0) finish('network');
+        if (isHost) {
+          for (const [id, g] of guests) if (g.socket === socket) drop(id);
+          if (sockets.size === 0) finish('network');
+        } else if (socket === relay || sockets.size === 0) finish('network');
       },
     });
     sockets.add(socket);

@@ -163,27 +163,44 @@ const menu = new Menu({
     link.send({ k: 'start', seed, coop: setup.coop, hard: setup.hard, easy: setup.easy, island: setup.island, fog: setup.fog });
     startMatch(seed, 1, setup);
   },
-  onMessage(msg) {
+  onPartyStart(l, config, joined) {
+    link = l;
+    matchLog.add(`party started with ${joined.length} friend${joined.length > 1 ? 's' : ''}`);
+    // a friend who has not come is played by the computer
+    const seats = config.seats.map((k, i) => (i > 0 && k === 'human' && !joined.includes(i + 1) ? 'ai' : k));
+    const seed = randomSeed();
+    const rest = { hard: config.level === 'hard', easy: config.level === 'easy', island: menu.island, fog: menu.fog, party: { seats, teams: config.teams } };
+    for (const seat of joined) link.send({ k: 'start', seed, seat, ...rest }, seat);
+    startMatch(seed, 1, rest);
+  },
+  onGuestLeft(seat) {
+    if (!match) return;
+    match.guestLeft(seat);
+    hud.showMessage(`${world.humans.includes(seat) ? 'Player ' + seat : 'A player'} left the game. Their town stays as it was.`);
+  },
+  onMessage(msg, seat) {
     heard = performance.now();
-    if (msg.k === 'start' && !match) startMatch(msg.seed, msg.coop ? 3 : 2, { coop: !!msg.coop, hard: !!msg.hard, easy: !!msg.easy, island: msg.island, fog: !!msg.fog });
-    else if (match) match.receive(msg);
+    if (msg.k === 'start' && !match) startMatch(msg.seed, msg.party ? msg.seat : msg.coop ? 3 : 2, { coop: !!msg.coop, hard: !!msg.hard, easy: !!msg.easy, island: msg.island, fog: !!msg.fog, party: msg.party || null });
+    else if (match) match.receive(msg, seat);
   },
   onClose() { matchLog.add('the connection closed'); endMatch('The connection to your friend was lost.'); },
 });
 
 const COLOR = { 1: 'red', 2: 'blue', 3: 'green', 4: 'gold' };
 
-function startMatch(seed, me, { coop = false, hard = false, easy = false, island = 'green', fog = false } = {}) {
+function startMatch(seed, me, { coop = false, hard = false, easy = false, island = 'green', fog = false, party = null } = {}) {
   save(); // keep the town you were playing against the computer
-  const w = new World(seed, { versus: !coop, coop, hard, easy, island, fog });
+  const w = new World(seed, party ? { hard, easy, island, fog, party } : { versus: !coop, coop, hard, easy, island, fog });
   w.viewer = me;
-  matchLog.add(coop ? `together against the computer (${hard ? 'hard' : easy ? 'easy' : 'normal'})` : 'against each other');
-  match = new Match(w, me, (msg) => link.send(msg));
+  matchLog.add(party ? `party of ${party.seats.length}, seat ${me}` : coop ? `together against the computer (${hard ? 'hard' : easy ? 'easy' : 'normal'})` : 'against each other');
+  match = new Match(w, me, (msg, seat) => link.send(msg, seat));
   heard = performance.now();
   hud.setMatch(true);
   start(w);
   menu.close();
-  hud.showMessage(coop
+  hud.showMessage(party
+    ? `You are ${COLOR[me]}${w.allyOf(me) ? `, with the ${COLOR[w.allyOf(me)]} town` : ''}. Capture the ${w.players.filter((p) => w.foes(me, p)).map((p) => COLOR[p]).join(' and ')} to win.`
+    : coop
     ? `You are ${COLOR[me]}, your friend is ${COLOR[w.allyOf(me)]}. Together, capture the blue stronghold to win.`
     : `You are ${COLOR[me]}. Capture your friend's headquarters to win.`);
 }

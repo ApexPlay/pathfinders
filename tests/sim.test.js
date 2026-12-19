@@ -3447,6 +3447,43 @@ section('Parties of up to four towns');
   check(old && old.enemies.size === 1 && old.aiPlayers.join() === '2' && old.winner === 0, 'a snapshot from before parties opens with one computer player');
   for (let i = 0; i < 100; i++) old.step();
   check(true, 'and plays on');
+  // one host and two guests in a party, over wires that deliver late
+  {
+    const opts = { party: { seats: ['human', 'human', 'human', 'ai'], teams: [1, 2, 3, 4] } };
+    const toGuest = { 2: [], 3: [] };
+    const toHost = [];
+    const h = new Match(new Real(5, opts), 1, (m, seat) => { for (const g of seat ? [seat] : [2, 3]) toGuest[g].push(JSON.stringify(m)); });
+    const g2 = new Match(new Real(5, opts), 2, (m) => toHost.push([2, JSON.stringify(m)]));
+    const g3 = new Match(new Real(5, opts), 3, (m) => toHost.push([3, JSON.stringify(m)]));
+    g2.world.viewer = 2; g3.world.viewer = 3;
+    const guests = [[2, g2], [3, g3]];
+    const spot = (w, player) => {
+      const hq = w.hq(player);
+      for (let r = 3; r < 8; r++) for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) if (!w.canPlace('woodcutter', hq.x + dx, hq.y + dy, player)) return [hq.x + dx, hq.y + dy];
+      return null;
+    };
+    const pump = (n) => {
+      for (let i = 0; i < n; i++) {
+        h.step(); h.flush();
+        if (i % 5 === 0) {
+          for (const [seat, g] of guests) { g.report(); for (const m of toGuest[seat].splice(0)) g.receive(JSON.parse(m)); }
+          for (const [seat, m] of toHost.splice(0)) h.receive(JSON.parse(m), seat);
+        }
+        for (const [, g] of guests) while (g.step());
+      }
+    };
+    for (const [seat, m] of [[1, h], [2, g2], [3, g3]]) { const at = spot(h.world, seat); m.order({ type: 'place', building: 'woodcutter', x: at[0], y: at[1] }); }
+    pump(2500);
+    const built = (w, p) => w.buildings.some((b) => b.player === p && b.typeId === 'woodcutter' && b.constructed);
+    check([1, 2, 3].every((p) => built(h.world, p)), 'in a party of three people, each builds on their own land');
+    check([g2, g3].every((g) => [1, 2, 3].every((p) => built(g.world, p))), 'and every guest sees all three');
+    check(!g2.broken && !g3.broken && checksum(g2.world) !== undefined && h.world.tick - Math.min(g2.world.tick, g3.world.tick) < 12, 'all three games stay in step');
+    // one guest goes quiet: the host stops waiting for them
+    for (let i = 0; i < 400; i++) { h.step(); h.flush(); for (const [seat, g] of [[2, g2]]) { g.report(); for (const m of toGuest[seat].splice(0)) g.receive(JSON.parse(m)); while (g.step()); } for (const [seat, m] of toHost.splice(0)) if (seat === 2) h.receive(JSON.parse(m), seat); }
+    check(h.waiting, 'the host waits for the slowest guest');
+    h.guestLeft(3);
+    check(!h.waiting && h.present.join() === '2', 'and carries on once that guest has left');
+  }
   const { townName, didWin } = await import('../js/ui/names.js');
   const { summary } = await import('../js/ui/endscreen.js');
   check(townName(c, 1, 1) === 'You' && townName(c, 3, 1) === 'Computer 3' && townName(teams, 2, 1) === 'Player 2', 'towns are called You, Player n or Computer n');
