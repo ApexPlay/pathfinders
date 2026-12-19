@@ -291,7 +291,7 @@ button.on { background: #3f7a3a; border-color: #7bd06f; }
 #start .toggle[aria-checked="true"] i { background: #3a7a46; }
 #start .toggle[aria-checked="true"] i::after { transform: translateX(18px); background: #fff; }
 #start .more { display: flex; flex-wrap: wrap; gap: 6px; }
-#start .more button { flex: 1 1 40%; font-size: 14px; padding: 8px 10px; }
+#start .more button { flex: 1 1 28%; font-size: 13px; padding: 8px 6px; }
 #start .more button[hidden] { display: none; }
 #start p.small { font-size: 13px; color: #b9c4d8; }
 #start textarea { width: 100%; box-sizing: border-box; font: 11px/1.35 ui-monospace, Menlo, monospace; background: #0e1424; color: #cdd7ea; border: 1px solid #3a4560; border-radius: 8px; padding: 8px; resize: none; }
