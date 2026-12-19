@@ -990,14 +990,16 @@ export class Hud {
       if (up.radius) gains.push(`reaches ${up.radius} tiles further`);
       if (up.range) gains.push(`shoots ${up.range} tiles further`);
       if (up.capacity) gains.push(`holds ${up.capacity} more`);
+      if (up.win) gains.push('raises it closer to victory');
       const gain = gains.join(' and ');
       lines.push(b.level ? `Upgraded to level ${b.level} of ${up.costs.length}` : `Can be upgraded ${up.costs.length} times: each level ${gain}.`);
     }
     if (b.player === this.me && b.constructed && b.def.worker && festivalLeft(this.world, this.me) > 0) {
       lines.push('Festival boost: +20% work speed');
     }
-    if (b.kind === 'monument' && b.constructed) lines.push('Your Monument is finished.');
-    if (b.kind === 'monument' && !b.constructed && b.player === this.me) lines.push('Finish it to win the game peacefully. So does a town of 200 settlers.');
+    if (b.kind === 'monument' && b.constructed && b.level >= 2) lines.push('Your Monument is finished.');
+    else if (b.kind === 'monument' && b.constructed && b.player === this.me) lines.push('Upgrade it to level 2 to win the game peacefully. So does a town of 200 settlers.');
+    else if (b.kind === 'monument' && !b.constructed && b.player === this.me) lines.push('Build it and upgrade it to level 2 to win the game peacefully. So does a town of 200 settlers.');
     if (b.starred && b.player === this.me) lines.push('Marked as a priority: it gets materials, workers and tools first.');
     return lines.join('\n');
   }

@@ -237,15 +237,15 @@ export const BUILDINGS = {
     name: 'Shipyard', kind: 'convert', cost: { plank: 5, stone: 2 }, worker: 'shipwright',
     onShore: true, input: { plank: 4 }, output: 'boat', workTicks: 160, hqLimit: 4,
   },
-  // Peaceful win: whoever finishes one has won the game. Costly, and slow to raise.
   // Research. A scholar turns time into research points, which pay for the TECHS below.
   library: {
     name: 'Library', kind: 'convert', cost: { plank: 5, stone: 3 }, worker: 'scholar',
     effect: 'research', workTicks: 250,
     recipes: [{ input: {}, effect: 'research' }],
   },
+  // Peaceful win: build the Monument base, then upgrade it to level 2 to win the game.
   monument: {
-    name: 'Monument', kind: 'monument', cost: { plank: 40, stone: 40, iron: 10, copper_ingot: 6, gold: 6 }, buildTicks: 1800,
+    name: 'Monument', kind: 'monument', cost: { plank: 30, stone: 30, copper_ingot: 4 }, buildTicks: 1200, minSettlers: 120,
   },
   // The enemy's base. Not buildable; the game places it on the far side of the island.
   stronghold: { name: 'Enemy Stronghold', kind: 'storage', placeable: false, cost: {}, territory: 9 },
@@ -274,6 +274,7 @@ export const UPGRADES = {
   storage: { costs: [{ plank: 5, stone: 3 }, { plank: 8, stone: 6 }], capacity: 15 },
   guard_tower: { costs: [{ plank: 4, stone: 5 }, { plank: 6, stone: 8, iron: 2 }], capacity: 1 },
   watchtower: { costs: [{ plank: 5, stone: 5 }, { plank: 8, stone: 8, iron: 2 }], range: 2 },
+  monument: { costs: [{ plank: 30, stone: 35, iron: 10, copper_ingot: 6 }, { stone: 45, iron: 15, copper_ingot: 10, gold: 12 }], win: true },
 };
 
 // The research tree. Each step costs research points (one per finished spell of a scholar's work at a
