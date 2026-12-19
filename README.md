@@ -95,11 +95,11 @@ maps, text and interface. Never use or trace assets from the original games.
   long as you have a Horse Stable. The enemy builds them too.
 - **Boats:** a **Shipyard** goes on the coast of the open sea (reach it with a
   guard tower first) and turns 4 planks into a boat, up to 4 waiting at the
-  headquarters. Select the yard and press *Send a boat fishing*: the boat sails
+  headquarters. Select the yard and press *Go fishing*: the boat sails
   out to a shoal far from shore, fishes, and brings 3 fish back to the yard again
   and again (up to 6 boats fishing at once; the fish are carried to the
   headquarters like any other). To attack from the water, select an enemy
-  building on the coast and press *By sea*: each boat (up to 4) takes one archer
+  building on the coast and press *Sail*: each boat (up to 4) takes one archer
   and sails to within bowshot, shooting as an archer on land does. Archers can wreck
   a plain building from the water but cannot take a tower or headquarters, so
   soldiers still have to. The boats and surviving archers sail home; a boat whose
@@ -186,8 +186,8 @@ The start screen (also under **Menu**) has three ways to play: against the
 computer alone, against a friend, or with a friend against the computer. With a
 friend, you each use your own device:
 
-1. One of you picks **Play with a friend**, then **Start a game against each
-   other** or **Start a game together against the computer** (and Normal or
+1. One of you picks **Play with a friend**, then **Play versus** (you fight each
+   other) or **Play co-op** (you team up against the computer) (and Normal or
    Hard), and gives the other the 8 character code (or copies the link, which
    fills it in).
 2. The friend picks **I have a code** and types it. Whoever started the game
