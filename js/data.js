@@ -210,6 +210,40 @@ export const BUILDINGS = {
     recipes: [
       { input: { honey: 1 }, effect: 'heal' },
       { input: { olive_oil: 1 }, effect: 'heal' },
+      { input: { salve: 1 }, effect: 'heal' },
+    ],
+  },
+  explorer_post: {
+    name: "Explorer's Lodge", kind: 'convert', cost: { plank: 4, stone: 2 }, worker: 'explorer',
+    output: 'herbs', workTicks: 95,
+    recipes: [
+      { name: 'Wild Foraging', input: {}, output: 'herbs', hqLimit: 12 },
+      { name: 'Spice Trade', input: {}, output: 'spices', hqLimit: 12 },
+      { name: 'Salt Panning', input: {}, output: 'salt', hqLimit: 12 },
+    ],
+  },
+  workshop: {
+    name: 'Artisan Workshop', kind: 'convert', cost: { plank: 4, stone: 3 }, worker: 'artisan',
+    output: 'rations', workTicks: 70,
+    recipes: [
+      { name: "Wayfarer's Hardtack", input: { flour: 1, egg: 1, salt: 1 }, output: 'rations', yield: 2, hqLimit: 20 },
+      { name: 'Spiced Jerky', input: { meat: 1, spices: 1 }, output: 'rations', yield: 2, hqLimit: 20 },
+      { name: 'Salted Catch', input: { fish: 1, salt: 1 }, output: 'rations', yield: 2, hqLimit: 20 },
+      { name: "Ploughman's Pack", input: { bread: 1, cheese: 1 }, output: 'rations', yield: 2, hqLimit: 20 },
+      { name: 'Honeyed Fruitcake', input: { fruit: 1, honey: 1, spices: 1 }, output: 'rations', yield: 3, hqLimit: 20 },
+      { name: 'Herbal Poultice', input: { herbs: 1, olive_oil: 1 }, output: 'salve', yield: 2, hqLimit: 16 },
+      { name: 'Honeyed Balm', input: { herbs: 1, honey: 1 }, output: 'salve', yield: 2, hqLimit: 16 },
+      { name: 'Spiced Unguent', input: { spices: 1, olive_oil: 1 }, output: 'salve', yield: 2, hqLimit: 16 },
+      { name: "Alchemist's Charm", input: { gold: 1, herbs: 1, spices: 1 }, output: 'spell', yield: 1, hqLimit: 12 },
+    ],
+  },
+  thief_den: {
+    name: "Thief's Hideout", kind: 'convert', cost: { plank: 4, stone: 2 }, worker: 'thief',
+    output: 'gold', workTicks: 140,
+    recipes: [
+      { name: 'Gold Heist', input: {}, output: 'gold', hqLimit: 8 },
+      { name: 'Armory Pilfer', input: {}, output: 'iron', hqLimit: 10 },
+      { name: 'Pantry Raid', input: {}, output: 'spices', hqLimit: 10 },
     ],
   },
   archery_range: {
@@ -263,6 +297,7 @@ export const UPGRADES = {
   quarry: FASTER(), sawmill: FASTER(), farm: FASTER(), mill: FASTER(), water_mill: FASTER(), bakery: FASTER(),
   pig_farm: FASTER(), cattle_farm: FASTER(), goat_farm: FASTER(), chicken_coop: FASTER(), smelter: FASTER(), toolsmith: FASTER(),
   forester: FASTER(), beekeeper: FASTER(), olive_grove: FASTER(), oil_press: FASTER(), dairy: FASTER(), cheesery: FASTER(), butcher: FASTER(),
+  explorer_post: FASTER(), workshop: FASTER(), thief_den: FASTER(),
   coal_mine: FASTER(), iron_mine: FASTER(), copper_mine: FASTER(), gold_mine: FASTER(),
   weaponsmith: FASTER(), mage_hut: FASTER(), shipyard: FASTER(),
   horse_stable: FASTER(), camel_stable: FASTER(), carriage_works: FASTER(),
@@ -328,6 +363,11 @@ export const GOODS = {
   honey: { name: 'Honey', start: 0 },
   olive: { name: 'Olives', start: 0 },
   olive_oil: { name: 'Olive oil', start: 0 },
+  herbs: { name: 'Wild herbs', start: 0 },
+  spices: { name: 'Spices', start: 0 },
+  salt: { name: 'Sea salt', start: 0 },
+  rations: { name: 'Rations', start: 0 },
+  salve: { name: 'Herbal salve', start: 0 },
   spell: { name: 'Spells', start: 0 },
   iron_tool: { name: 'Iron tools', start: 12 },
   copper_tool: { name: 'Copper tools', start: 0 },
@@ -350,9 +390,9 @@ export const CAPACITY = { '': 1, horse: 2, camel: 3, carriage: 4 }; // '' = on f
 export const MOUNT_PARTS = { horse: { horse: 1 }, camel: { camel: 1 }, carriage: { carriage: 1, horse: 2 } };
 
 // What miners and new settlers can eat, in the order it is reached for.
-export const FOODS = ['bread', 'egg', 'meat', 'fish', 'cheese', 'butter', 'fruit'];
+export const FOODS = ['rations', 'bread', 'egg', 'meat', 'fish', 'cheese', 'butter', 'fruit'];
 
-// A miner or trainer who eats bread or eggs works in this fraction of the usual time (other food gives no bonus).
+// A miner or trainer who eats bread, eggs, or rations works in this fraction of the usual time (other food gives no bonus).
 export const BREAD_DIG_TIME = 0.8;
 
 // The kinds of tool, in the order a new worker reaches for them.
@@ -384,7 +424,7 @@ export const goodName = (good) => (GOODS[good] ? GOODS[good].name : good);
 /** Goods sorted into groups: the top bar lists them this way, and a Storage can be told which groups to take. */
 export const STORE_GROUPS = [
   ['Materials', ['log', 'plank', 'stone']],
-  ['Food', ['fish', 'fruit', 'grain', 'flour', 'bread', 'egg', 'pig', 'cow', 'goat', 'chicken', 'milk', 'butter', 'cheese', 'meat', 'honey', 'olive', 'olive_oil']],
+  ['Food', ['fish', 'fruit', 'grain', 'flour', 'bread', 'egg', 'rations', 'pig', 'cow', 'goat', 'chicken', 'milk', 'butter', 'cheese', 'meat', 'honey', 'olive', 'olive_oil', 'herbs', 'spices', 'salt', 'salve']],
   ['Metal', ['coal', 'ore', 'iron', 'copper', 'copper_ingot', 'gold']],
   ['Tools', ['iron_tool', 'copper_tool']],
   ['Army', ['sword', 'armor', 'soldier', 'archer', 'spell']],
