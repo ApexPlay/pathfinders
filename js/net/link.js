@@ -169,10 +169,9 @@ async function end(isHost, version, code, handlers) {
           post(socket, { k: 'welcome', from: me, to: note.from, seat });
           if (!handlers.opened) { handlers.opened = true; onOpen(link); }
           if (onGuest) onGuest(link, seat);
-        } else {
-          g.socket = socket;
-          post(socket, { k: 'welcome', from: me, to: note.from, seat: g.seat });
         }
+        // a repeat hello (the guest calls on every relay) is answered where it came from, but the game keeps to the first relay
+        else post(socket, { k: 'welcome', from: me, to: note.from, seat: g.seat });
         return;
       }
       const g = guests.get(note.from);
