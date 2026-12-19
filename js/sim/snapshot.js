@@ -14,6 +14,8 @@ import { Wear } from './wear.js';
 import { Rng } from './rng.js';
 import { newTally } from './tally.js';
 import { newEvents } from './events.js';
+import { openSea, placeSeaFish, seaPathfinder } from './boats.js';
+import { chance } from './seasons.js';
 
 export const FORMAT = 1;
 
@@ -56,6 +58,7 @@ export function takeSnapshot(world) {
       for (const k of Object.keys(v)) {
         if (typeof v[k] === 'function' || v[k] === undefined) continue;
         if (v === world && k === 'history') { out[k] = enc([]); continue; } // only replays need it
+        if (v === world && k === 'seaPaths') continue; // rebuilt on opening: its tables are big and change every step
         out[k] = enc(v[k]);
       }
       node.push(v === world ? 'World' : CLASSES[kind] ? kind : '{}', out);
@@ -112,6 +115,13 @@ export function restore(snap, World) {
   if (!w.finds) w.finds = [];
   if (!w.signals) w.signals = { pings: [], next: 0 };
   if (w.resultReason === undefined) w.resultReason = ''; // fields added to the World later
+  if (!w.sea) { // a town from before boats: its sea and shoals are made now
+    w.sea = openSea(w.map);
+    placeSeaFish(w.map, w.sea, (i) => chance(w.seed, i, 91));
+  }
+  w.fleet ??= [];
+  w.fleetSeq ??= 0;
+  w.seaPaths = seaPathfinder(w);
   w.map.occupied = (i) => w.occupancy.has(i);
   return w;
 }

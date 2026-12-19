@@ -18,6 +18,7 @@ import { S } from './settler.js';
 import { add, cnt } from './building.js';
 import { troopOf } from '../data.js';
 import { FIRST_BUILD, FIRST_RAID_SPREAD, RAID_JITTER, stockEnemy, raidTarget, raidGap, levelOf } from './enemy.js';
+import { sailHome } from './boats.js';
 import { remove, cancelDeliveries, releaseWorker, returnTool, returnCarried } from './demolish.js';
 
 export const DEFENDER_HP = 4;
@@ -293,7 +294,7 @@ export function arrive(world, s) {
 export function goHome(world, s) {
   if (world.out[s.player]) { retire(world, s, false); return; }
   const home = world.hq(s.player);
-  const p = world.paths.find(s.cell, home.door);
+  const p = s.boat ? sailHome(world, s) : world.paths.find(s.cell, home.door); // a boat sails back to its dock
   s.state = S.GOING_HOME;
   if (p === null) { retire(world, s, true); return; }
   s.setPath(p);
@@ -307,6 +308,7 @@ export function retire(world, s, survived) {
   s.pathPos = 0;
   if (!survived || world.out[s.player]) return;
   add(world.hq(s.player).stockOut, s.role, 1);
+  if (s.boat) { add(world.hq(s.player).stockOut, 'boat', 1); s.boat = false; } // the boat comes home too
   returnHorse(world, s);
 }
 

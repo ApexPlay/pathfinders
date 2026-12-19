@@ -28,7 +28,7 @@ export const BACKGROUND = art.css(DEEP_WATER);
 const TREE = 0;
 const ROCK = 1;
 const BUILDING = 2;
-const SETTLER = 3, PLANT = 4, DECOR = 5, DEER = 9, PET = 10, FIND = 11, PING = 12;
+const SETTLER = 3, PLANT = 4, DECOR = 5, DEER = 9, PET = 10, FIND = 11, PING = 12, BOAT = 13;
 
 /** A carved boundary stone with a band of the owner's colour. */
 function postBody(c, color = BORDER_C) {
@@ -215,6 +215,14 @@ export class Renderer {
       if (p.x < view.x0 || p.x > view.x1 || p.y < view.y0 || p.y > view.y1) continue;
       items.push([depth(fx, fy) + 0.3, FIND, f, p.x, p.y]);
     }
+    for (const f of world.fleet || []) { // fishing boats, gliding from cell to cell
+      const t = f.prev === f.cell ? 1 : Math.min(1, ((f.ticks % 2) + alpha) / 2);
+      const fx = (f.prev % W) + ((f.cell % W) - (f.prev % W)) * t;
+      const fy = ((f.prev / W) | 0) + (((f.cell / W) | 0) - ((f.prev / W) | 0)) * t;
+      const p = toWorld(fx, fy);
+      if (p.x < view.x0 || p.x > view.x1 || p.y < view.y0 || p.y > view.y1) continue;
+      items.push([depth(fx, fy) + 0.25, BOAT, f, p.x, p.y]);
+    }
     for (const g of (world.signals && world.signals.pings) || []) { // a ping always shows above everything else
       const p = toWorld(g.cell % map.width, (g.cell / map.width) | 0);
       if (p.x < view.x0 - 40 || p.x > view.x1 + 40 || p.y < view.y0 - 60 || p.y > view.y1 + 40) continue;
@@ -285,6 +293,9 @@ export class Renderer {
         case FIND:
           art.drawFind(ctx, it[3], it[4], it[2], time);
           break;
+        case BOAT:
+          art.drawBoat(ctx, it[3], it[4], time, { catch: it[2].catch });
+          break;
         case PET:
           art.drawPet(ctx, it[3], it[4], it[2].pet, it[2].at, time);
           break;
@@ -295,6 +306,7 @@ export class Renderer {
           break;
         default:
           // people are drawn a size up, so they can be seen at a glance
+          if (it[2].boat) art.drawBoat(ctx, it[3], it[4] + 2, time, { sail: false }); // an archer sailing: the boat is under them
           ctx.save();
           ctx.translate(it[3], it[4]);
           ctx.scale(PEOPLE, PEOPLE);

@@ -42,6 +42,23 @@ export const NEIGHBORS = [[1, 0], [-1, 0], [0, 1], [0, -1]];
 // not Math.hypot, which browsers may round differently; two players must build the same map
 const dist = (dx, dy) => Math.sqrt(dx * dx + dy * dy);
 
+// Eight fixed directions (not sines and cosines, which browsers may round differently).
+const DIRS8 = [[1, 0], [0.7071, 0.7071], [0, 1], [-0.7071, 0.7071], [-1, 0], [-0.7071, -0.7071], [0, -1], [0.7071, -0.7071]];
+
+/** The big island in the middle and the five islets round it, for the island chain: [x, y, radius]. */
+function chainBlobs(width, height, seed) {
+  const rng = new Rng(seed ^ 0x3c4a1);
+  const cx = width / 2;
+  const cy = height / 2;
+  const blobs = [[cx, cy, width * 0.3]];
+  const order = DIRS8.map((d, k) => [rng.next(), k]).sort((a, b) => a[0] - b[0]).slice(0, 5);
+  for (const [, k] of order) {
+    const d = width * (0.37 + rng.next() * 0.04);
+    blobs.push([cx + DIRS8[k][0] * d, cy + DIRS8[k][1] * d, width * (0.075 + rng.next() * 0.04)]);
+  }
+  return blobs;
+}
+
 export class GameMap {
   constructor(width, height) {
     this.width = width;
@@ -128,6 +145,7 @@ export class GameMap {
     const forestNoise = new Noise(seed + 101, 0.12, 3);
     const cx = this.width / 2;
     const cy = this.height / 2;
+    const blobs = isle.chain ? chainBlobs(this.width, this.height, seed) : null;
     for (let y = 0; y < this.height; y++) {
       for (let x = 0; x < this.width; x++) {
         const i = this.idx(x, y);
@@ -135,6 +153,12 @@ export class GameMap {
         // Sink the edges into the sea so the land reads as an island.
         const edge = dist(x - cx, y - cy) / (this.width / 2);
         h -= Math.max(0, edge - 0.9) * 1.5;
+        if (blobs) {
+          // land only inside the main island and the islets, with a plateau in each
+          let m = 0;
+          for (const [bx, by, r] of blobs) m = Math.max(m, Math.min(1, (1 - dist(x - bx, y - by) / r) * 2.2));
+          h = m > 0 ? heightNoise.get(x, y) * 0.55 + m * 0.5 - 0.3 : -1;
+        }
         if (h < isle.sea) this.terrain[i] = WATER;
         else if (h > isle.peak) this.terrain[i] = MOUNTAIN;
         else {

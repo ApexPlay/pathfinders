@@ -191,6 +191,12 @@ export const BUILDINGS = {
     name: 'Carriage Works', kind: 'convert', cost: { plank: 4, stone: 3 }, worker: 'wainwright',
     input: { plank: 3, iron: 1 }, output: 'carriage', workTicks: 150, hqLimit: 2,
   },
+  // Boats. A shipyard goes on the coast of the open sea. Boats wait at the headquarters like horses; each can be
+  // sent out fishing, or carry one archer to shoot an enemy building on the coast (see sim/boats.js).
+  shipyard: {
+    name: 'Shipyard', kind: 'convert', cost: { plank: 5, stone: 2 }, worker: 'shipwright',
+    onShore: true, input: { plank: 4 }, output: 'boat', workTicks: 160, hqLimit: 4,
+  },
   // Peaceful win: whoever finishes one has won the game. Costly, and slow to raise.
   monument: {
     name: 'Monument', kind: 'monument', cost: { plank: 40, stone: 40, iron: 10, copper_ingot: 6, gold: 6 }, buildTicks: 1800,
@@ -242,6 +248,7 @@ export const GOODS = {
   horse: { name: 'Horses', start: 0 },
   camel: { name: 'Camels', start: 0 },
   carriage: { name: 'Carriages', start: 0 },
+  boat: { name: 'Boats', start: 0 },
 };
 
 // What a carrier can ride or drive, and how many goods a carrier takes per trip.
@@ -274,7 +281,7 @@ export const isTroop = (good) => TROOPS.includes(good);
 
 // Troops, riding animals and carriages are kept at the headquarters only, and never lose
 // any of their number when a building is demolished.
-export const staysAtHq = (good) => isTroop(good) || MOUNTS.includes(good) || good === 'spell';
+export const staysAtHq = (good) => isTroop(good) || MOUNTS.includes(good) || good === 'spell' || good === 'boat';
 
 /** The troop that mans a building of this kind, or '' for an ordinary building. */
 export const troopOf = (def) => (def.kind === 'military' ? 'soldier' : def.kind === 'watch' ? 'archer' : '');
@@ -291,5 +298,5 @@ export const STORE_GROUPS = [
   ['Metal', ['coal', 'ore', 'iron', 'copper', 'copper_ingot', 'gold']],
   ['Tools', ['iron_tool', 'copper_tool']],
   ['Army', ['sword', 'soldier', 'archer', 'spell']],
-  ['Transport', ['horse', 'camel', 'carriage']],
+  ['Transport', ['horse', 'camel', 'carriage', 'boat']],
 ];
