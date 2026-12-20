@@ -9,6 +9,8 @@
 - The game is in `js/`: rules in `js/sim/`, drawing in `js/view/`, HUD in `js/ui/`, buildings and goods in `js/data.js`. The README's "Project layout" lists each file.
 - `godot/` is the old version, kept for reference. Don't read or search it unless asked.
 - `js/view/art.js` and `tests/sim.test.js` are large. Search them and read the part you need, not the whole file.
+- Find with `grep -n` first, then `sed -n` a range of 120 lines or fewer. Don't `cat` several source files in one call; end `grep -r` with `| head -40`.
+- Run independent commands (git, grep, ls) in one message, not one per turn. For changes use `git diff --stat`, then `git diff -- <file>`, not a bare `git diff`.
 
 ## Tests
 
