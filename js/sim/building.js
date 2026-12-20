@@ -4,7 +4,7 @@
 import { UPGRADES } from '../data.js';
 
 export const BUILD_TICKS = 40;
-export const OUTPUT_CAP = 4;
+export const OUTPUT_CAP = 8;
 export const INPUT_CAP = 4;
 
 export const cnt = (d, good) => d[good] || 0;
