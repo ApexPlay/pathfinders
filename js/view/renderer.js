@@ -276,7 +276,8 @@ export class Renderer {
       const px = p.x + (left ? -bs.hw - 2 : bs.hw + 2);
       const py = p.y + (left ? 11 : 13);
       if (px < view.x0 || px > view.x1 || py < view.y0 || py > view.y1) continue;
-      const proxy = { id: st.id, role: st.role, player: st.player, state: S.WORKING, tool: st.tool, carrying: '', fromCell: left ? b.cell + 1 : b.cell - 1, toCell: b.cell, isMoving: () => false };
+      // a stand-in for the worker, seen outside: it keeps everything a Settler has (methods too) and only moves and works
+      const proxy = Object.assign(Object.create(st), { state: S.WORKING, carrying: '', fromCell: left ? b.cell + 1 : b.cell - 1, toCell: b.cell, progress: 0, isMoving: () => false });
       items.push([depth(b.x, b.y) + 1.35, SETTLER, proxy, px, py]);
     }
     items.sort((a, b) => a[0] - b[0]);
