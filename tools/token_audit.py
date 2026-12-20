@@ -17,6 +17,7 @@ Settlers sessions were started from several folders (Settlers/, settlers-game/).
 """
 
 import argparse
+import fnmatch
 import glob
 import json
 import os
@@ -117,6 +118,11 @@ def deny_reads():
     return out
 
 
+def is_denied(rel, deny):
+    """A Read deny rule covers rel: exact path, a `dir/**` prefix, or an fnmatch glob."""
+    return any(rel == d or (d.endswith("/**") and rel.startswith(d[:-2])) or fnmatch.fnmatch(rel, d) for d in deny)
+
+
 def audit_files(n):
     section("BIGGEST TRACKED TEXT FILES")
     deny = deny_reads()
@@ -130,11 +136,12 @@ def audit_files(n):
     print("  (!! = a whole-file Read costs over 6k tokens; use offset/limit or Grep; 'deny' = a Read deny rule already covers it)")
     for t, rel in rows[:n]:
         flags = []
-        if t > FLAG_TOKENS:
+        if t > FLAG_TOKENS and not is_denied(rel, deny):
             flags.append("!!")
-        if rel in deny:
+        denied = is_denied(rel, deny)
+        if denied:
             flags.append("deny")
-        if "vendor" in rel.split("/") or rel.endswith(".min.js"):
+        if not denied and ("vendor" in rel.split("/") or rel.endswith(".min.js")):
             flags.append("vendor: add a Read deny rule?")
         print(f"    {fmt(t):>7}  {rel}  {' '.join(flags)}")
     dirs = Counter(os.path.dirname(r) for _, r in rows)
