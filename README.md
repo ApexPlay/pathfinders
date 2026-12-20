@@ -101,7 +101,7 @@ maps, text and interface. Never use or trace assets from the original games.
   trip. While a carriage waits for horses, none are handed out to riders, as
   long as you have a Horse Stable. The enemy builds them too.
 - **Boats:** a **Shipyard** goes on the coast of the open sea (reach it with a
-  guard tower first) and turns 4 planks into a boat, up to 4 waiting at the
+  guard tower first) and turns 4 planks into a boat, up to 8 waiting at the
   headquarters. Select the yard and press *Go fishing*: the boat sails
   out to a shoal far from shore, fishes, and brings 3 fish back to the yard again
   and again (up to 6 boats fishing at once; the fish are carried to the

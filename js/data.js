@@ -272,7 +272,7 @@ export const BUILDINGS = {
   // sent out fishing, or carry one archer to shoot an enemy building on the coast (see sim/boats.js).
   shipyard: {
     name: 'Shipyard', kind: 'convert', cost: { plank: 5, stone: 2 }, worker: 'shipwright',
-    onShore: true, input: { plank: 4 }, output: 'boat', workTicks: 160, hqLimit: 4,
+    onShore: true, input: { plank: 4 }, output: 'boat', workTicks: 160, hqLimit: 8,
   },
   // Research. A scholar turns time into research points, which pay for the TECHS below.
   library: {
