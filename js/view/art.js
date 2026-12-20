@@ -2716,6 +2716,38 @@ function buildingBody(c, typeId, cast) {
     line(c, hw + 3, 1.5, hw + 8, -4, css([0.4, 0.26, 0.12]), 1.4);
     poly(c, [[hw + 6.6, -5.4], [hw + 10, -3.6], [hw + 8.6, -1.6]], 'rgb(190,194,202)');
   }
+  if (typeId === 'explorer_post') {
+    // signpost with compass map board, herbs, and spices by the door
+    line(c, -hw - 5, 6, -hw - 5, -7, 'rgb(104,76,44)', 1.8);
+    poly(c, [[-hw - 10, -5], [-hw - 1, -6.5], [-hw - 1, -2], [-hw - 10, -0.5]], 'rgb(232,216,178)');
+    circle(c, -hw - 5.5, -3.5, 1.5, 'rgb(186,62,48)');
+    drawGood(c, hw + 5, 5, 'herbs');
+    drawGood(c, hw + 11, 7, 'spices');
+  }
+  if (typeId === 'workshop') {
+    // outdoor craft bench with rations and healing salve
+    rect(c, -hw - 10, 1, 10, 2.2, 'rgb(132,92,52)');
+    line(c, -hw - 9, 3.2, -hw - 9, 6.5, 'rgb(96,64,36)', 1.4);
+    line(c, -hw - 1, 3.2, -hw - 1, 6.5, 'rgb(96,64,36)', 1.4);
+    drawGood(c, -hw - 5, -0.5, 'salve');
+    drawGood(c, hw + 6, 5, 'rations');
+    drawGood(c, hw + 12, 7.5, 'salve');
+  }
+  if (typeId === 'thief_den') {
+    // shadowy lantern, dagger emblem on the wall, and hidden loot by the side
+    circle(c, hw * 0.55, -LIFT - st.h * 0.65, 2.1, 'rgb(142,102,196)');
+    line(c, -hw * 0.55, -LIFT - st.h * 0.5, -hw * 0.55 + 4, -LIFT - st.h * 0.72, 'rgb(196,204,218)', 1.4);
+    drawGood(c, -hw - 5, 5.5, 'gold');
+    drawGood(c, hw + 6, 5.5, 'spices');
+  }
+  if (typeId === 'mill' || typeId === 'water_mill') {
+    drawGood(c, -hw - 5, 5.5, 'grain');
+    drawGood(c, hw + 6, 5, 'flour');
+  }
+  if (typeId === 'monument') {
+    rect(c, -hw - 2, 2.5, hw * 2 + 4, 3, 'rgb(234,230,218)');
+    circle(c, 0, -LIFT - st.h - st.roof - 3, 2.8, 'rgb(255,224,96)');
+  }
 }
 
 export function buildingSprite(typeId, cast = true) {

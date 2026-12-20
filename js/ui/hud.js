@@ -734,10 +734,14 @@ export class Hud {
     const cons = {};
     for (const b of mine) {
       if (!b.constructed || b.paused) continue;
+      const bProd = new Set();
+      const bCons = new Set();
       for (const r of recipesOf(b.def)) {
-        if (r.output) prod[r.output] = (prod[r.output] || 0) + 1;
-        for (const g in r.input) cons[g] = (cons[g] || 0) + 1;
+        if (r.output) bProd.add(r.output);
+        for (const g in r.input) bCons.add(g);
       }
+      for (const g of bProd) prod[g] = (prod[g] || 0) + 1;
+      for (const g of bCons) cons[g] = (cons[g] || 0) + 1;
     }
     const chains = ['log', 'grain', 'flour', 'milk', 'ore', 'copper', 'coal', 'olive', 'olive_oil', 'iron', 'copper_ingot', 'gold', 'pig', 'cow', 'goat', 'chicken', 'egg', 'cheese', 'butter', 'meat', 'honey', 'herbs', 'spices', 'salt']
       .filter((g) => prod[g] || cons[g])
