@@ -1,4 +1,5 @@
 html, body {
+  touch-action: manipulation; /* no double-tap zoom on iPhone and iPad */
   margin: 0;
   height: 100%;
   overflow: hidden;
@@ -621,3 +622,6 @@ body.photo #photobar[hidden] { display: flex; }
 #helpcall[hidden] { display: none; }
 #helpcall button { min-height: 40px; padding: 0 14px; }
 @media (max-width: 700px) { #helpcall { bottom: 200px; width: calc(100% - 24px); flex-wrap: wrap; justify-content: center; } }
+
+/* iPhone zooms the page into any text box smaller than 16px */
+textarea, input { font-size: max(16px, 1em); }

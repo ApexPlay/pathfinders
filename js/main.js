@@ -277,6 +277,18 @@ for (const type of ['gesturestart', 'gesturechange', 'gestureend']) {
   document.addEventListener(type, (e) => e.preventDefault());
 }
 document.addEventListener('dblclick', (e) => e.preventDefault());
+// If Safari zooms the page anyway (it can, whatever the viewport says), put it back so the bottom strip is not lost
+if (window.visualViewport) {
+  let fixing = false;
+  window.visualViewport.addEventListener('resize', () => {
+    if (fixing || window.visualViewport.scale <= 1.01) return;
+    fixing = true;
+    const meta = document.querySelector('meta[name=viewport]');
+    const content = meta.getAttribute('content');
+    meta.setAttribute('content', 'width=device-width, initial-scale=1, maximum-scale=1.0001, user-scalable=no, viewport-fit=cover'); // a changed tag makes Safari re-fit the page
+    setTimeout(() => { meta.setAttribute('content', content); fixing = false; }, 150);
+  });
+}
 const PAN_KEYS = new Set(['w', 'a', 's', 'd', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight']);
 const panKeys = new Set();
 const panKeyName = (e) => (e.key.length === 1 ? e.key.toLowerCase() : e.key);
