@@ -115,7 +115,7 @@ export function updateTradePosts(world) {
     if (world.tick < tr.restUntil || world.tick % 30 !== 0 || inCombat(world)) continue;
     if (world.out[tr.a] || world.out[tr.b] || !hasPost(world, tr.a) || !hasPost(world, tr.b)) continue;
     const out = load(world, tr.a, tr.b);
-    if (out.length || load(world, tr.b, tr.a).length) depart(world, tr, out); // sets out if either side has spare goods
+    if (out.length && load(world, tr.b, tr.a).length) depart(world, tr, out); // only when each side has spare goods to share
   }
 }
 

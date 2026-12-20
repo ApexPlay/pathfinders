@@ -3616,11 +3616,17 @@ section('Trading Post: allies swap spare goods by themselves');
   while (q.tick < back.start + back.ticks + 1) q.step();
   check(!tr.trip && tr.at === 1 && restingAt(q, tr) !== null && tr.restUntil - q.tick > REST_TICKS - 5, 'it rests for five minutes at its own player\'s post');
   check(q.hq(1).stockOut.salt > 0, 'the ally\'s spare goods came home with it');
+  const lone = new World(4, { coop: true });
+  const pl = (p) => { const h = lone.hq(p); h.stockOut.plank = 200; h.stockOut.stone = 200; for (let r = 3; r < 12; r++) for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) { if (lone.place('trading_post', h.x + dx, h.y + dy, p) === '') { lone.buildings.filter((x) => x.typeId === 'trading_post' && x.player === p).pop().constructed = true; return; } } };
+  pl(1); pl(3);
+  lone.hq(1).stockOut.cheese = 40; lone.hq(3).stockOut.cheese = 0;
+  for (let i = 0; i < 400; i++) lone.step();
+  check(lone.traders.every((x) => !x.trip) && lone.hq(3).stockOut.cheese === 0, 'no trade when only one side has spare goods');
   const rewards = (w) => ['gold', ...RARE_GOODS].reduce((s, g) => s + (w.hq(3).stockOut[g] || 0), 0);
   check(rewards(q) > 0, 'each arrival earns a reward');
   for (let i = 0; i < 400; i++) q.step();
   check(!tr.trip, 'it does not set out again while resting');
-  q.hq(1).stockOut.honey = 40; q.hq(3).stockOut.honey = 0;
+  q.hq(1).stockOut.honey = 40; q.hq(3).stockOut.honey = 0; q.hq(3).stockOut.coal = 40; q.hq(1).stockOut.coal = 0;
   while (!tr.trip && q.tick < tr.restUntil + 200) q.step();
   check(!!tr.trip && tr.trip.from === 1, 'after resting it sets out from its own post again');
 }
