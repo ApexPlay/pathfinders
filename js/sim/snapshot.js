@@ -133,8 +133,9 @@ export function restore(snap, World) {
   if (!w.research) { w.research = {}; unlockAll(w); } // a town from before the research tree has it all
   w.helpCall ??= null;
   w.saplings ??= new Map();
-  w.caravans ??= [];
-  w.caravanSeq ??= 0;
+  w.traders ??= [];
+  w.traderSeq ??= 0;
+  delete w.caravans; // an earlier version of traders
   w.rescue ??= newRescue();
   w.fleet ??= [];
   w.fleetSeq ??= 0;

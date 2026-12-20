@@ -27,7 +27,8 @@ import { demolish, claimsLand, cancelDeliveries, releaseWorker, returnTool, clai
 import { upgrade, upgradeGroup } from './upgrade.js';
 import { newQuests, updateQuests } from './quests.js';
 import { placeFinds, updateFinds } from './finds.js';
-import { arriveTraders, updateTradePosts, tellAlliesOfPost } from './tradepost.js';
+import { handOver } from './handover.js';
+import { updateTradePosts, tellAlliesOfPost } from './tradepost.js';
 import { newSignals, updateSignals, gift, offerTrade, acceptTrade, declineTrade, ping, emote } from './signals.js';
 import { newFestival, startFestival, festivalLeft, FESTIVAL_PACE } from './festival.js';
 import { updateEnemyTown } from './enemy.js';
@@ -133,8 +134,8 @@ export class World {
     this.posture = {};             // military posture per player ('threat' or 'border')
     this.resultReason = '';     // how it ended in peace: '', 'monument' or 'population'
     this.fieldTimers = new Map(); // cell -> ticks until the crop is ripe
-    this.caravans = [];           // Trading Post traders on the road: { id, from, to, mount, fx, fy, tx, ty, start, ticks, goods }
-    this.caravanSeq = 0;
+    this.traders = [];            // one per pair of allies with Trading Posts: { id, a, b, at, restUntil, trip: null | { from, to, mount, fx, fy, tx, ty, start, ticks, goods } }
+    this.traderSeq = 0;
     this.saplings = new Map();    // cell -> ticks until a forester's young tree is full grown
     this.plantTimers = new Map(); // cell -> ticks until a picked wild plant is ripe again
     this.spareTool = [0, 0, 0, 0]; // ticks each headquarters has spent forging a spare tool
@@ -447,7 +448,7 @@ export class World {
     updateQuests(this);
     updateFinds(this);
     updateSignals(this);
-    updateTradePosts(this); arriveTraders(this);
+    updateTradePosts(this);
     this._growPlants();
     for (const player of this.players) if (!this.out[player]) this._forgeSpareTool(player);
     if (!this.result) for (const ai of this.enemies.keys()) if (!this.out[ai]) updateEnemyTown(this, ai);
@@ -518,6 +519,7 @@ export class World {
       else if (c.type === 'demolish') err = demolish(this, c.id, player);
       else if (c.type === 'reinforce') err = reinforce(this, c.id, player);
       else if (c.type === 'help') err = sendHelp(this, player);
+      else if (c.type === 'handover') err = handOver(this, c.seat, player);
       else if (c.type === 'recall') err = recallExtras(this, c.id, player);
       else if (c.type === 'posture') err = setPosture(this, player, c.mode);
       else if (c.type === 'pause') err = this.setPaused(c.id, player);

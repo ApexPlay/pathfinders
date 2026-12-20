@@ -3,9 +3,9 @@
 // every order its tick, and the guest never runs past the last tick it has heard of.
 import { matchLog } from './log.js';
 
-export const ORDERS = ['place', 'attack', 'demolish', 'reinforce', 'help', 'recall', 'posture', 'storefilter', 'pause', 'star', 'upgrade', 'upgradeGroup', 'festival', 'gift', 'offer', 'acceptTrade', 'declineTrade', 'ping', 'emote', 'scout', 'fishboat', 'seaattack', 'research']; // every order the game takes: tests/rules.test.js checks the list
+export const ORDERS = ['place', 'attack', 'demolish', 'reinforce', 'help', 'handover', 'recall', 'posture', 'storefilter', 'pause', 'star', 'upgrade', 'upgradeGroup', 'festival', 'gift', 'offer', 'acceptTrade', 'declineTrade', 'ping', 'emote', 'scout', 'fishboat', 'seaattack', 'research']; // every order the game takes: tests/rules.test.js checks the list
 export const CHECK_EVERY = 100; // ticks between comparing the two games
-export const PROTOCOL = 15;      // bump when the messages change: two games on different protocols refuse to start
+export const PROTOCOL = 16;      // bump when the messages change: two games on different protocols refuse to start
 export const SEND_EVERY = 4;    // ticks between the host's messages: public relays drop them if sent faster
 export const MAX_LEAD = 40;     // ticks the host may run ahead of where the guest says it is, then it waits
 const ASK_AGAIN = 3;            // messages heard while one is still missing, before asking for it again
@@ -109,6 +109,7 @@ export class Match {
     this.gone.add(seat);
     this.history = this.history.filter((m) => m.n > this.lowestAck());
     matchLog.add(`guest ${seat} left`);
+    if (this.host) this.pending.push({ type: 'handover', seat, player: 1 }); // the computer plays on for them, in every game at the same tick
   }
 
   lowestAck() { return this.present.length ? Math.min(...this.present.map((g) => this.acked[g])) : this.seq; }

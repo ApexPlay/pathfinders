@@ -281,16 +281,16 @@ export class Renderer {
       const proxy = Object.assign(Object.create(st), { state: S.WORKING, carrying: '', fromCell: left ? b.cell + 1 : b.cell - 1, toCell: b.cell, progress: 0, isMoving: () => false });
       items.push([depth(b.x, b.y) + 1.35, SETTLER, proxy, px, py]);
     }
-    for (const c of world.caravans) { // Trading Post traders on the road, on foot or riding
-      const at = traderAt(world, c, world.tick + alpha);
+    for (const t of world.traders) { // Trading Post traders: on the road, on foot or riding, or resting at a post
+      const at = t.trip ? traderAt(world, t, world.tick + alpha) : restingAt(world, t);
       if (!at) continue;
       const p = toWorld(at[0], at[1]);
       if (p.x < view.x0 || p.x > view.x1 || p.y < view.y0 || p.y > view.y1) continue;
-      const tr = new Settler(900000 + c.id, 0);
-      Object.assign(tr, { state: S.TO_DROP, player: c.from, mount: c.mount, carrying: c.goods[0][0] });
-      tr.fromCell = c.tx >= c.fx ? 0 : 1; tr.toCell = c.tx >= c.fx ? 1 : 0;
-      tr.isMoving = () => true;
-      items.push([depth(at[0], at[1]) + 0.4, SETTLER, tr, p.x, p.y]);
+      const tr = new Settler(900000 + t.id, 0);
+      const c = t.trip;
+      Object.assign(tr, { player: t.at, role: 'carrier', state: c ? S.TO_DROP : S.IDLE, mount: c ? c.mount : '', carrying: c ? c.goods[0][0] : '' });
+      if (c) { tr.fromCell = c.tx >= c.fx ? 0 : 1; tr.toCell = c.tx >= c.fx ? 1 : 0; tr.isMoving = () => true; }
+      items.push([depth(at[0], at[1]) + 0.4, SETTLER, tr, p.x + (c ? 0 : 10), p.y + (c ? 0 : 6)]);
     }
     items.sort((a, b) => a[0] - b[0]);
     ctx.imageSmoothingEnabled = true;

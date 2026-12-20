@@ -177,7 +177,7 @@ const menu = new Menu({
   onGuestLeft(seat) {
     if (!match) return;
     match.guestLeft(seat);
-    hud.showMessage(`${world.humans.includes(seat) ? 'Player ' + seat : 'A player'} left the game. Their town stays as it was.`);
+    hud.showMessage(`${world.humans.includes(seat) ? 'Player ' + seat : 'A player'} left the game. The computer will play their town from now on.`);
   },
   onMessage(msg, seat) {
     heard = performance.now();
