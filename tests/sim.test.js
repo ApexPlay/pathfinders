@@ -3890,11 +3890,14 @@ finish('sim');
   check((den.stockOut.gold || 0) >= 1 && hq2.stockOut.gold === 2, "Thief's Hideout steals gold from enemy store");
 
   hq2.stockOut.gold = 0;
+  hq2.stockOut.iron = 2;
   const beforeGold = den.stockOut.gold || 0;
   den.recipe = 0;
   den.workTimer = 1;
   w.step();
   check((den.stockOut.gold || 0) === beforeGold, "Thief's Hideout yields nothing when enemy store has none");
+  for (let i = 0; i < (den.def.workTicks || 140) + 5; i++) w.step();
+  check((den.stockOut.iron || 0) >= 1 && hq2.stockOut.iron === 1, "Thief's Hideout switches to iron when enemy has no gold");
 
   // Rations can be used in place of bread/eggs for festivals
   const { startFestival, festivalLeft } = await import('../js/sim/festival.js');

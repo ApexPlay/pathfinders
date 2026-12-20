@@ -872,6 +872,7 @@ export class World {
       if (r.tech && !hasTech(this, b.player, r.tech)) return; // not yet researched
       if (r.hqLimit && this.stored(r.output, b.player) >= r.hqLimit) return;
       if (r.effect === 'heal' && woundedNear(this, b, b.radius || 12).length === 0) return; // nobody to mend
+      if (b.typeId === 'thief_den' && !this.buildings.some((o) => o.constructed && !o.razed && !o.demolished && o.player !== b.player && this.foes(b.player, o.player) && cnt(o.stockOut, r.output) > 0)) return;
       if (Object.keys(r.input).some((g) => cnt(b.stockIn, g) < r.input[g])) return;
       if (have < least) { least = have; pick = k; }
     });
@@ -891,7 +892,7 @@ export class World {
 
   _produce(b, good, n = 1) {
     if (b.typeId === 'thief_den') {
-      const nearWatch = this.buildings.some((o) => o.constructed && !o.razed && o.player !== b.player && this.foes(b.player, o.player)
+      const nearWatch = this.buildings.some((o) => o.constructed && !o.razed && !o.demolished && o.player !== b.player && this.foes(b.player, o.player)
         && (o.typeId === 'guard_tower' || o.typeId === 'stronghold')
         && (o.x - b.x) ** 2 + (o.y - b.y) ** 2 <= 18 ** 2);
       if (nearWatch && (this.tick + b.id) % 4 === 0) {
@@ -899,7 +900,7 @@ export class World {
         this.say(b.player, 'Your thief was spotted by a guard tower!');
         return;
       }
-      const foe = this.buildings.find((o) => o.constructed && o.player !== b.player && this.foes(b.player, o.player) && cnt(o.stockOut, good) > 0);
+      const foe = this.buildings.find((o) => o.constructed && !o.razed && !o.demolished && o.player !== b.player && this.foes(b.player, o.player) && cnt(o.stockOut, good) > 0);
       if (!foe) return; // nothing to steal from enemy stores
       add(foe.stockOut, good, -1);
     }
