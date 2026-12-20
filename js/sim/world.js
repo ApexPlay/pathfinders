@@ -891,8 +891,17 @@ export class World {
 
   _produce(b, good, n = 1) {
     if (b.typeId === 'thief_den') {
+      const nearWatch = this.buildings.some((o) => o.constructed && !o.razed && o.player !== b.player && this.foes(b.player, o.player)
+        && (o.typeId === 'guard_tower' || o.typeId === 'stronghold')
+        && (o.x - b.x) ** 2 + (o.y - b.y) ** 2 <= 18 ** 2);
+      if (nearWatch && (this.tick + b.id) % 4 === 0) {
+        b.scatteredUntil = this.tick + 120;
+        this.say(b.player, 'Your thief was spotted by a guard tower!');
+        return;
+      }
       const foe = this.buildings.find((o) => o.constructed && o.player !== b.player && this.foes(b.player, o.player) && cnt(o.stockOut, good) > 0);
-      if (foe) add(foe.stockOut, good, -1);
+      if (!foe) return; // nothing to steal from enemy stores
+      add(foe.stockOut, good, -1);
     }
     add(b.stockOut, good, n);
     add(this.statsOf(b.player), good, n);

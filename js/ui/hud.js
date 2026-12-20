@@ -739,7 +739,7 @@ export class Hud {
         for (const g in r.input) cons[g] = (cons[g] || 0) + 1;
       }
     }
-    const chains = ['log', 'grain', 'flour', 'milk', 'ore', 'copper', 'coal', 'olive', 'iron', 'copper_ingot', 'gold', 'pig', 'cow', 'goat', 'chicken', 'honey']
+    const chains = ['log', 'grain', 'flour', 'milk', 'ore', 'copper', 'coal', 'olive', 'olive_oil', 'iron', 'copper_ingot', 'gold', 'pig', 'cow', 'goat', 'chicken', 'egg', 'cheese', 'butter', 'meat', 'honey', 'herbs', 'spices', 'salt']
       .filter((g) => prod[g] || cons[g])
       .filter((g) => cons[g] > 0)
       .map((g) => {

@@ -22,6 +22,7 @@ export const QUESTS = [
   { text: 'Dig 20 coal', reward: { gold: 2 }, progress: (w, p) => [made(w, p, 'coal'), 20] },
   { text: 'Train 5 soldiers', reward: { gold: 3 }, progress: (w, p) => [made(w, p, 'soldier'), 5] },
   { text: 'Put up 3 decorations', reward: { stone: 10 }, progress: (w, p) => [decorations(w, p), 3] },
+  { text: "Build an Explorer's Lodge and Artisan Workshop", reward: { salt: 4, spices: 4 }, progress: (w, p) => [both(w, p, 'explorer_post', 'workshop'), 2] },
   { text: 'Grow your town to 40 settlers', reward: { gold: 4 }, progress: (w, p) => [w.population(p), 40] },
 ];
 
