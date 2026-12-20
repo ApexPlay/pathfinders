@@ -2640,18 +2640,39 @@ function buildingBody(c, typeId, cast) {
     poly(c, [[hw + 11, 3], [hw + 14, 1], [hw + 11, 0]], 'rgb(66,70,80)');
     drawGood(c, -hw - 4, 6, 'iron_tool');
   }
+  const drawPen = (cx, cy, rx, ry, groundCol, drawInside, railCol = 'rgb(144,102,62)', postCol = 'rgb(96,64,36)') => {
+    const top = [cx, cy - ry], right = [cx + rx, cy], bot = [cx, cy + ry], left = [cx - rx, cy];
+    poly(c, [top, right, bot, left], groundCol);
+    const fence = (a, b) => {
+      for (const t of [0, 0.5, 1]) {
+        const px = a[0] + (b[0] - a[0]) * t;
+        const py = a[1] + (b[1] - a[1]) * t;
+        line(c, px, py, px, py - 5, postCol, 1.3);
+      }
+      line(c, a[0], a[1] - 4, b[0], b[1] - 4, railCol, 1.2);
+      line(c, a[0], a[1] - 2, b[0], b[1] - 2, railCol, 1.0);
+    };
+    fence(left, top);
+    fence(top, right);
+    drawInside();
+    fence(left, bot);
+    fence(bot, right);
+  };
   if (typeId === 'pig_farm') {
-    // two pigs in the yard
+    // muddy rearing pen with trough and pigs
     drawGood(c, -hw - 4, 6, 'pig');
-    drawGood(c, hw + 7, 5, 'pig');
+    drawPen(hw + 8, 8, 16, 8, 'rgba(136,100,64,0.72)', () => {
+      rect(c, hw + 1, 5, 7, 2.5, 'rgb(104,70,40)');
+      drawGood(c, hw + 10, 8, 'pig');
+    });
   }
   if (typeId === 'horse_stable' || typeId === 'camel_stable') {
-    // a bale of hay, a fence, and one of the animals in the yard
+    // a bale of hay, and an enclosed paddock with the animal
     ellipse(c, -hw - 5, 6, 5.4, 3.4, 'rgb(222,184,84)');
     ellipse(c, -hw - 5, 4, 5, 2.6, 'rgb(236,204,100)');
-    (typeId === 'horse_stable' ? drawHorse : drawCamel)(c, hw + 7, 9, -1);
-    for (let k = 0; k < 4; k++) line(c, hw - 6 + k * 8, 14 - k * 2, hw - 6 + k * 8, 8 - k * 2, 'rgb(96,64,36)', 1.4);
-    line(c, hw - 6, 10, hw + 18, 4, 'rgb(136,96,58)', 1.4);
+    drawPen(hw + 8, 8, 16, 8, typeId === 'camel_stable' ? 'rgba(196,166,108,0.55)' : 'rgba(122,148,74,0.55)', () => {
+      (typeId === 'horse_stable' ? drawHorse : drawCamel)(c, hw + 7, 10, -1);
+    });
   }
   if (typeId === 'carriage_works') {
     // a spare wheel, and a finished cart in the yard
@@ -2671,24 +2692,27 @@ function buildingBody(c, typeId, cast) {
     for (let k = 0; k < 3; k++) rect(c, -hw - 12, 8 + k * 2.2, 11, 1.8, 'rgb(188,150,96)');
   }
   if (typeId === 'cattle_farm') {
-    // two cows and a fence
+    // pasture pen with trough and cows
     drawCow(c, -hw - 6, 8, 1);
-    drawCow(c, hw + 8, 8, -1);
-    for (let k = 0; k < 4; k++) line(c, hw - 6 + k * 8, 14 - k * 2, hw - 6 + k * 8, 8 - k * 2, 'rgb(96,64,36)', 1.4);
-    line(c, hw - 6, 10, hw + 18, 4, 'rgb(136,96,58)', 1.4);
+    drawPen(hw + 8, 8, 16, 8, 'rgba(104,148,74,0.58)', () => {
+      rect(c, hw + 1, 5, 7, 2.5, 'rgb(112,76,42)');
+      drawCow(c, hw + 10, 9, -1);
+    });
   }
   if (typeId === 'goat_farm') {
+    // grassy hillside pen with goats
     drawGoat(c, -hw - 5, 8, 1);
-    drawGoat(c, hw + 7, 8, -1);
-    for (let k = 0; k < 4; k++) line(c, hw - 6 + k * 7, 14 - k * 2, hw - 6 + k * 7, 9 - k * 2, 'rgb(96,64,36)', 1.3);
-    line(c, hw - 6, 10.5, hw + 15, 5, 'rgb(136,96,58)', 1.3);
+    drawPen(hw + 8, 8, 15, 7.5, 'rgba(126,154,78,0.55)', () => {
+      drawGoat(c, hw + 8, 9, -1);
+    });
   }
   if (typeId === 'chicken_coop') {
+    // straw-lined chicken run with nesting eggs and hens
     drawChicken(c, -hw - 4, 7, 1);
-    drawChicken(c, hw + 5, 7, -1);
-    drawGood(c, hw + 8, 11, 'egg');
-    for (let k = 0; k < 4; k++) line(c, hw - 5 + k * 6, 13 - k * 1.8, hw - 5 + k * 6, 8.5 - k * 1.8, 'rgb(112,76,42)', 1.1);
-    line(c, hw - 5, 10, hw + 13, 5, 'rgb(150,108,64)', 1.1);
+    drawPen(hw + 7, 8, 14, 7, 'rgba(176,148,84,0.58)', () => {
+      drawChicken(c, hw + 5, 8, -1);
+      drawGood(c, hw + 10, 10, 'egg');
+    }, 'rgb(154,112,66)', 'rgb(112,76,42)');
   }
   if (typeId === 'dairy') {
     drawGood(c, -hw - 4, 6, 'milk');
@@ -2715,6 +2739,38 @@ function buildingBody(c, typeId, cast) {
     ellipse(c, hw + 4.4, 2.4, 4.4, 2, 'rgb(190,150,100)');
     line(c, hw + 3, 1.5, hw + 8, -4, css([0.4, 0.26, 0.12]), 1.4);
     poly(c, [[hw + 6.6, -5.4], [hw + 10, -3.6], [hw + 8.6, -1.6]], 'rgb(190,194,202)');
+  }
+  if (typeId === 'explorer_post') {
+    // signpost with compass map board, herbs, and spices by the door
+    line(c, -hw - 5, 6, -hw - 5, -7, 'rgb(104,76,44)', 1.8);
+    poly(c, [[-hw - 10, -5], [-hw - 1, -6.5], [-hw - 1, -2], [-hw - 10, -0.5]], 'rgb(232,216,178)');
+    circle(c, -hw - 5.5, -3.5, 1.5, 'rgb(186,62,48)');
+    drawGood(c, hw + 5, 5, 'herbs');
+    drawGood(c, hw + 11, 7, 'spices');
+  }
+  if (typeId === 'workshop') {
+    // outdoor craft bench with rations and healing salve
+    rect(c, -hw - 10, 1, 10, 2.2, 'rgb(132,92,52)');
+    line(c, -hw - 9, 3.2, -hw - 9, 6.5, 'rgb(96,64,36)', 1.4);
+    line(c, -hw - 1, 3.2, -hw - 1, 6.5, 'rgb(96,64,36)', 1.4);
+    drawGood(c, -hw - 5, -0.5, 'salve');
+    drawGood(c, hw + 6, 5, 'rations');
+    drawGood(c, hw + 12, 7.5, 'salve');
+  }
+  if (typeId === 'thief_den') {
+    // shadowy lantern, dagger emblem on the wall, and hidden loot by the side
+    circle(c, hw * 0.55, -LIFT - st.h * 0.65, 2.1, 'rgb(142,102,196)');
+    line(c, -hw * 0.55, -LIFT - st.h * 0.5, -hw * 0.55 + 4, -LIFT - st.h * 0.72, 'rgb(196,204,218)', 1.4);
+    drawGood(c, -hw - 5, 5.5, 'gold');
+    drawGood(c, hw + 6, 5.5, 'spices');
+  }
+  if (typeId === 'mill' || typeId === 'water_mill') {
+    drawGood(c, -hw - 5, 5.5, 'grain');
+    drawGood(c, hw + 6, 5, 'flour');
+  }
+  if (typeId === 'monument') {
+    rect(c, -hw - 2, 2.5, hw * 2 + 4, 3, 'rgb(234,230,218)');
+    circle(c, 0, -LIFT - st.h - st.roof - 3, 2.8, 'rgb(255,224,96)');
   }
 }
 
