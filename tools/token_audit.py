@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Measure where Claude tokens go in the Settlers game repo (stdlib only; backs the /token skill).
+"""Measure where Claude tokens go in the Settlers game repo (stdlib only; backs the /optimize skill).
 
 Usage (repo root):
     python3 tools/token_audit.py [context|files|sessions|all] [-n N] [--sessions K] [--match TEXT]
