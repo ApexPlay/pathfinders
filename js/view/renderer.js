@@ -264,6 +264,20 @@ export class Renderer {
       items.push([depth(vx, vy) + (working ? 1.3 : 0.3 + oy * 0.01), SETTLER, st, px, py]);
       if (working) chips.push([px + 12, py - 3, st]);
     }
+    const LEFT_WORK = new Set(['olive_grove', 'explorer_post', 'workshop', 'dairy', 'smelter', 'toolsmith', 'weaponsmith']);
+    for (const b of world.buildings) {
+      if (!b.constructed || b.razed || b.demolished || b.def.kind !== 'convert' || b.def.deposit || !b.workerInside || b.workTimer <= 0 || b.workerId < 0) continue;
+      const st = world.settlers[b.workerId];
+      if (!st || st.retired || st.state !== S.INSIDE) continue;
+      const p = toWorld(b.x, b.y);
+      const bs = art.styleOf(b.typeId);
+      const left = LEFT_WORK.has(b.typeId);
+      const px = p.x + (left ? -bs.hw - 2 : bs.hw + 2);
+      const py = p.y + (left ? 11 : 13);
+      if (px < view.x0 || px > view.x1 || py < view.y0 || py > view.y1) continue;
+      const proxy = { id: st.id, role: st.role, player: st.player, state: S.WORKING, tool: st.tool, carrying: '', fromCell: left ? b.cell + 1 : b.cell - 1, toCell: b.cell, isMoving: () => false };
+      items.push([depth(b.x, b.y) + 1.35, SETTLER, proxy, px, py]);
+    }
     items.sort((a, b) => a[0] - b[0]);
     ctx.imageSmoothingEnabled = true;
     this.settlerSpots = [];
