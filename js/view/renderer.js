@@ -15,6 +15,7 @@ import { Paths } from './paths.js';
 import { Ground, DEEP_WATER } from './ground.js';
 import * as art from './art.js';
 import { festivalLeft } from '../sim/festival.js';
+import { SAPLING_TICKS } from '../sim/world.js';
 import { sprite, stamp, setFar } from './sprites.js';
 import { petOf, petAt } from './looks.js';
 import { drawDaylight } from './daylight.js';
@@ -287,7 +288,10 @@ export class Renderer {
     for (const it of items) {
       switch (it[1]) {
         case TREE:
+          const young = world.saplings.get(it[2]); // a forester's tree grows from a small one
+          if (young) { ctx.save(); ctx.translate(it[3], it[4]); const k = 0.45 + 0.55 * (1 - young / SAPLING_TICKS); ctx.scale(k, k); ctx.translate(-it[3], -it[4]); }
           art.drawTree(ctx, it[3] + (struck.has(it[2]) ? Math.sin(time * 55) * 2.4 : 0), it[4], map.trees[it[2]], it[2] % W, (it[2] / W) | 0, far ? 0 : time);
+          if (young) ctx.restore();
           if (!far) leafy.push(it);
           for (const ds of drawnSettlers) {
             if (Math.abs(ds[3] - it[3]) < 16 && ds[4] > it[4] - 46 && ds[4] < it[4] + 2) occluded.add(ds);

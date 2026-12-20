@@ -3,7 +3,7 @@
 import { check, finish, note, section } from './report.js';
 import { Building, missingInputs, cnt } from '../js/sim/building.js';
 import { LEVELS, FIRST_RAID_SPREAD, threatened, raidGap, raidTarget, RAID_GAP_WEAK, RAID_GAP_STRONG } from '../js/sim/enemy.js';
-import { World as Real, TICKS_PER_SECOND, REGROW_TICKS } from '../js/sim/world.js';
+import { World as Real, TICKS_PER_SECOND, REGROW_TICKS, SAPLING_TICKS } from '../js/sim/world.js';
 import { unlockAll, hasTech } from '../js/sim/research.js';
 import { makeSave, loadSave } from '../js/sim/save.js';
 import { Match, checksum, MAX_LEAD } from '../js/net/match.js';
@@ -3533,6 +3533,24 @@ section('Co-op: send help to an ally');
   w.queue({ type: 'help', player: a });
   w.step();
   check(w.helpCall !== null, 'only the player who was asked can answer');
+}
+
+section('Forester trees grow before they can be felled');
+{
+  const w = new World(7);
+  const place = (t) => { const h = w.hq(1); for (let r = 3; r < 14; r++) for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) if (w.place(t, (h.x | 0) + dx, (h.y | 0) + dy, 1) === '') return true; return false; };
+  place('forester'); place('woodcutter');
+  let planted = -1, plantedAt = 0, felledEarly = false;
+  for (let t = 0; t < 4000; t++) {
+    w.step();
+    for (const [cell, left] of w.saplings) if (planted < 0 || cell === planted) { planted = cell; plantedAt = plantedAt || w.tick; }
+    if (planted >= 0 && w.map.trees[planted] === 0 && w.tick - plantedAt < SAPLING_TICKS - 5 && !w.saplings.has(planted)) { felledEarly = true; break; }
+  }
+  check(planted >= 0, 'a forester plants a young tree');
+  check(!felledEarly, 'a woodcutter leaves a forester\'s young tree alone until it is grown');
+  const w2 = new World(7); w2.saplings.set(5, 3); w2.map.trees[5] = 2;
+  for (let i = 0; i < 4; i++) w2.step();
+  check(!w2.saplings.has(5) && w2.map.trees[5] > 0, 'a young tree grows up after its time');
 }
 
 finish('sim');

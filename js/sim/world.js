@@ -47,6 +47,7 @@ const FREE_SETTLERS = 14; // beyond this, every new settler eats one food
 const SPAWN_EVERY = 60;
 export const EASY_REGROW_TICKS = 600; // on Easy, half that
 export const EASY_BONUS = { plank: 12, stone: 12, bread: 6 }; // extra goods in an Easy player's headquarters
+export const SAPLING_TICKS = 1200; // a tree a forester plants grows this long before a woodcutter may fell it
 export const REGROW_TICKS = 1200; // a picked wild plant is ripe again after 2 minutes
 export const MAP_SIZE = 102;
 export const WATERED_GROWTH = 0.7; // of the usual time, for a field near water
@@ -131,6 +132,7 @@ export class World {
     this.posture = {};             // military posture per player ('threat' or 'border')
     this.resultReason = '';     // how it ended in peace: '', 'monument' or 'population'
     this.fieldTimers = new Map(); // cell -> ticks until the crop is ripe
+    this.saplings = new Map();    // cell -> ticks until a forester's young tree is full grown
     this.plantTimers = new Map(); // cell -> ticks until a picked wild plant is ripe again
     this.spareTool = [0, 0, 0, 0]; // ticks each headquarters has spent forging a spare tool
     this.tick = 0;
@@ -738,6 +740,10 @@ export class World {
   }
 
   _growPlants() {
+    for (const [cell, left] of this.saplings) {
+      if (left > 1 && this.map.trees[cell] > 0) this.saplings.set(cell, left - 1);
+      else this.saplings.delete(cell);
+    }
     for (const [cell, left] of this.plantTimers) {
       if (left > 1) this.plantTimers.set(cell, left - 1);
       else {
@@ -1063,7 +1069,7 @@ export class World {
     // only hunters and foragers go out past the border
     const roams = b.def.resource === 'game' || b.def.resource === 'fruit';
     if (!roams && this.territory.ownerAt(i % this.map.width, (i / this.map.width) | 0) !== b.player) return false;
-    if (b.def.resource === 'tree') return this.map.trees[i] > 0;
+    if (b.def.resource === 'tree') return this.map.trees[i] > 0 && !this.saplings.has(i);
     if (b.def.resource === 'rock') return this.map.rocks[i] > 0;
     if (b.def.resource === 'fruit') return this.map.ripe[i] > 0;
     if (b.def.resource === 'game') return this.map.game[i] > 0 && this.map.isClear(i);
@@ -1245,6 +1251,7 @@ export class World {
     if (b.kind === 'plant' && this.map.isClear(target) && !this.occupancy.has(target)) {
       this._clearPlants(target);
       this.map.plantTree(target);
+      this.saplings.set(target, SAPLING_TICKS);
       this.wear.clear(target);
     }
     let p = this.paths.find(s.cell, b.door);

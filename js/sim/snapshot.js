@@ -132,6 +132,7 @@ export function restore(snap, World) {
   }
   if (!w.research) { w.research = {}; unlockAll(w); } // a town from before the research tree has it all
   w.helpCall ??= null;
+  w.saplings ??= new Map();
   w.rescue ??= newRescue();
   w.fleet ??= [];
   w.fleetSeq ??= 0;
