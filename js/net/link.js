@@ -10,6 +10,7 @@ const RELAYS = ['wss://broker.emqx.io:8084/mqtt', 'wss://broker.hivemq.com:8884/
 const ANSWER_MS = 15000; // how long the guest waits to be let in
 const BEAT_MS = 2000;
 const SILENT_MS = 30000; // no sign of life for this long and they have gone
+const REPLACE_MS = 6000;  // a seat whose guest has been quiet this long (a try that never finished) goes to a newcomer, while the lobby is open
 // no 0 or O, 1, I or L: codes get read out and typed by hand
 const LETTERS = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
 export const CODE_LENGTH = 8;
@@ -71,7 +72,7 @@ async function meetingPlace(code) {
  * `link.send(msg, seat)` to one. Without `onGuestLeft`, the connection ends when the one guest goes.
  */
 async function end(isHost, version, code, handlers) {
-  const { onOpen, onMessage, onClose, onFail, maxGuests = 1, onJoin = () => 2, onGuest, onGuestLeft } = handlers;
+  const { onOpen, onMessage, onClose, onFail, maxGuests = 1, onJoin = () => 2, onGuest, onGuestLeft, canReplace = () => false } = handlers;
   const place = await meetingPlace(code);
   const inbox = isHost ? place.hostTopic : place.guestTopic;
   const outbox = isHost ? place.guestTopic : place.hostTopic;
@@ -161,6 +162,9 @@ async function end(isHost, version, code, handlers) {
         let g = guests.get(note.from);
         if (!g) {
           if (note.v !== version) { post(socket, { k: 'no', to: note.from, why: 'version' }); return; }
+          if (guests.size >= maxGuests && onGuestLeft && canReplace()) { // a try that never finished must not hold the seat for 30 seconds
+            for (const [id, o] of guests) if (performance.now() - o.heard > REPLACE_MS) { drop(id); break; }
+          }
           const seat = guests.size >= maxGuests ? 0 : onJoin(note.from);
           if (!seat) { post(socket, { k: 'no', to: note.from, why: 'full' }); return; }
           g = { seat, socket, heard: performance.now() };

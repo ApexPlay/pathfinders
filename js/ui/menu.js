@@ -18,7 +18,7 @@ const BAD_CODE = `A code is ${CODE_LENGTH} letters and numbers. Check it and try
 const WHY = {
   none: "No game found with that code. Check it, and that your friend's game is still open.",
   version: 'You two have different versions of the game. Both reload the page, then start again.',
-  full: 'That game already has all its players.',
+  full: "That game already has all its players, or it has started. Ask the host to check the lobby, then try again.",
   network: 'Could not reach the relay that carries the game. Check your internet connection and try again.',
 };
 
@@ -232,6 +232,7 @@ export class Menu {
     const free = () => config.seats.map((k, i) => [k, i + 1]).filter(([k, seat]) => seat > 1 && k === 'human').map(([, seat]) => seat).filter((seat) => !lobby.joined.has(seat));
     return {
       maxGuests: config.friends,
+      canReplace: () => mine === this.attempt && !lobby.started,
       onJoin: () => {
         if (mine !== this.attempt || lobby.started) return 0;
         const seat = free()[0] || 0;
