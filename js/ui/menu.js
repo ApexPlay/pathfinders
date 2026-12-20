@@ -82,6 +82,7 @@ export class Menu {
       if (config.friends > 0) this.host(null, config);
       else on.onParty?.(config);
     });
+    $('joinparty').addEventListener('click', () => this.page('join')); // a friend of someone else's party joins with their code
     $('lobbystart').addEventListener('click', () => this.startParty());
     const awake = $('awake'); // only where the browser can keep the screen on
     const awakeLabel = () => { awake.textContent = `Keep screen on: ${awakeWanted() ? 'on' : 'off'}`; };
