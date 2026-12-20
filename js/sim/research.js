@@ -4,6 +4,7 @@
 // changes the world through the commands and ticks the world gives it, so replays agree.
 import { TECHS, techOf } from '../data.js';
 import { festivalLeft, festivalLength, FESTIVAL_COOLDOWN } from './festival.js';
+import { powInt } from './powint.js';
 
 export const MASTERY = {
   scholar_festival: { name: "Scholar's Festival", desc: 'Starts a +20% speed festival without bread or honey', base: 6, step: 0 },
@@ -27,7 +28,7 @@ export const masteryCost = (world, player, id) => {
   return m ? m.base + masteryLevel(world, player, id) * m.step : 0;
 };
 export const tacticsHp = (world, player) => masteryLevel(world, player, 'military_tactics');
-export const craftPace = (world, player) => 0.95 ** masteryLevel(world, player, 'master_crafts');
+export const craftPace = (world, player) => powInt(0.95, masteryLevel(world, player, 'master_crafts'));
 
 /** '' if `typeId` can be built now, else what to research first. */
 export function lockedText(world, player, typeId) {

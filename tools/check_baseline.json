@@ -1,7 +1,7 @@
 {
-  "saveVersion": 60,
+  "saveVersion": 61,
   "protocol": 21,
-  "rulesHash": "23bded767dae",
+  "rulesHash": "e770f8a238a0",
   "ordersHash": "ad3937407d39",
   "worldFields": [
     "aiPlayers",
