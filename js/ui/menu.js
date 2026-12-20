@@ -75,7 +75,7 @@ export class Menu {
     for (const b of this.el.querySelectorAll('[data-seat]')) {
       b.addEventListener('click', () => { const s = this.party.seats; const k = Number(b.dataset.seat); s[k] = { computer: 'friend', friend: 'empty', empty: 'computer' }[s[k]]; this.drawParty(); });
     }
-    $('partymode').addEventListener('click', () => { this.party.mode = this.party.mode === 'ffa' ? 'teams' : 'ffa'; this.drawParty(); });
+    $('partymode').addEventListener('click', () => { const m = this.partyModes(); this.party.mode = m[(m.indexOf(this.party.mode) + 1) % m.length]; this.drawParty(); });
     for (const b of $('partylevel').children) b.addEventListener('click', () => { this.party.level = b.dataset.level; this.drawParty(); });
     $('startparty').addEventListener('click', () => {
       const config = this.partyConfig();
@@ -105,20 +105,32 @@ export class Menu {
   partyConfig() {
     const taken = this.party.seats.filter((s) => s !== 'empty');
     const seats = ['human', ...taken.map((s) => (s === 'friend' ? 'human' : 'ai'))];
-    const teams = this.party.mode === 'teams' && seats.length === 4 ? [1, 1, 2, 2] : seats.map((_, i) => i + 1);
+    const teams = this.party.mode === 'teams' && seats.length === 4 ? [1, 1, 2, 2]
+      : this.party.mode === 'coop' ? seats.map((s) => (s === 'human' ? 1 : 2)) // every person on one team, the computer towns on the other
+        : seats.map((_, i) => i + 1);
     return { seats, teams, level: this.party.level, friends: taken.filter((s) => s === 'friend').length };
+  }
+
+  /** The ways this party can play: every town for itself, two teams of two (4 towns), or people together against the computer. */
+  partyModes() {
+    const t = this.party.seats.filter((s) => s !== 'empty');
+    const modes = ['ffa'];
+    if (t.length === 3) modes.push('teams');
+    if (t.includes('friend') && t.includes('computer')) modes.push('coop');
+    return modes;
   }
 
   drawParty() {
     const p = this.party;
     const taken = p.seats.filter((s) => s !== 'empty').length;
     p.seats.forEach((s, k) => { $(`seat${k}`).textContent = `Town ${k + 2}: ${s === 'empty' ? 'none' : s === 'friend' ? 'Friend' : 'Computer'}`; });
-    const teamsOk = taken === 3;
-    if (!teamsOk) p.mode = 'ffa';
-    $('partymode').textContent = p.mode === 'ffa' ? 'Every town for itself' : 'Two teams of two';
-    $('partymode').disabled = !teamsOk;
+    const modes = this.partyModes();
+    if (!modes.includes(p.mode)) p.mode = 'ffa';
+    $('partymode').textContent = { ffa: 'Every town for itself', teams: 'Two teams of two', coop: 'Co-op: friends together against the computer' }[p.mode];
+    $('partymode').disabled = modes.length < 2;
     $('partynote').textContent = p.mode === 'teams'
       ? 'You and the first computer town against the other two. The last team standing wins.'
+      : p.mode === 'coop' ? 'You and your friends are one team against the computer towns. Win by capturing every computer headquarters or stronghold.'
       : taken === 0 ? 'Add at least one town to play against.' : 'The last town standing wins. Capture a headquarters or stronghold to knock a town out.';
     for (const b of $('partylevel').children) b.classList.toggle('on', b.dataset.level === p.level);
     $('startparty').disabled = taken === 0;

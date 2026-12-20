@@ -3553,6 +3553,17 @@ section('Forester trees grow before they can be felled');
   check(!w2.saplings.has(5) && w2.map.trees[5] > 0, 'a young tree grows up after its time');
 }
 
+section('Party co-op: people on one team against the computer');
+{
+  for (const [seats, teams] of [[['human', 'human', 'ai'], [1, 1, 2]], [['human', 'human', 'human', 'ai'], [1, 1, 1, 2]]]) {
+    const w = new World(5, { party: { seats, teams } });
+    const last = seats.length;
+    let ok = true;
+    try { for (let i = 0; i < 1500; i++) w.step(); } catch (e) { ok = false; }
+    check(ok && !w.foes(1, 2) && w.foes(1, last) && w.teamOf(1) === w.teamOf(2) && w.teamOf(last) !== w.teamOf(1), `${seats.length} towns: the people are allies and the computer is the foe`);
+  }
+}
+
 finish('sim');
 
 // --- 2-player trade (blocked during attacks) --------------------------------------
