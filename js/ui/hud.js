@@ -1112,7 +1112,7 @@ export class Hud {
     if (b.paused) return 'Paused. It takes nothing in and makes nothing. Tap Resume to start it again.';
     if (b.cutOff > this.world.tick) return "Carriers can't reach this. Clear a way to its door.";
     if (b.kind === 'housing') return `Room for ${b.def.housing} more settlers.`;
-    if (b.kind === 'post') return 'Swaps your surplus goods for your teammate\'s, by itself, every 30 seconds. It works once you both have a Trading Post.';
+    if (b.kind === 'post') return 'Swaps your surplus goods for your teammate\'s, by itself, every 30 seconds, and earns you both gold for each kind of good swapped. It works once you both have a Trading Post.';
     if (b.kind === 'decoration') return 'It makes the town prettier, and every festival you hold lasts 30 seconds longer.';
     if (b.workerId === -1 && b.noTool && b.needs === 'archer') return 'Needs a trained archer. Archers come from an Archery Range (2 planks + bread).';
     if (b.workerId === -1 && b.noTool && b.needs === 'soldier') return 'Needs a trained soldier. Soldiers come from a Barracks (a sword and any food; bread is quickest).';

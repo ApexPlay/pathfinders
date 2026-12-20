@@ -27,7 +27,7 @@ import { demolish, claimsLand, cancelDeliveries, releaseWorker, returnTool, clai
 import { upgrade, upgradeGroup } from './upgrade.js';
 import { newQuests, updateQuests } from './quests.js';
 import { placeFinds, updateFinds } from './finds.js';
-import { updateTradePosts } from './tradepost.js';
+import { updateTradePosts, tellAlliesOfPost } from './tradepost.js';
 import { newSignals, updateSignals, gift, offerTrade, acceptTrade, declineTrade, ping, emote } from './signals.js';
 import { newFestival, startFestival, festivalLeft, FESTIVAL_PACE } from './festival.js';
 import { updateEnemyTown } from './enemy.js';
@@ -823,6 +823,7 @@ export class World {
             this.tally.built[b.player]++;
             this.buildingsVersion++;
             this.say(b.player, `${b.name} finished`);
+            if (b.typeId === 'trading_post') tellAlliesOfPost(this, b.player);
           }
         }
         continue;

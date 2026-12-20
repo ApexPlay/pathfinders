@@ -334,6 +334,7 @@ export const TECHS = {
   wagons: { group: 'Transport', name: 'Carriages', cost: 10, needs: ['horses', 'smelting'], unlocks: ['carriage_works'], gives: 'carriages, which carry four' },
   magic: { group: 'Magic and sea', name: 'Spellcraft', cost: 12, needs: ['gold', 'groves'], unlocks: ['mage_hut'], gives: 'spells to shield your attackers' },
   sailing: { group: 'Magic and sea', name: 'Seafaring', cost: 10, needs: [], unlocks: ['shipyard'], gives: 'boats, to fish at sea or shoot from' },
+  trade: { group: 'Transport', name: 'Trade', cost: 6, needs: [], unlocks: ['trading_post'], gives: 'trading posts, which swap spare goods with your teammate and earn gold' },
   roads: { group: 'Transport', name: 'Paved roads', cost: 8, needs: ['mining'], unlocks: [], gives: 'stone-paved roads that speed up carriers' },
 };
 
