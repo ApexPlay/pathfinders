@@ -60,7 +60,7 @@ function depart(world, tr, goods) {
   const a = postOf(world, from), b = postOf(world, to), w = W(world);
   const [fx, fy, tx, ty] = [a.door % w, (a.door / w) | 0, b.door % w, (b.door / w) | 0];
   const dx = Math.abs(tx - fx), dy = Math.abs(ty - fy);
-  const mount = fastestWay(world, from);
+  const mount = fastestWay(world, tr.a);
   const ticks = Math.max(20, Math.ceil(((Math.max(dx, dy) + Math.min(dx, dy) * 0.5) * STEP_LENGTH) / paceOf(mount)[1]));
   tr.trip = { from, to, mount, fx, fy, tx, ty, start: world.tick, ticks, goods };
 }
@@ -74,28 +74,35 @@ function arrive(world, tr) {
   const c = tr.trip;
   tr.trip = null;
   tr.at = c.to;
-  tr.restUntil = world.tick + REST_TICKS;
+  const home = c.to === tr.a;
+  if (home) tr.restUntil = world.tick + REST_TICKS; // a trader rests only at its own town's post
   const dest = !world.out[c.to] && world.hq(c.to) ? c.to : c.from; // a town that has gone: the trader walks home
-  const text = c.goods.map(([g, n]) => `${n} ${goodName(g).toLowerCase()}`).join(', ');
-  for (const [good, n] of c.goods) if (world.hq(dest)) add(world.hq(dest).stockOut, good, n);
-  if (dest !== c.to) return;
-  const notes = [];
-  for (const p of [c.from, c.to]) {
-    const [good, n] = reward(world);
-    if (world.hq(p)) add(world.hq(p).stockOut, good, n);
-    notes.push(`+${n} ${goodName(good).toLowerCase()}`);
+  if (c.goods.length) {
+    const text = c.goods.map(([g, n]) => `${n} ${goodName(g).toLowerCase()}`).join(', ');
+    for (const [good, n] of c.goods) if (world.hq(dest)) add(world.hq(dest).stockOut, good, n);
+    if (dest === c.to) {
+      const notes = [];
+      for (const p of [c.from, c.to]) {
+        const [good, n] = reward(world);
+        if (world.hq(p)) add(world.hq(p).stockOut, good, n);
+        notes.push(`+${n} ${goodName(good).toLowerCase()}`);
+      }
+      const owner = tr.a;
+      world.say(c.from, `Your trader ${c.from === owner ? 'reached your ally' : 'is back'} with ${text} (${notes[0]})`);
+      world.say(c.to, `A trader brought you ${text} (${notes[1]})`);
+    }
   }
-  world.say(c.from, `Your trader reached your ally with ${text} (${notes[0]}). It rests for 5 minutes`);
-  world.say(c.to, `A trader brought you ${text} (${notes[1]}). It rests for 5 minutes`);
+  if (home) world.say(tr.a, 'Your trader is resting at your Trading Post for 5 minutes');
+  else if (!world.out[tr.b] && hasPost(world, tr.b) && hasPost(world, tr.a)) depart(world, tr, load(world, tr.b, tr.a)); // straight back, with their spare goods
+  else { tr.at = tr.a; tr.restUntil = world.tick + REST_TICKS; }
 }
 
 export function updateTradePosts(world) {
   if (world.result) return;
-  if (world.tick % 100 === 0) { // a trader for every pair of allies who both have a post
+  if (world.tick % 100 === 0) { // each player with a post gets a trader to every ally who has one
     const people = world.humans.filter((p) => !world.out[p] && world.hq(p) && hasPost(world, p));
-    for (let i = 0; i < people.length; i++) for (let j = i + 1; j < people.length; j++) {
-      const [a, b] = [people[i], people[j]];
-      if (world.teamOf(a) !== world.teamOf(b) || world.traders.some((t) => t.a === a && t.b === b)) continue;
+    for (const a of people) for (const b of people) {
+      if (a === b || world.teamOf(a) !== world.teamOf(b) || world.traders.some((t) => t.a === a && t.b === b)) continue;
       world.traders.push({ id: world.traderSeq++, a, b, at: a, restUntil: world.tick, trip: null });
     }
   }
@@ -104,11 +111,11 @@ export function updateTradePosts(world) {
       if (world.tick >= tr.trip.start + tr.trip.ticks) arrive(world, tr);
       continue;
     }
+    if (tr.at !== tr.a) { tr.at = tr.a; tr.restUntil = world.tick + REST_TICKS; } // never left stranded at an ally's post
     if (world.tick < tr.restUntil || world.tick % 30 !== 0 || inCombat(world)) continue;
-    const to = tr.at === tr.a ? tr.b : tr.a;
-    if (world.out[tr.at] || world.out[to] || !hasPost(world, tr.at) || !hasPost(world, to)) continue;
-    const goods = load(world, tr.at, to);
-    if (goods.length) depart(world, tr, goods);
+    if (world.out[tr.a] || world.out[tr.b] || !hasPost(world, tr.a) || !hasPost(world, tr.b)) continue;
+    const out = load(world, tr.a, tr.b);
+    if (out.length || load(world, tr.b, tr.a).length) depart(world, tr, out); // sets out if either side has spare goods
   }
 }
 

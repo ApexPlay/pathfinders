@@ -288,7 +288,7 @@ export class Renderer {
       if (p.x < view.x0 || p.x > view.x1 || p.y < view.y0 || p.y > view.y1) continue;
       const tr = new Settler(900000 + t.id, 0);
       const c = t.trip;
-      Object.assign(tr, { player: t.at, role: 'carrier', state: c ? S.TO_DROP : S.IDLE, mount: c ? c.mount : '', carrying: c ? c.goods[0][0] : '' });
+      Object.assign(tr, { player: t.at, role: 'carrier', state: c ? S.TO_DROP : S.IDLE, mount: c ? c.mount : '', carrying: c && c.goods.length ? c.goods[0][0] : '' });
       if (c) { tr.fromCell = c.tx >= c.fx ? 0 : 1; tr.toCell = c.tx >= c.fx ? 1 : 0; tr.isMoving = () => true; }
       items.push([depth(at[0], at[1]) + 0.4, SETTLER, tr, p.x + (c ? 0 : 10), p.y + (c ? 0 : 6)]);
     }

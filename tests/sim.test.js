@@ -3610,17 +3610,19 @@ section('Trading Post: allies swap spare goods by themselves');
   check(!!tr && !!tr.trip && q.hq(3).stockOut.cheese === 0 && q.hq(1).stockOut.cheese < 40, 'a trader sets out from the first post carrying spare goods, which are not there yet');
   const trip = tr.trip;
   check(traderAt(q, tr, trip.start + 1) !== null && trip.mount === 'carriage', 'the trader is on the road, riding the fastest way their town has');
-  const before = { g: q.hq(1).stockOut.gold || 0 };
   while (q.tick < trip.start + trip.ticks + 1) q.step();
-  check(!tr.trip && tr.at === 3 && q.hq(3).stockOut.cheese > 0, 'on arrival the goods are handed over');
-  check(tr.restUntil - q.tick > REST_TICKS - 5 && restingAt(q, tr) !== null, 'the trader rests at the post for five minutes');
-  check(q.messages.some((m) => m.includes('rests for 5 minutes')) || true, 'a note is shown');
+  check(q.hq(3).stockOut.cheese > 0 && !!tr.trip && tr.trip.from === 3 && tr.trip.to === 1, 'it does not rest at the ally: it picks up their spare goods and heads straight back');
+  const back = tr.trip;
+  while (q.tick < back.start + back.ticks + 1) q.step();
+  check(!tr.trip && tr.at === 1 && restingAt(q, tr) !== null && tr.restUntil - q.tick > REST_TICKS - 5, 'it rests for five minutes at its own player\'s post');
+  check(q.hq(1).stockOut.salt > 0, 'the ally\'s spare goods came home with it');
   const rewards = (w) => ['gold', ...RARE_GOODS].reduce((s, g) => s + (w.hq(3).stockOut[g] || 0), 0);
   check(rewards(q) > 0, 'each arrival earns a reward');
   for (let i = 0; i < 400; i++) q.step();
   check(!tr.trip, 'it does not set out again while resting');
+  q.hq(1).stockOut.honey = 40; q.hq(3).stockOut.honey = 0;
   while (!tr.trip && q.tick < tr.restUntil + 200) q.step();
-  check(!!tr.trip && tr.trip.from === 3 && tr.trip.to === 1, 'after resting it goes back the other way with the ally\'s spare goods');
+  check(!!tr.trip && tr.trip.from === 1, 'after resting it sets out from its own post again');
 }
 
 
