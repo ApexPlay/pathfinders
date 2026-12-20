@@ -1961,6 +1961,7 @@ export const STYLES = {
   stronghold: { hw: 30, h: 28, roof: 22, wall: [0.4, 0.4, 0.46], roofCol: [0.2, 0.3, 0.7], tex: 'stone' },
   archery_range: { hw: 25, h: 13, roof: 13, wall: [0.68, 0.54, 0.34], roofCol: [0.28, 0.44, 0.24], tex: 'plank' },
   watchtower: { hw: 13, h: 46, roof: 16, wall: [0.6, 0.43, 0.26], roofCol: [0.3, 0.44, 0.24], tex: 'log' },
+  trading_post: { hw: 21, h: 14, roof: 14, wall: [0.78, 0.62, 0.4], roofCol: [0.66, 0.24, 0.2], tex: 'plank' },
   bench: { hw: 12, h: 8, roof: 0, wall: [0.55, 0.38, 0.22], roofCol: [0.5, 0.35, 0.2], tex: 'plank', deco: 'bench' },
   lamp_post: { hw: 9, h: 28, roof: 0, wall: [0.25, 0.22, 0.22], roofCol: [0.4, 0.3, 0.2], tex: 'stone', deco: 'lamp' },
   flower_bed: { hw: 14, h: 5, roof: 0, wall: [0.4, 0.28, 0.16], roofCol: [0.5, 0.3, 0.3], tex: 'plank', deco: 'flowers' },

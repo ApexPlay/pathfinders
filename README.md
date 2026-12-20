@@ -20,6 +20,7 @@ maps, text and interface. Never use or trace assets from the original games.
 - A research tree. Mines, the smelter, weaponsmith, animals, horses, gold, magic and boats are locked
   at the start. A Library (under Town) has a scholar who makes a research point every 25 seconds
   (one Library is enough: upgrade it up to three times, each taking 30% off the time). Spend points under Research (top bar) on a step, which opens the
+  A Trading Post (under Town) has no worker: when you and a teammate each have one, it swaps spare goods between you every 30 seconds (above 20 in store from one side, 6 or fewer on the other).
   buildings, goods and tools it names; copper tools and ingots wait for Copper working. The
   computer earns a point every 30 seconds on Normal (every 45 on Easy, 22 on Hard) and buys the steps in its own order.
   The steps and costs are `TECHS` in `js/data.js`.

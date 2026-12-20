@@ -16,7 +16,7 @@ const ATTACK_STATES = new Set([S.ATTACKING, S.FIGHTING, S.INTERCEPT, S.SKIRMISH,
 export const newSignals = () => ({ pings: [], trades: [], next: 0 });
 export const inCombat = (world) => world.settlers.some((s) => !s.retired && ATTACK_STATES.has(s.state));
 
-const available = (world, good, player) => [world.hq(player), ...world.stores(player)].reduce((n, b) => n + Math.max(0, b.availableOut(good)), 0);
+export const availableGood = (world, good, player) => [world.hq(player), ...world.stores(player)].reduce((n, b) => n + Math.max(0, b.availableOut(good)), 0);
 /** Who a trade offer goes to: your ally, your rival, or in a party the person you pick (`to`), or the only other person there is. */
 const partnerOf = (world, player, to = 0) => {
   if (world.party) {
@@ -38,7 +38,7 @@ export function gift(world, player, good, n) {
   if (!GIFT_GOODS.includes(good)) return "That can't be sent";
   n = Math.floor(Number(n));
   if (!(n >= 1) || n > GIFT_MAX) return `Send between 1 and ${GIFT_MAX}`;
-  const have = available(world, good, player);
+  const have = availableGood(world, good, player);
   if (have < n) return `You only have ${have} ${goodName(good).toLowerCase()} in store`;
   for (let k = 0; k < n; k++) add(world.sourceOf(good, player).stockOut, good, -1);
   add(world.hq(ally).stockOut, good, n);
@@ -59,7 +59,7 @@ export function offerTrade(world, player, giveGood, giveN, wantGood, wantN, toWh
   giveN = Math.floor(Number(giveN));
   wantN = Math.floor(Number(wantN));
   if (!(giveN >= 1) || giveN > GIFT_MAX || !(wantN >= 1) || wantN > GIFT_MAX) return `Trade between 1 and ${GIFT_MAX}`;
-  const have = available(world, giveGood, player);
+  const have = availableGood(world, giveGood, player);
   if (have < giveN) return `You only have ${have} ${goodName(giveGood).toLowerCase()} in store`;
   const trades = world.signals.trades || (world.signals.trades = []);
   for (let i = trades.length - 1; i >= 0; i--) if (trades[i].from === player) trades.splice(i, 1);
@@ -79,8 +79,8 @@ export function acceptTrade(world, player, id) {
   if (idx < 0) return 'That trade offer is gone';
   const t = trades[idx];
   if (world.out[t.from] || !world.hq(t.from) || !world.hq(player)) return "Can't trade now";
-  if (available(world, t.giveGood, t.from) < t.giveN) return `The other player no longer has ${t.giveN} ${goodName(t.giveGood).toLowerCase()}`;
-  if (available(world, t.wantGood, player) < t.wantN) return `You need ${t.wantN} ${goodName(t.wantGood).toLowerCase()} in store`;
+  if (availableGood(world, t.giveGood, t.from) < t.giveN) return `The other player no longer has ${t.giveN} ${goodName(t.giveGood).toLowerCase()}`;
+  if (availableGood(world, t.wantGood, player) < t.wantN) return `You need ${t.wantN} ${goodName(t.wantGood).toLowerCase()} in store`;
   for (let k = 0; k < t.giveN; k++) add(world.sourceOf(t.giveGood, t.from).stockOut, t.giveGood, -1);
   for (let k = 0; k < t.wantN; k++) add(world.sourceOf(t.wantGood, player).stockOut, t.wantGood, -1);
   add(world.hq(player).stockOut, t.giveGood, t.giveN);

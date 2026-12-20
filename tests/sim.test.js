@@ -3564,6 +3564,24 @@ section('Party co-op: people on one team against the computer');
   }
 }
 
+section('Trading Post: allies swap spare goods by themselves');
+{
+  const w = new World(4, { coop: true });
+  const post = (p) => { const h = w.hq(p); h.stockOut.plank = 200; h.stockOut.stone = 200; for (let r = 3; r < 12; r++) for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) { if (w.place('trading_post', h.x + dx, h.y + dy, p) === '') { const b = w.buildings.filter((x) => x.typeId === 'trading_post' && x.player === p).pop(); b.constructed = true; return b; } } return null; };
+  check(!!post(1) && !!post(3), 'both allies can build a Trading Post');
+  w.hq(1).stockOut.cheese = 40; w.hq(1).stockOut.fish = 0;
+  w.hq(3).stockOut.cheese = 0; w.hq(3).stockOut.fish = 40;
+  const c1 = w.hq(1).stockOut.cheese, f1 = w.hq(1).stockOut.fish;
+  for (let i = 0; i < 700; i++) w.step();
+  check(w.hq(1).stockOut.cheese < c1 && w.hq(3).stockOut.cheese > 0 && w.hq(1).stockOut.fish > f1, 'spare goods move to the ally who has none, and come back the other way');
+  check((w.hq(1).stockOut.cheese || 0) >= 12 && (w.hq(3).stockOut.fish || 0) >= 12, 'the sender keeps a stock');
+  const v = new World(4, { coop: true });
+  const hq = v.hq(1); hq.stockOut.plank = 200; hq.stockOut.stone = 200; hq.stockOut.gold = 60; v.hq(3).stockOut.gold = 0;
+  for (let r = 3; r < 12 && !v.buildings.some((x) => x.typeId === 'trading_post'); r++) for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) if (!v.buildings.some((x) => x.typeId === 'trading_post')) { if (v.place('trading_post', hq.x + dx, hq.y + dy, 1) === '') v.buildings.filter((x) => x.typeId === 'trading_post').pop().constructed = true; }
+  for (let i = 0; i < 700; i++) v.step();
+  check(v.hq(3).stockOut.gold === 0 && v.hq(1).stockOut.gold === 60, 'with only one Trading Post nothing is swapped');
+}
+
 finish('sim');
 
 // --- 2-player trade (blocked during attacks) --------------------------------------

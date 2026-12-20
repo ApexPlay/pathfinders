@@ -4,7 +4,7 @@ import { BUILDINGS, GOODS, FOODS, TOOLS, TROOPS, recipesOf, TECHS, TECH_GROUPS }
 import { check as need, finish, section } from './report.js';
 import { STYLES, ROLE_COLORS, goodBody } from '../js/view/art.js';
 
-const KINDS = ['storage', 'gather', 'plant', 'convert', 'farm', 'military', 'watch', 'housing', 'monument', 'decoration'];
+const KINDS = ['storage', 'gather', 'plant', 'convert', 'farm', 'military', 'watch', 'housing', 'monument', 'decoration', 'post'];
 const RESOURCES = ['tree', 'rock', 'fish', 'game', 'fruit'];
 
 const isGood = (g) => Object.hasOwn(GOODS, g);

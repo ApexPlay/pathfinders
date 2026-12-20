@@ -53,6 +53,8 @@ export const BUILDINGS = {
   storage: { name: 'Storage', kind: 'storage', cost: { plank: 3 }, capacity: 25 },
   house: { name: 'House', kind: 'housing', cost: { plank: 3, stone: 2 }, housing: 10 },
   // Pretty things for the town. No worker. Each finished one makes a festival last longer (see sim/festival.js).
+  // Needs no worker: when you and a teammate both have one, it swaps goods you have plenty of for goods they have plenty of (sim/tradepost.js).
+  trading_post: { name: 'Trading Post', kind: 'post', cost: { plank: 6, stone: 4 } },
   bench: { name: 'Bench', kind: 'decoration', cost: { plank: 1 } },
   lamp_post: { name: 'Lamp Post', kind: 'decoration', cost: { plank: 1, stone: 1 } },
   flower_bed: { name: 'Flower Bed', kind: 'decoration', cost: { plank: 1 } },

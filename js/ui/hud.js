@@ -29,7 +29,7 @@ const GROUPS = [
   ['Army', ['weaponsmith', 'barracks', 'guard_tower', 'archery_range', 'watchtower', 'thief_den']],
   ['Magic', ['mage_hut', 'healer']],
   ['Transport', ['horse_stable', 'camel_stable', 'carriage_works', 'shipyard']],
-  ['Town', ['house', 'storage', 'library', 'monument', 'bench', 'lamp_post', 'flower_bed', 'fountain']],
+  ['Town', ['house', 'storage', 'trading_post', 'library', 'monument', 'bench', 'lamp_post', 'flower_bed', 'fountain']],
 ];
 const STOCK_GROUPS = STORE_GROUPS;
 const ALWAYS_SHOWN = ['log', 'plank', 'stone', 'iron_tool', 'soldier'];
@@ -940,7 +940,7 @@ export class Hud {
   waitingKind(b) {
     if (b.player !== this.me || !b.constructed || b.demolished || b.razed || b.isStorage) return '';
     if (b.kind === 'military' || b.kind === 'watch') return b.workerId === -1 ? 'worker' : '';
-    if (b.workerId < -1 || b.kind === 'housing' || b.kind === 'decoration') return ''; // a House has no worker to wait for
+    if (b.workerId < -1 || b.kind === 'post' || b.kind === 'housing' || b.kind === 'decoration') return ''; // a House has no worker to wait for
     const text = this.workerStatus(b);
     if (text.startsWith('Needs a tool')) return 'tool';
     if (text.startsWith('Needs a') || text.startsWith('Waiting for a free')) return 'worker';
@@ -1112,6 +1112,7 @@ export class Hud {
     if (b.paused) return 'Paused. It takes nothing in and makes nothing. Tap Resume to start it again.';
     if (b.cutOff > this.world.tick) return "Carriers can't reach this. Clear a way to its door.";
     if (b.kind === 'housing') return `Room for ${b.def.housing} more settlers.`;
+    if (b.kind === 'post') return 'Swaps your surplus goods for your teammate\'s, by itself, every 30 seconds. It works once you both have a Trading Post.';
     if (b.kind === 'decoration') return 'It makes the town prettier, and every festival you hold lasts 30 seconds longer.';
     if (b.workerId === -1 && b.noTool && b.needs === 'archer') return 'Needs a trained archer. Archers come from an Archery Range (2 planks + bread).';
     if (b.workerId === -1 && b.noTool && b.needs === 'soldier') return 'Needs a trained soldier. Soldiers come from a Barracks (a sword and any food; bread is quickest).';

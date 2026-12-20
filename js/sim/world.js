@@ -27,6 +27,7 @@ import { demolish, claimsLand, cancelDeliveries, releaseWorker, returnTool, clai
 import { upgrade, upgradeGroup } from './upgrade.js';
 import { newQuests, updateQuests } from './quests.js';
 import { placeFinds, updateFinds } from './finds.js';
+import { updateTradePosts } from './tradepost.js';
 import { newSignals, updateSignals, gift, offerTrade, acceptTrade, declineTrade, ping, emote } from './signals.js';
 import { newFestival, startFestival, festivalLeft, FESTIVAL_PACE } from './festival.js';
 import { updateEnemyTown } from './enemy.js';
@@ -444,6 +445,7 @@ export class World {
     updateQuests(this);
     updateFinds(this);
     updateSignals(this);
+    updateTradePosts(this);
     this._growPlants();
     for (const player of this.players) if (!this.out[player]) this._forgeSpareTool(player);
     if (!this.result) for (const ai of this.enemies.keys()) if (!this.out[ai]) updateEnemyTown(this, ai);
