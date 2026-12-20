@@ -5,7 +5,7 @@ import { Building, missingInputs, cnt } from '../js/sim/building.js';
 import { LEVELS, FIRST_RAID_SPREAD, threatened, raidGap, raidTarget, RAID_GAP_WEAK, RAID_GAP_STRONG } from '../js/sim/enemy.js';
 import { World as Real, TICKS_PER_SECOND, REGROW_TICKS, SAPLING_TICKS } from '../js/sim/world.js';
 import { unlockAll, hasTech, lockedText } from '../js/sim/research.js';
-import { tellAlliesOfPost } from '../js/sim/tradepost.js';
+import { tellAlliesOfPost, fastestWay, traderAt } from '../js/sim/tradepost.js';
 import { makeSave, loadSave } from '../js/sim/save.js';
 import { Match, checksum, MAX_LEAD } from '../js/net/match.js';
 import { packet, unpackets } from '../js/net/mqtt.js';
@@ -3588,6 +3588,26 @@ section('Trading Post: allies swap spare goods by themselves');
   for (let r = 3; r < 12 && !v.buildings.some((x) => x.typeId === 'trading_post'); r++) for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) if (!v.buildings.some((x) => x.typeId === 'trading_post')) { if (v.place('trading_post', hq.x + dx, hq.y + dy, 1) === '') v.buildings.filter((x) => x.typeId === 'trading_post').pop().constructed = true; }
   for (let i = 0; i < 700; i++) v.step();
   check(v.hq(3).stockOut.gold === 0 && v.hq(1).stockOut.gold === 60, 'with only one Trading Post nothing is swapped');
+  // traders travel
+  const t = new Real(4, { coop: true });
+  t.research[1].done = [];
+  check(fastestWay(t, 1) === '', 'with no research a trader goes on foot');
+  t.research[1].done = ['horses', 'camels'];
+  check(fastestWay(t, 1) === 'horse', 'horse beats camel');
+  t.research[1].done = ['camels'];
+  check(fastestWay(t, 1) === 'camel', 'a camel is faster than walking');
+  t.research[1].done = ['camels', 'horses', 'wagons'];
+  check(fastestWay(t, 1) === 'carriage', 'a carriage is the fastest of all');
+  const q = new World(4, { coop: true });
+  const pp = (p) => { const h = q.hq(p); h.stockOut.plank = 200; h.stockOut.stone = 200; for (let r = 3; r < 12; r++) for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) { if (q.place('trading_post', h.x + dx, h.y + dy, p) === '') { q.buildings.filter((x) => x.typeId === 'trading_post' && x.player === p).pop().constructed = true; return; } } };
+  pp(1); pp(3);
+  q.hq(1).stockOut.cheese = 40; q.hq(3).stockOut.cheese = 0;
+  while (q.tick < 301) q.step();
+  check(q.caravans.length > 0 && q.hq(3).stockOut.cheese === 0 && q.hq(1).stockOut.cheese < 40, 'a trader sets out carrying the goods, which are not there yet');
+  const c = q.caravans[0];
+  check(traderAt(q, c, c.start + 1) !== null && traderAt(q, c, c.start + c.ticks) === null, 'the trader is on the road, then arrives');
+  while (q.tick < c.start + c.ticks + 1) q.step();
+  check(!q.caravans.includes(c) && q.hq(3).stockOut.cheese > 0, 'on arrival the goods are handed over');
 }
 
 finish('sim');

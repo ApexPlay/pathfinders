@@ -5,7 +5,7 @@ import { matchLog } from './log.js';
 
 export const ORDERS = ['place', 'attack', 'demolish', 'reinforce', 'help', 'recall', 'posture', 'storefilter', 'pause', 'star', 'upgrade', 'upgradeGroup', 'festival', 'gift', 'offer', 'acceptTrade', 'declineTrade', 'ping', 'emote', 'scout', 'fishboat', 'seaattack', 'research']; // every order the game takes: tests/rules.test.js checks the list
 export const CHECK_EVERY = 100; // ticks between comparing the two games
-export const PROTOCOL = 14;      // bump when the messages change: two games on different protocols refuse to start
+export const PROTOCOL = 15;      // bump when the messages change: two games on different protocols refuse to start
 export const SEND_EVERY = 4;    // ticks between the host's messages: public relays drop them if sent faster
 export const MAX_LEAD = 40;     // ticks the host may run ahead of where the guest says it is, then it waits
 const ASK_AGAIN = 3;            // messages heard while one is still missing, before asking for it again
