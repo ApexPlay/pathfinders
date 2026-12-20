@@ -883,7 +883,7 @@ export class World {
     recipesOf(b.def).forEach((r, k) => {
       const have = r.output ? this.stored(r.output, b.player) + cnt(b.stockOut, r.output) : 0;
       if (r.tech && !hasTech(this, b.player, r.tech)) return; // not yet researched
-      if (r.hqLimit && this.stored(r.output, b.player) >= r.hqLimit) return;
+      if (r.hqLimit && this.stored(r.output, b.player) + (r.output === 'boat' ? this.fleet.filter((f) => f.player === b.player).length : 0) >= r.hqLimit) return; // boats out fishing count too
       if (r.effect === 'heal' && woundedNear(this, b, b.radius || 12).length === 0) return; // nobody to mend
       if (b.typeId === 'thief_den' && !this.buildings.some((o) => o.constructed && !o.razed && !o.demolished && o.player !== b.player && this.foes(b.player, o.player) && cnt(o.stockOut, r.output) > 0)) return;
       if (Object.keys(r.input).some((g) => cnt(b.stockIn, g) < r.input[g])) return;
