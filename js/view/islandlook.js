@@ -45,6 +45,3 @@ export const LOOKS = {
 };
 
 export const lookOf = (id) => LOOKS[id] || LOOKS.green;
-
-/** Adds the look's tone to an rgb() colour given as numbers. */
-export const toned = (look, r, g, b) => `rgb(${r + look.tone[0]},${g + look.tone[1]},${b + look.tone[2]})`;

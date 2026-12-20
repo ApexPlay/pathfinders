@@ -5,6 +5,7 @@
   "description": "A Settlers-style economy game that runs in the browser.",
   "scripts": {
     "test": "node tests/data.test.js && node tests/rules.test.js && node tests/sim.test.js",
+    "check": "node tools/check.js",
     "start": "node tools/serve.js"
   }
 }

@@ -11,8 +11,3 @@ export function didWin(world, me) {
   if (world.winner) return world.teamOf(me) === world.winner;
   return (world.result === 'won') === (world.teamOf(me) === world.teamOf(1));
 }
-
-/** In a party: the towns still standing, by name. */
-export function standing(world, me) {
-  return world.players.filter((p) => !world.out[p]).map((p) => townName(world, p, me));
-}

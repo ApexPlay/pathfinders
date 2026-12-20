@@ -2,7 +2,7 @@
 // It never changes during a game, so it is painted once into square "chunks"
 // (off-screen images) as they come into view, then stamped each frame. Painting
 // a chunk can be as detailed as we like because it only happens once.
-import { GRASS, WATER, MOUNTAIN, COAL, IRON, GOLD, NEIGHBORS } from '../sim/map.js';
+import { GRASS, WATER, MOUNTAIN, COAL, IRON, GOLD } from '../sim/map.js';
 import { TILE_W, TILE_H, rawToWorld as toWorld, toWorld as liveToWorld, diamond } from './iso.js';
 import * as art from './art.js';
 import { lookOf } from './islandlook.js';

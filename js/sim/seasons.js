@@ -77,6 +77,3 @@ export function announceSeasons(world) {
   else if (into === 0 && age(world) > 0) text = 'Spring is here. The fields are growing again';
   if (text) for (const p of world.humans) if (!world.out[p]) world.say(p, text);
 }
-
-// Names for whoever draws things (clothes, trees) to use.
-export { seasonOf as seasonAt, weatherOf as weatherAt };

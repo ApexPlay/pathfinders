@@ -15,6 +15,7 @@
 ## Tests
 
 - Run `npm test` before committing. A passing run prints only a summary; add `-- --verbose` to see every check.
+- Also run `npm run check` (about 2 s). Fix every error. A warning on a rule you changed (`SAVE_VERSION`, `PROTOCOL`) means bump it, then `npm run check -- --accept`. Details in the README.
 - `js/sim/` must stay deterministic and browser-free: no `Math.random`, clock or DOM, and no imports from `view/` or `ui/`. `tests/rules.test.js` checks this.
 
 ## Headless browsers

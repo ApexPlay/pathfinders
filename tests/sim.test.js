@@ -4,7 +4,7 @@ import { check, finish, note, section } from './report.js';
 import { Building, missingInputs, cnt } from '../js/sim/building.js';
 import { LEVELS, FIRST_RAID_SPREAD, threatened, raidGap, raidTarget, RAID_GAP_WEAK, RAID_GAP_STRONG } from '../js/sim/enemy.js';
 import { World as Real, TICKS_PER_SECOND, REGROW_TICKS, SAPLING_TICKS } from '../js/sim/world.js';
-import { unlockAll, hasTech, lockedText } from '../js/sim/research.js';
+import { hasTech, lockedText } from '../js/sim/research.js';
 import { tellAlliesOfPost, fastestWay, traderAt, restingAt, REST_TICKS, RARE_GOODS } from '../js/sim/tradepost.js';
 import { makeSave, loadSave } from '../js/sim/save.js';
 import { Match, checksum, MAX_LEAD } from '../js/net/match.js';
@@ -15,7 +15,7 @@ import { Hud } from '../js/ui/hud.js';
 import { GRASS, WATER, MOUNTAIN, COAL, IRON, COPPER, GOLD, GOLD_SEAMS, START_SEAMS, START_ROCKS, APPLE, BERRY, PUMPKIN, MELON, START_FRUIT } from '../js/sim/map.js';
 import { S, Settler, STEP_TICKS } from '../js/sim/settler.js';
 import { BUILDINGS, CAPACITY, UPGRADES, recipesOf } from '../js/data.js';
-import { Wear, TREAD, MAX_WEAR, FADE_TICKS, FAINT, TRAIL, TRAIL_WEAR, FAINT_WEAR, SHADES } from '../js/sim/wear.js';
+import { Wear, TREAD, MAX_WEAR, FAINT, TRAIL, TRAIL_WEAR, FAINT_WEAR, SHADES } from '../js/sim/wear.js';
 
 import { sitePriority, STAR_BONUS } from '../js/sim/priority.js';
 import { attackPoints, arrowFor } from '../js/ui/threats.js';

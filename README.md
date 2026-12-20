@@ -292,7 +292,36 @@ ES modules don't load from `file://`, so serve the folder:
 npm start                        # then open http://localhost:8000
 npm test                         # all tests; only failures and a summary
 npm test -- --verbose            # every check and the simulation's figures
+npm run check                    # bug-hunting scripts (see below); errors fail, warnings are hints
 ```
+
+### Bug-hunting checks (`npm run check`)
+
+Nine small scripts in `tools/checks/`, run together by `tools/check.js`. They look at the code and the data, not at play,
+and take about two seconds. Errors make the run fail; warnings never do.
+
+| check | looks for |
+| --- | --- |
+| `syntax` | a file that does not parse |
+| `imports` | an import of a missing file, a wrong letter case (fine on a Mac, broken on the live site), a name the file does not export; unused imports and dead exports |
+| `hygiene` | merge markers, `debugger`, `console.log`, TODOs, player text going into `innerHTML` |
+| `assets` | files `index.html`, the manifest and the stylesheet point at; icon sizes; ids the code looks up |
+| `chains` | goods that can never be made, buildings that can never be built, research cycles, unknown goods in costs and recipes |
+| `balance` | upgrades that cost no more than the level before, a research step cheaper than one it needs, a recipe strictly worse than its sibling (`--table` prints the figures) |
+| `coverage` | a building with no look or hover card, duplicate or overlong names, art for things that no longer exist |
+| `commands` | the `rules-change` checklist: orders in `ORDERS`, orders the HUD sends, new `World` fields defaulted in `snapshot.js`, `SAVE_VERSION` / `PROTOCOL` raised when the rules or orders changed |
+| `determinism` | maths that differs between browsers, locale-dependent text in `js/sim/`, and the same town played twice and saved and reloaded |
+
+```
+npm run check -- --fast            # skip the slowest check
+npm run check -- --checks chains,balance --table
+npm run check -- --changed         # only findings in files you changed
+npm run check -- --only snapshot   # only findings containing a word
+npm run check -- --accept          # after bumping SAVE_VERSION / PROTOCOL on purpose: record the new baseline
+```
+
+A known false alarm goes in `tools/check_allow.json` (a list of strings; any finding containing one is hidden).
+`tools/check_baseline.json` records the rules fingerprint, the two version numbers and the `World` fields.
 
 GitHub runs the tests on every pull request and on every push to `main`.
 
