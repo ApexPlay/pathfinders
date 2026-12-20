@@ -8,7 +8,7 @@
 // If the device still can't keep up, the canvas resolution is lowered a step.
 import { BUILDINGS } from '../data.js';
 import { S, Settler } from '../sim/settler.js';
-import { traderAt } from '../sim/tradepost.js';
+import { traderAt, restingAt } from '../sim/tradepost.js';
 import { TILE_W, TILE_H, toWorld, rawToWorld, depth, fromView, viewSize, diamond } from './iso.js';
 import { turnedWorld } from './turned.js';
 import { FogLayer } from './fog.js';
