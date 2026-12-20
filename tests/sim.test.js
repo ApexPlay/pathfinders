@@ -3846,13 +3846,25 @@ finish('sim');
   for (let i = 0; i < (healer.def.workTicks || 100) + 5; i++) w.step();
   check(tower.garrison[0] > 1, 'Healer uses salve to mend wounded defenders');
 
-  // Thief's Hideout steals from enemy stockOut when available
+  // Thief's Hideout steals from enemy stockOut when available, and yields nothing when empty
   const den = place('thief_den');
   hq2.stockOut.gold = 3;
   den.recipe = 0;
   den.workTimer = 1;
   w.step();
   check((den.stockOut.gold || 0) >= 1 && hq2.stockOut.gold === 2, "Thief's Hideout steals gold from enemy store");
+
+  hq2.stockOut.gold = 0;
+  const beforeGold = den.stockOut.gold || 0;
+  den.recipe = 0;
+  den.workTimer = 1;
+  w.step();
+  check((den.stockOut.gold || 0) === beforeGold, "Thief's Hideout yields nothing when enemy store has none");
+
+  // Rations can be used in place of bread/eggs for festivals
+  const { startFestival, festivalLeft } = await import('../js/sim/festival.js');
+  hq1.stockOut.bread = 0; hq1.stockOut.egg = 0; hq1.stockOut.rations = 4; hq1.stockOut.honey = 4;
+  check(startFestival(w, 1) === '' && festivalLeft(w, 1) > 0, 'Festivals accept rations in place of bread or eggs');
 }
 
 

@@ -23,6 +23,7 @@ export const PLAN = [
   'guard_tower', 'farm', 'house', 'coal_mine', 'copper_mine', 'toolsmith', 'fisher',
   'iron_mine', 'smelter', 'weaponsmith', 'mill', 'bakery', 'barracks',
   'guard_tower', 'farm', 'horse_stable', 'camel_stable', 'carriage_works', 'woodcutter', 'forester', 'guard_tower', 'house',
+  'chicken_coop', 'goat_farm', 'cheesery', 'explorer_post', 'workshop',
 ];
 
 export const FIRST_EXPAND = 4800;   // 8 minutes in, over and above the towers in the plan
