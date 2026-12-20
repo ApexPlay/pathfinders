@@ -1,0 +1,7 @@
+{
+  "permissions": {
+    "deny": [
+      "Read(./js/vendor/**)"
+    ]
+  }
+}
