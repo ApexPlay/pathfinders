@@ -3570,6 +3570,9 @@ section('Trading Post: allies swap spare goods by themselves');
   const w = new World(4, { coop: true });
   const post = (p) => { const h = w.hq(p); h.stockOut.plank = 200; h.stockOut.stone = 200; for (let r = 3; r < 12; r++) for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) { if (w.place('trading_post', h.x + dx, h.y + dy, p) === '') { const b = w.buildings.filter((x) => x.typeId === 'trading_post' && x.player === p).pop(); b.constructed = true; return b; } } return null; };
   check(!!post(1) && !!post(3), 'both allies can build a Trading Post');
+  { const h = w.hq(1); let again = '';
+    for (let r = 3; r < 12 && !again.startsWith('One'); r++) for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) { const e = w.canPlace('trading_post', h.x + dx, h.y + dy, 1); if (e.startsWith('One')) again = e; }
+    check(again.startsWith('One Trading Post'), 'a second Trading Post is refused'); }
   w.hq(1).stockOut.cheese = 40; w.hq(1).stockOut.salt = 0;
   w.hq(3).stockOut.cheese = 0; w.hq(3).stockOut.salt = 40;
   const c1 = w.hq(1).stockOut.cheese, f1 = w.hq(1).stockOut.salt;

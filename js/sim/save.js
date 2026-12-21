@@ -5,7 +5,7 @@
 import { World } from './world.js';
 import { takeSnapshot, restore, FORMAT } from './snapshot.js';
 
-export const SAVE_VERSION = 61 // bump when game rules change; saved towns still open, from their snapshot
+export const SAVE_VERSION = 62 // bump when game rules change; saved towns still open, from their snapshot
 
 export function makeSave(world) {
   const save = { v: SAVE_VERSION, seed: world.seed, tick: world.tick, history: [...world.history, ...world.commands.map((c) => ({ t: world.tick + 1, c }))] };
