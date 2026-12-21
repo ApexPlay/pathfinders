@@ -1391,7 +1391,7 @@ section('Sorties');
     w.place('guard_tower', spot[0], spot[1]);
     const tower = w.buildings[w.buildings.length - 1];
     for (let i = 0; i < ticks(90); i++) w.step();
-    while (tower.garrison.length < n) tower.garrison.push(4);
+    tower.garrison = new Array(n).fill(4); // the tower starts full: set the garrison this scene wants
     const foes = [];
     for (let k = 0; k < enemies; k++) {
       const s = w._spawn(tower.door);
@@ -1704,7 +1704,7 @@ section('Demolishing');
   raze(tower);
   check(outside.demolished, 'the house outside the border is destroyed');
   check(w.territory.ownedCount(1) < land, 'the land shrinks');
-  check(hq.stockOut.soldier === soldiers + 1, 'the soldier comes home');
+  check(hq.stockOut.soldier === soldiers + BUILDINGS.guard_tower.capacity, 'the whole garrison comes home');
   check(houseStone() === stone + 2, 'only the tower (3 stone -> 2) is refunded');
 
   // under attack
