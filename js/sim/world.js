@@ -846,7 +846,7 @@ export class World {
           if (b.workerInside && !b.claimed) {
             b.claimed = true;
             b.claimSeq = ++this.claimSeq;
-            b.garrison = [DEFENDER_HP];
+            b.garrison = new Array(b.typeId === 'guard_tower' ? b.def.capacity : 1).fill(DEFENDER_HP); // a guard tower starts with its basic garrison
             this.territory.claim(b.x, b.y, b.def.territory, b.player);
             this.say(b.player, `${b.name} is manned, your land grows`);
           }
@@ -916,6 +916,7 @@ export class World {
       const foe = this.buildings.find((o) => o.constructed && !o.razed && !o.demolished && o.player !== b.player && this.foes(b.player, o.player) && cnt(o.stockOut, good) > 0);
       if (!foe) return; // nothing to steal from enemy stores
       add(foe.stockOut, good, -1);
+      this.say(b.player, `Your thief brought back ${n} ${GOODS[good].name.toLowerCase()} stolen from the enemy`);
     }
     add(b.stockOut, good, n);
     add(this.statsOf(b.player), good, n);

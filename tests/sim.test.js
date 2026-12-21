@@ -3650,6 +3650,19 @@ section('A friend who leaves: the computer plays on');
   check(w.messages.length >= 0, 'handing over twice is harmless');
 }
 
+section('Guard towers start with a full basic garrison');
+{
+  const w = new World(5, {});
+  const h = w.hq(1);
+  h.stockOut.plank = 200; h.stockOut.stone = 200;
+  let tower = null;
+  for (let r = 3; r < 14 && !tower; r++) for (let dy = -r; dy <= r && !tower; dy++) for (let dx = -r; dx <= r && !tower; dx++) if (w.place('guard_tower', h.x + dx, h.y + dy, 1) === '') tower = w.buildings.filter((b) => b.typeId === 'guard_tower' && b.player === 1).pop();
+  check(!!tower, 'a guard tower can be placed');
+  if (tower) {
+    for (let i = 0; i < 4000 && !tower.claimed; i++) w.step();
+    check(tower.claimed && tower.garrison.length === BUILDINGS.guard_tower.capacity, 'it is manned with its whole basic garrison');
+  }
+}
 finish('sim');
 
 // --- 2-player trade (blocked during attacks) --------------------------------------
