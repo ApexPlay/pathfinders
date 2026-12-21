@@ -59,7 +59,13 @@ const unitName = (g, n) => { const s = goodName(g).toLowerCase(); return n === 1
 const costText = (def) => Object.entries(def.cost).map(([g, n]) => `${n} ${unitName(g, n)}`).join(', ');
 /** The same, tighter, for a button: '3 planks \u00b7 2 stone'. */
 const costShort = (cost) => Object.entries(cost).map(([g, n]) => `${n} ${unitName(g, n)}`).join(' \u00b7 ');
-const costPics = (cost) => Object.entries(cost).map(([g, n]) => `<span class="cost"><img src="${goodIcon(g)}" alt="${goodName(g)}">${n}</span>`).join('');
+// `have` (goods in store) marks what is missing in red
+const costPics = (cost, have = null) => Object.entries(cost).map(([g, n]) => `<span class="cost${have && (have[g] || 0) < n ? ' short' : ''}"><img src="${goodIcon(g)}" alt="${goodName(g)}">${n}</span>`).join('');
+const goodsInStore = (w, me) => {
+  const stock = {};
+  for (const s of [w.hq(me), ...w.stores(me)]) for (const [g, n] of Object.entries(s.stockOut)) if (n > 0) stock[g] = (stock[g] || 0) + n;
+  return stock;
+};
 
 /** 'Autumn, rain' for the top bar. */
 function seasonLabel(w) {
@@ -495,7 +501,7 @@ export class Hud {
     const next = mineNow && b.constructed ? nextUpgrade(b) : null;
     $('upgradebtn').hidden = !next;
     if (next) {
-      $('upgradebtn').innerHTML = `\u2191 Lv ${b.level + 1} ${costPics(next)}`;
+      $('upgradebtn').innerHTML = `\u2191 Lv ${b.level + 1} ${costPics(next, goodsInStore(w, me))}`;
       $('upgradebtn').title = `Upgrade to level ${b.level + 1} (${costText({ cost: next })})`;
       $('upgradebtn').disabled = !!canUpgrade(w, b.id, me);
     }
@@ -509,6 +515,7 @@ export class Hud {
       for (const s of [w.hq(me), ...w.stores(me)]) {
         for (const [g, n] of Object.entries(s.stockOut)) if (n > 0) stock[g] = (stock[g] || 0) + n;
       }
+      const have0 = { ...stock };
       const totalCost = {};
       const affordCost = {};
       let canAfford = 0;
@@ -526,7 +533,7 @@ export class Hud {
       const partial = canAfford > 0 && canAfford < groupUps.length;
       $('upgradeallbtn').innerHTML = partial
         ? `\u2191 All ${canAfford}/${groupUps.length} ${costPics(affordCost)}`
-        : `\u2191 All ${groupUps.length} ${costPics(totalCost)}`;
+        : `\u2191 All ${groupUps.length} ${costPics(totalCost, have0)}`;
       $('upgradeallbtn').title = partial
         ? `Upgrade ${canAfford} of ${groupUps.length} ${b.name}s (${costText({ cost: affordCost })})`
         : `Upgrade all ${groupUps.length} ${b.name}s (${costText({ cost: totalCost })})`;
@@ -777,10 +784,10 @@ export class Hud {
         }
         const partial = canAfford > 0 && canAfford < sorted.length;
         const label = sorted.length === 1
-          ? `\u2191 Lv ${sorted[0].level + 1} ${costPics(totalCost)}`
+          ? `\u2191 Lv ${sorted[0].level + 1} ${costPics(totalCost, stock)}`
           : partial
             ? `\u2191 ${canAfford}/${sorted.length} ${costPics(affordCost)}`
-            : `\u2191 ${sorted.length}\u00d7 ${costPics(totalCost)}`;
+            : `\u2191 ${sorted.length}\u00d7 ${costPics(totalCost, stock)}`;
         const tip = sorted.length === 1
           ? `Upgrade to level ${sorted[0].level + 1} (${costText({ cost: totalCost })})`
           : partial

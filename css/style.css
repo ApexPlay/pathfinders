@@ -625,3 +625,7 @@ body.photo #photobar[hidden] { display: flex; }
 
 /* iPhone zooms the page into any text box smaller than 16px */
 textarea, input { font-size: max(16px, 1em); }
+
+/* a good an upgrade needs and you don't have enough of */
+.cost.short, .kind-up .cost.short { color: #ff6b5a; font-weight: 700; }
+#actions button:disabled .cost.short { color: #ff6b5a; }
