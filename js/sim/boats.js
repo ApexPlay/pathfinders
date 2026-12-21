@@ -17,7 +17,6 @@ import { Pathfinder } from './pathfinding.js';
 
 export const FISH_TICKS = 70;       // a boat spends this long at a shoal
 export const CATCH = 3;             // fish a boat brings home from each trip
-export const BOAT_STEP = 16;        // progress per tick: a boat sails as fast as a walker, a little faster
 export const MAX_AT_SEA = 6;        // fishing boats a player can have out at once
 export const BOATS_PER_RAID = 4;    // archers (and boats) one sea attack takes
 export const SHOAL_MIN_DEPTH = 3;   // an open-sea shoal is at least this many cells from land

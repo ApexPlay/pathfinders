@@ -2,6 +2,7 @@
 // then works according to its kind (see data.js).
 
 import { UPGRADES } from '../data.js';
+import { powInt } from './powint.js';
 
 export const BUILD_TICKS = 40;
 export const OUTPUT_CAP = 8;
@@ -64,7 +65,7 @@ export class Building {
   get buildTicks() { return this.def.buildTicks || BUILD_TICKS; }
   get upgrade() { return UPGRADES[this.typeId]; }
   /** How much of its usual time its work takes: each level multiplies it by the upgrade's `speed`. */
-  get speed() { return (this.upgrade?.speed ?? 1) ** this.level; }
+  get speed() { return powInt(this.upgrade?.speed ?? 1, this.level); }
   /** People it holds or goods it stores, with its upgrades. */
   get capacity() { return this.def.capacity === undefined ? undefined : this.def.capacity + (this.upgrade?.capacity || 0) * this.level; }
   /** How far a healer reaches, with its upgrades. */
