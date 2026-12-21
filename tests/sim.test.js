@@ -1391,7 +1391,7 @@ section('Sorties');
     w.place('guard_tower', spot[0], spot[1]);
     const tower = w.buildings[w.buildings.length - 1];
     for (let i = 0; i < ticks(90); i++) w.step();
-    tower.garrison = new Array(n).fill(4); // the tower starts full: set the garrison this scene wants
+    while (tower.garrison.length < n) tower.garrison.push(4);
     const foes = [];
     for (let k = 0; k < enemies; k++) {
       const s = w._spawn(tower.door);
@@ -1704,7 +1704,7 @@ section('Demolishing');
   raze(tower);
   check(outside.demolished, 'the house outside the border is destroyed');
   check(w.territory.ownedCount(1) < land, 'the land shrinks');
-  check(hq.stockOut.soldier === soldiers + BUILDINGS.guard_tower.capacity, 'the whole garrison comes home');
+  check(hq.stockOut.soldier === soldiers + 1, 'the soldier comes home');
   check(houseStone() === stone + 2, 'only the tower (3 stone -> 2) is refunded');
 
   // under attack
@@ -3653,7 +3653,7 @@ section('A friend who leaves: the computer plays on');
   check(w.messages.length >= 0, 'handing over twice is harmless');
 }
 
-section('Guard towers start with a full basic garrison');
+section('Guard towers start with one soldier');
 {
   const w = new World(5, {});
   const h = w.hq(1);
@@ -3663,9 +3663,10 @@ section('Guard towers start with a full basic garrison');
   check(!!tower, 'a guard tower can be placed');
   if (tower) {
     for (let i = 0; i < 4000 && !tower.claimed; i++) w.step();
-    check(tower.claimed && tower.garrison.length === BUILDINGS.guard_tower.capacity, 'it is manned with its whole basic garrison');
+    check(tower.claimed && tower.garrison.length === 1, 'it is manned with one soldier at first');
   }
 }
+
 finish('sim');
 
 // --- 2-player trade (blocked during attacks) --------------------------------------

@@ -847,7 +847,7 @@ export class World {
           if (b.workerInside && !b.claimed) {
             b.claimed = true;
             b.claimSeq = ++this.claimSeq;
-            b.garrison = new Array(b.typeId === 'guard_tower' ? b.def.capacity : 1).fill(DEFENDER_HP); // a guard tower starts with its basic garrison
+            b.garrison = [DEFENDER_HP]; // a tower starts with one soldier
             this.territory.claim(b.x, b.y, b.def.territory, b.player);
             this.say(b.player, `${b.name} is manned, your land grows`);
           }
