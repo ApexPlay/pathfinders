@@ -614,6 +614,7 @@ export class World {
     const locked = lockedText(this, player, typeId);
     if (locked) return locked;
     if (typeId === 'library' && this.buildings.some((b) => b.typeId === 'library' && b.player === player && !b.demolished && !b.razed)) return 'One Library is enough: upgrade it to research faster';
+    if (typeId === 'trading_post' && this.buildings.some((b) => b.typeId === 'trading_post' && b.player === player && !b.demolished && !b.razed)) return 'One Trading Post is enough: your trader only uses one';
     if (def.minSettlers && this.population(player) < def.minSettlers) return `Needs ${def.minSettlers} settlers (${this.population(player)}/${def.minSettlers})`;
     const m = this.map;
     if (def.onMountain && !(m.inBounds(x, y) && m.terrain[m.idx(x, y)] === MOUNTAIN)) return def.deposit ? 'Mines go on the mountainside' : 'A quarry goes on the mountainside';
