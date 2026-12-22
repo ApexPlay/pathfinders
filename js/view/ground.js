@@ -696,6 +696,10 @@ export class Ground {
     c.lineTo(sr[0], sr[1]);
     c.lineTo(right[0] - 1, right[1]);
     c.stroke();
+    if (!this.look.lava && this.look.capAt >= 25) {
+      art.ellipse(c, px + 8 * w, py + 2, 7.5 * w, 2.8, 'rgba(116,154,68,0.72)');
+      art.ellipse(c, px - 9 * w, py + 4, 6.2 * w, 2.4, 'rgba(92,130,54,0.68)');
+    }
     // ledges of layered rock across the faces
     for (let k = 0; k < 2; k++) {
       const u = 0.28 + k * 0.24 + art.hash01(x, y, 28 + k) * 0.08;

@@ -298,13 +298,20 @@ function treeBody(c, kind, tint, size, logs, snowy = false) {
       poly(c, [mm, tip, r, mr], css(light));
       // soft sunlit bough highlight
       poly(c, [tip, [r[0] * 0.65, y0 - 4 * s], [r[0] * 0.18, y0 - 1.2 * s]], css(lighten(light, 0.18), 0.45));
-      // bold INK rim along the tier silhouette
+      // bold INK rim along the tier silhouette + inner needle curls
       c.strokeStyle = INK;
       c.lineWidth = 1.2;
       c.lineJoin = 'round';
       c.beginPath();
       c.moveTo(l[0], l[1]); c.lineTo(tip[0], tip[1]); c.lineTo(r[0], r[1]);
       c.moveTo(l[0], l[1]); c.lineTo(ml[0], ml[1]); c.lineTo(mm[0], mm[1]); c.lineTo(mr[0], mr[1]); c.lineTo(r[0], r[1]);
+      c.stroke();
+      c.lineWidth = 0.75;
+      c.beginPath();
+      c.arc(-w * 0.28, y0 - 3.2 * s, 2.1 * s, 0.2, 2.1);
+      c.stroke();
+      c.beginPath();
+      c.arc(w * 0.26, y0 - 3.6 * s, 2.1 * s, 0.8, 2.7);
       c.stroke();
       if (snowy) {
         poly(c, [tip, [l[0] * 0.62, y0 - 4.6 * s], [-w * 0.2, y0 - 3 * s], [w * 0.1, y0 - 4.4 * s], [w * 0.62, y0 - 4.6 * s]], 'rgb(246,249,255)');
@@ -332,6 +339,17 @@ function treeBody(c, kind, tint, size, logs, snowy = false) {
     for (let k = 3; k < 6; k++) circle(c, lobes[k][0], lobes[k][1], lobes[k][2], css(mid));
     for (let k = 3; k < 6; k++) circle(c, lobes[k][0] - 0.8 * s, lobes[k][1] - 1.2 * s, lobes[k][2] * 0.86, css(top));
     circle(c, -1.8 * s, ty - 6.8 * s, 4.4 * s, css(lighten(top, 0.18)));
+    // delicate hand-drawn inner leaf-cluster ink curls
+    c.strokeStyle = 'rgba(34,22,14,0.45)';
+    c.lineWidth = 0.85;
+    c.lineCap = 'round';
+    for (const [lx, ly, lr, a0, a1] of [
+      [-4.2 * s, ty - 2.2 * s, 3.6 * s, Math.PI * 0.9, Math.PI * 1.8],
+      [3.8 * s, ty - 2.6 * s, 3.4 * s, Math.PI * 1.2, Math.PI * 2.1],
+      [-0.6 * s, ty + 2.4 * s, 4.0 * s, Math.PI * 0.15, Math.PI * 0.85],
+    ]) {
+      c.beginPath(); c.arc(lx, ly, lr, a0, a1); c.stroke();
+    }
     if (snowy) {
       for (const [cx, cy, r] of [[-2.2 * s, ty - 8 * s, 5.2 * s], [4.4 * s, ty - 3.6 * s, 3.6 * s], [-7 * s, ty + 0.4 * s, 3.0 * s]]) {
         circle(c, cx, cy, r, 'rgb(246,249,255)');
