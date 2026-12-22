@@ -13,6 +13,21 @@ import { APPLE, BERRY, MELON, WHEAT, FLOWERS, MUSHROOMS, REEDS, LILY } from '../
 
 const TAU = Math.PI * 2;
 
+const ILLUST = {};
+const ILLUST_LISTENERS = [];
+export const illust = (name) => ILLUST[name];
+export const onIllustLoad = (fn) => ILLUST_LISTENERS.push(fn);
+if (typeof Image !== 'undefined') {
+  for (const name of ['tree_broadleaf', 'tree_pine', 'headquarters', 'house', 'bakery', 'mill', 'rock', 'mountain']) {
+    const img = new Image();
+    img.onload = () => {
+      ILLUST[name] = img;
+      if (name === 'mountain') for (const fn of ILLUST_LISTENERS) fn();
+    };
+    img.src = `assets/sprites/${name}.png`;
+  }
+}
+
 // --- Colors are [r, g, b] in 0..1 -------------------------------------------------
 export const css = (c, a = 1) => {
   const f = (v) => Math.round(Math.min(1, Math.max(0, v)) * 255);
@@ -339,16 +354,29 @@ function treeBody(c, kind, tint, size, logs, snowy = false) {
 export function drawTree(ctx, px, py, logs, cx, cy, time = 0) {
   const { kind, tint, size } = treeLook(cx, cy);
   const l = Math.min(logs, 3);
-  const spr = sprite(`tree${island}${kind}${tint}${size}${l}`, 46, 58, 22, (c) => (island === 'green' || island === 'chain' ? treeBody(c, kind, tint, size, l) : islandTree(c, kind, tint, size, l)));
   const bx = px + hash01(cx, cy, 1) * 12 - 6;
   const by = py + hash01(cx, cy, 2) * 6 - 3;
   const gust = time ? gustAt(time, bx) : 0;
+  const lean = gust < 0.02 ? 0 : gust * (0.085 + 0.035 * Math.sin(time * 6 + hash01(cx, cy, 41) * 6.28));
+  const img = (island === 'green' || island === 'chain') && ILLUST[kind === 0 ? 'tree_pine' : 'tree_broadleaf'];
+  if (img) {
+    const s = 0.7 + 0.18 * l + size * 0.12;
+    const dh = 60 * s;
+    const dw = dh * (img.width / img.height);
+    softShadow(ctx, bx + 4, by + 1, dw * 0.42, 5.5 * s, 0.24);
+    ctx.save();
+    ctx.translate(bx, by);
+    if (lean) ctx.transform(1, 0, -lean, 1, 0, 0);
+    ctx.drawImage(img, -dw / 2, -dh + 3, dw, dh);
+    ctx.restore();
+    return;
+  }
+  const spr = sprite(`tree${island}${kind}${tint}${size}${l}`, 46, 58, 22, (c) => (island === 'green' || island === 'chain' ? treeBody(c, kind, tint, size, l) : islandTree(c, kind, tint, size, l)));
   if (gust < 0.02) {
     stamp(ctx, spr, bx, by);
     return;
   }
   // bend from the foot of the trunk, shivering a little as it goes
-  const lean = gust * (0.085 + 0.035 * Math.sin(time * 6 + hash01(cx, cy, 41) * 6.28));
   ctx.save();
   ctx.translate(bx, by);
   ctx.transform(1, 0, -lean, 1, 0, 0);
@@ -549,6 +577,14 @@ function rockBody(c, amount, seed) {
 
 export function drawRock(ctx, px, py, amount, cx, cy) {
   const a = Math.min(amount, 4);
+  const rImg = (island === 'green' || island === 'chain') && ILLUST.rock;
+  if (rImg) {
+    const dw = 28 + a * 8;
+    const dh = dw * (rImg.height / rImg.width);
+    softShadow(ctx, px + 2, py + 3, dw * 0.48, dh * 0.3, 0.25);
+    ctx.drawImage(rImg, px - dw / 2, py - dh * 0.72, dw, dh);
+    return;
+  }
   const v = Math.floor(hash01(cx, cy, 5) * 3);
   const spr = sprite(`rock${a}${v}`, 30, 19, 14, (c) => rockBody(c, a, v + 1));
   stamp(ctx, spr, px, py);
@@ -2872,8 +2908,21 @@ export function buildingSprite(typeId, cast = true) {
     (c) => buildingBody(c, typeId, cast));
 }
 
+function stampIllustBuilding(ctx, typeId, x, y, st, cast) {
+  const img = ILLUST[typeId];
+  if (!img) return false;
+  const dw = st.hw * 2.25;
+  const dh = dw * (img.height / img.width);
+  if (cast) softShadow(ctx, x + st.hw * 0.35, y + st.hw * 0.18, st.hw * 1.25, st.hw * 0.55, 0.25);
+  softShadow(ctx, x, y + 2, st.hw * 1.1, st.hw * 0.5, 0.24);
+  ctx.drawImage(img, x - dw / 2, y + st.hw * 0.45 - dh, dw, dh);
+  return true;
+}
+
 /** A finished building with its sails or saw at rest, for pictures outside the map. */
 export function drawBuildingStill(ctx, typeId) {
+  const st = styleOf(typeId);
+  if (stampIllustBuilding(ctx, typeId, 0, 0, st, false)) return;
   stamp(ctx, buildingSprite(typeId, false), 0, 0);
   const a = anchorsOf(typeId);
   if (typeId === 'mill') drawSails(ctx, a.sails[0], a.sails[1], false, Math.PI / 4 / 0.35);
@@ -2890,16 +2939,18 @@ export function drawBuilding(ctx, x, y, b, t, selected) {
     drawSite(ctx, x, y, b, st, t);
     return;
   }
-  stamp(ctx, buildingSprite(b.typeId), x, y);
+  const hasIllust = stampIllustBuilding(ctx, b.typeId, x, y, st, true);
+  if (!hasIllust) stamp(ctx, buildingSprite(b.typeId), x, y);
   const a = anchorsOf(b.typeId);
   const gust = gustAt(t, x);
   if (b.level > 0) drawUpgrade(ctx, x, y, st, b.level, t);
   const working = b.working || b.workTimer > 0;
   // subtle warm window glow on constructed buildings with lit windows
-  if (st.roof > 0 && b.typeId !== 'sawmill') {
+  if (!hasIllust && st.roof > 0 && b.typeId !== 'sawmill') {
     const pulse = 0.22 + (working ? 0.14 : 0) + Math.sin(t * 2.4 + b.id) * 0.04;
     softGlow(ctx, x - hw * 0.48, y - LIFT + hh * 0.48 - st.h * 0.48, 12, pulse);
   }
+  if (hasIllust && b.typeId === 'mill') return;
   switch (b.typeId) {
     case 'monument':
       drawFlag(ctx, x + a.flag[0], y + a.flag[1] - 8, t, b.player, gust);
