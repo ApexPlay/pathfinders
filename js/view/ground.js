@@ -669,20 +669,25 @@ export class Ground {
     const tone = Math.round(art.hash01(x, y, 34) * 24 - 12);
     const T = this.look.tone;
     const rgb = (r, gg, b) => `rgb(${r + tone + T[0]},${gg + tone + T[1]},${b + Math.round(tone * 0.7) + T[2]})`;
+    const apexL = [apex[0] - 4.5 * w, apex[1] + 2.8];
+    const apexR = [apex[0] + 4.5 * w, apex[1] + 2.8];
     const gl = c.createLinearGradient(0, apex[1], 0, py + 14);
     gl.addColorStop(0, rgb(146, 128, 108));
     gl.addColorStop(1, rgb(92, 78, 66));
-    art.poly(c, [left, sl, apex, front], gl);
+    art.poly(c, [left, sl, apexL, apex, front], gl);
     const gr = c.createLinearGradient(0, apex[1], 0, py + 14);
     gr.addColorStop(0, rgb(206, 186, 158));
     gr.addColorStop(1, rgb(134, 116, 98));
-    art.poly(c, [front, apex, sr, right], gr);
-    // bold storybook INK ridge & cliff cracks
+    art.poly(c, [front, apex, apexR, sr, right], gr);
+    // bold rounded storybook INK ridge & cliff cracks
     c.strokeStyle = 'rgba(34,22,14,0.72)';
     c.lineWidth = 1.25;
     c.lineJoin = 'round';
+    c.lineCap = 'round';
     c.beginPath();
-    c.moveTo(left[0], left[1]); c.lineTo(sl[0], sl[1]); c.lineTo(apex[0], apex[1]); c.lineTo(sr[0], sr[1]); c.lineTo(right[0], right[1]);
+    c.moveTo(left[0], left[1]); c.lineTo(sl[0], sl[1]); c.lineTo(apexL[0], apexL[1]);
+    c.quadraticCurveTo(apex[0], apex[1] - 1, apexR[0], apexR[1]);
+    c.lineTo(sr[0], sr[1]); c.lineTo(right[0], right[1]);
     c.moveTo(apex[0], apex[1] + 2);
     c.lineTo(front[0] - 3, front[1] - 3);
     c.moveTo(sl[0] + 2, sl[1] + 3);
@@ -693,6 +698,7 @@ export class Ground {
     c.strokeStyle = 'rgba(255,248,232,0.4)';
     c.beginPath();
     c.moveTo(apex[0], apex[1]);
+    c.lineTo(apexR[0], apexR[1]);
     c.lineTo(sr[0], sr[1]);
     c.lineTo(right[0] - 1, right[1]);
     c.stroke();

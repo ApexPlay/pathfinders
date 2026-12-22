@@ -286,7 +286,9 @@ function treeBody(c, kind, tint, size, logs, snowy = false) {
     for (let k = 0; k < 4; k++) {
       const w = (11.5 - k * 2.6) * s;
       const y0 = -(7 + k * 7.4) * s;
-      const tip = [0, y0 - 13.5 * s];
+      const tip = [0, y0 - 13.2 * s];
+      const tipL = [-1.8 * s, y0 - 10.6 * s];
+      const tipR = [1.8 * s, y0 - 10.6 * s];
       const l = [-w, y0];
       const r = [w, y0];
       const ml = [-w * 0.5, y0 + 2.4 * s];
@@ -294,17 +296,21 @@ function treeBody(c, kind, tint, size, logs, snowy = false) {
       const mr = [w * 0.5, y0 + 2.4 * s];
       const dark = hue([0.14, 0.34, 0.18]);
       const light = hue([0.28, 0.52, 0.26]);
-      poly(c, [l, tip, mm, ml], css(dark));
-      poly(c, [mm, tip, r, mr], css(light));
+      poly(c, [l, tipL, tip, mm, ml], css(dark));
+      poly(c, [mm, tip, tipR, r, mr], css(light));
       // soft sunlit bough highlight
       poly(c, [tip, [r[0] * 0.65, y0 - 4 * s], [r[0] * 0.18, y0 - 1.2 * s]], css(lighten(light, 0.18), 0.45));
-      // bold INK rim along the tier silhouette + inner needle curls
+      // bold rounded INK rim along the tier silhouette + inner needle curls
       c.strokeStyle = INK;
       c.lineWidth = 1.2;
       c.lineJoin = 'round';
+      c.lineCap = 'round';
       c.beginPath();
-      c.moveTo(l[0], l[1]); c.lineTo(tip[0], tip[1]); c.lineTo(r[0], r[1]);
-      c.moveTo(l[0], l[1]); c.lineTo(ml[0], ml[1]); c.lineTo(mm[0], mm[1]); c.lineTo(mr[0], mr[1]); c.lineTo(r[0], r[1]);
+      c.moveTo(l[0], l[1]);
+      c.lineTo(tipL[0], tipL[1]);
+      c.quadraticCurveTo(tip[0], tip[1] - 1.2 * s, tipR[0], tipR[1]);
+      c.lineTo(r[0], r[1]);
+      c.moveTo(l[0], l[1]); c.quadraticCurveTo(ml[0], ml[1] + 0.8 * s, mm[0], mm[1]); c.quadraticCurveTo(mr[0], mr[1] + 0.8 * s, r[0], r[1]);
       c.stroke();
       c.lineWidth = 0.75;
       c.beginPath();
