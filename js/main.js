@@ -12,6 +12,7 @@ import { Threats } from './ui/threats.js';
 import { Match, SEND_EVERY, PROTOCOL, rulesId } from './net/match.js';
 import { matchLog } from './net/log.js';
 import { View2D } from './view/view2d.js';
+import { View3D } from './view/view3d.js';
 import { Sound } from './ui/sound.js';
 import { Signals } from './ui/signals.js';
 import { loadTown, flagOf, enterPhoto, exitPhoto, inPhoto, savePhoto } from './ui/town.js';
@@ -220,8 +221,40 @@ function endMatch(notice) {
 }
 
 let view = null;
+let view2d = null;
+let view3d = null;
+let use3d = true;
 let threats = null;
 let inspect = null;
+
+function toggleView() {
+  if (!view2d || !view3d) return;
+  const prev = view;
+  use3d = !use3d;
+  view = use3d ? view3d : view2d;
+  view3d.setActive(use3d);
+  if (prev && prev.cam) {
+    view.cam.x = prev.cam.x;
+    view.cam.y = prev.cam.y;
+    view.cam.zoom = prev.cam.zoom;
+  }
+  if (threats) threats.view = view;
+  if (inspect) inspect.view = view;
+  const btn = document.getElementById('viewbtn');
+  if (btn) btn.textContent = use3d ? '3D' : '2D';
+  const moodBtn = document.getElementById('moodbtn');
+  if (moodBtn) moodBtn.style.display = use3d ? '' : 'none';
+}
+
+function cycleMood() {
+  if (!view3d) return;
+  const m = view3d.cycleMood();
+  const moodBtn = document.getElementById('moodbtn');
+  if (moodBtn) {
+    moodBtn.textContent = m.icon;
+    moodBtn.title = `Sky: ${m.label} (T)`;
+  }
+}
 
 const randomSeed = () => crypto.getRandomValues(new Uint32Array(1))[0];
 const randomWorld = (level = 'normal', island = 'green', fog = false) => new World(randomSeed(), { hard: level === 'hard', easy: level === 'easy', island, fog });
@@ -241,7 +274,8 @@ function start(w) {
   endScreen.reset();
   document.getElementById('result').hidden = true;
   hud.setMode('');
-  view.setWorld(w);
+  if (view2d) view2d.setWorld(w);
+  if (view3d) view3d.setWorld(w);
 }
 
 // --- Saving: the seed plus the player's commands (see sim/save.js) ----------------
@@ -325,6 +359,8 @@ window.addEventListener('keydown', (e) => {
   else if (e.key === '?' || e.key === '/') hud.toggleHelp();
   else if (e.key === '+' || e.key === '=') view?.cam?.zoomBy(1.25);
   else if (e.key === '-' || e.key === '_') view?.cam?.zoomBy(1 / 1.25);
+  else if (e.key === 'v' || e.key === 'V') toggleView();
+  else if (e.key === 't' || e.key === 'T') cycleMood();
 });
 
 /** Turns the map a quarter turn (-1 left, 1 right) and remembers which way up it is. */
@@ -337,6 +373,8 @@ document.getElementById('turnl').addEventListener('click', () => turnMap(-1));
 document.getElementById('turnr').addEventListener('click', () => turnMap(1));
 document.getElementById('zoomin').addEventListener('click', () => view?.cam?.zoomBy(1.25));
 document.getElementById('zoomout').addEventListener('click', () => view?.cam?.zoomBy(1 / 1.25));
+document.getElementById('viewbtn')?.addEventListener('click', toggleView);
+document.getElementById('moodbtn')?.addEventListener('click', cycleMood);
 
 // --- Main loop --------------------------------------------------------------------
 let last = performance.now();
@@ -407,10 +445,15 @@ function frame(now) {
 }
 
 async function boot() {
-  view = new View2D(document.getElementById('game'), callbacks, document.getElementById('minimap'));
+  const gameCanvas = document.getElementById('game');
+  const mapCanvas = document.getElementById('minimap');
+  view2d = new View2D(gameCanvas, callbacks, mapCanvas);
+  view3d = new View3D(gameCanvas, callbacks, mapCanvas);
+  view = view3d;
+  view3d.setActive(true);
   try { setView(Number(localStorage.getItem('settlers-turn')) || 0, 1, 1); } catch (e) { /* private mode */ }
   threats = new Threats(document.getElementById('threats'), view, (x, y) => view.centerOnCell(x, y));
-  inspect = new Inspect(document.getElementById('game'), view);
+  inspect = new Inspect(gameCanvas, view);
   const solo = loadOrNew();
   saved = solo.saved;
   start(solo.world);

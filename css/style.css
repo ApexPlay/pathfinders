@@ -69,6 +69,8 @@ html, body {
   gap: 6px;
 }
 #turn button { width: 44px; height: 36px; padding: 0; font-size: 22px; line-height: 1; }
+#turn #viewbtn { font-size: 13px; font-weight: 700; letter-spacing: 0.03em; }
+#turn #moodbtn { font-size: 17px; }
 
 #stock {
   flex: 1;
