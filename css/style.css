@@ -580,7 +580,7 @@ body.photo #photobar[hidden] { display: flex; }
 #start input[type="text"] { width: 100%; box-sizing: border-box; }
 
 /* the current goal */
-#quest { position: absolute; left: 12px; top: 88px; max-width: min(62vw, 420px); text-align: left; font-size: 14px; padding: 6px 12px; border-radius: 16px; background: rgba(22,32,52,0.82); backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); border: 1px solid #56617a; color: #ffe9a8; pointer-events: auto; z-index: 4; }
+#quest { position: absolute; left: 12px; top: calc(var(--top-h, 108px) + 8px); /* under the top bar, however tall it is */ max-width: min(62vw, 420px); text-align: left; font-size: 14px; padding: 6px 12px; border-radius: 16px; background: rgba(22,32,52,0.82); backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); border: 1px solid #56617a; color: #ffe9a8; pointer-events: auto; z-index: 4; }
 #quest[hidden] { display: none; }
 #quest.folded { opacity: 0.7; padding: 4px 10px; font-size: 12px; }
 /* six buttons in the top row on a phone: keep each on one line */
