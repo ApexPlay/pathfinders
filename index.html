@@ -13,6 +13,13 @@
   <link rel="apple-touch-icon" href="icon-180.png">
   <link rel="manifest" href="manifest.json">
   <link rel="stylesheet" href="css/style.css">
+  <script type="importmap">
+  {
+    "imports": {
+      "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js"
+    }
+  }
+  </script>
 </head>
 <body>
   <canvas id="game" aria-label="Game map"></canvas>
@@ -36,6 +43,8 @@
     </div>
     <canvas id="minimap" class="panel" aria-label="Map of the whole island"></canvas>
     <div id="turn">
+      <button id="viewbtn" type="button" aria-label="Toggle 3D / 2D view" title="Toggle 3D / 2D view (V)">3D</button>
+      <button id="moodbtn" type="button" aria-label="Cycle sky mood" title="Cycle sky mood (T)">&#9728;</button>
       <button id="zoomout" type="button" aria-label="Zoom out" title="Zoom out (-)">&minus;</button>
       <button id="zoomin" type="button" aria-label="Zoom in" title="Zoom in (+)">+</button>
       <button id="turnl" type="button" aria-label="Turn the map left" title="Turn the map left (Q)">&#8634;</button>
