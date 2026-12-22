@@ -666,10 +666,10 @@ export class View3D {
     plinth.receiveShadow = true;
     group.add(plinth);
 
-    if (!b.built) {
+    if (!b.constructed) {
       // Timber scaffolding frame under construction
       const beamMat = new THREE.MeshStandardMaterial({ color: 0x6b4b32, roughness: 0.9 });
-      const prog = Math.max(0.15, b.progress || 0.2);
+      const prog = Math.max(0.15, b.buildProgress || 0.2);
       const frameH = h * prog;
       for (const sx of [-0.45, 0.45]) {
         for (const sz of [-0.45, 0.45]) {
@@ -765,7 +765,7 @@ export class View3D {
     }
 
     // Team flag banner
-    const flagColor = PLAYER_COLORS[b.owner] || 0xd93829;
+    const flagColor = PLAYER_COLORS[b.player] || 0xd93829;
     const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.025, 0.65, 5), plinthMat);
     pole.position.set(-w * 0.42, 0.14 + h + 0.3, w * 0.42);
     const flag = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.18, 0.02), new THREE.MeshStandardMaterial({ color: flagColor, roughness: 0.7 }));
@@ -780,10 +780,10 @@ export class View3D {
     if (!this.world) return;
     const activeIds = new Set();
     for (const b of this.world.buildings) {
-      if (!b || b.hp <= 0) continue;
+      if (!b || b.demolished) continue;
       activeIds.add(b.id);
       const existing = this.buildingMeshes.get(b.id);
-      if (!existing || existing.userData.built !== !!b.built) {
+      if (!existing || existing.userData.built !== !!b.constructed) {
         if (existing) this.buildingsGroup.remove(existing);
         const mesh = this._buildBuildingMesh(b);
         const baseH = this._terrainHeight(b.x, b.y);
@@ -812,7 +812,7 @@ export class View3D {
       if (!st || st.dead) continue;
       let g = this.settlerMeshes[idx];
       if (!g) {
-        const col = ROLE_COLORS[st.role] ? colorArr(ROLE_COLORS[st.role]) : new THREE.Color(PLAYER_COLORS[st.owner] || 0xd93829);
+        const col = ROLE_COLORS[st.role] ? colorArr(ROLE_COLORS[st.role]) : new THREE.Color(PLAYER_COLORS[st.player] || 0xd93829);
         const mat = new THREE.MeshStandardMaterial({ color: col, roughness: 0.85 });
         g = new THREE.Group();
         const body = new THREE.Mesh(bodyGeo, mat);
@@ -858,7 +858,7 @@ export class View3D {
 
     // Selection & hover rings
     const sel = ui && ui.selectedId >= 0 ? this.world.buildings[ui.selectedId] : null;
-    if (sel && sel.hp > 0) {
+    if (sel && !sel.demolished) {
       this.selectionRing.visible = true;
       this.selectionRing.position.copy(this._cellTo3D(sel.x, sel.y, this._terrainHeight(sel.x, sel.y) + 0.14));
       this.selectionRing.scale.setScalar(1 + Math.sin(time * 4) * 0.06);
