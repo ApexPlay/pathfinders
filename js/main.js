@@ -359,8 +359,6 @@ window.addEventListener('keydown', (e) => {
   else if (e.key === '?' || e.key === '/') hud.toggleHelp();
   else if (e.key === '+' || e.key === '=') view?.cam?.zoomBy(1.25);
   else if (e.key === '-' || e.key === '_') view?.cam?.zoomBy(1 / 1.25);
-  else if (e.key === 'v' || e.key === 'V') toggleView();
-  else if (e.key === 't' || e.key === 'T') cycleMood();
 });
 
 /** Turns the map a quarter turn (-1 left, 1 right) and remembers which way up it is. */
@@ -449,8 +447,9 @@ async function boot() {
   const mapCanvas = document.getElementById('minimap');
   view2d = new View2D(gameCanvas, callbacks, mapCanvas);
   view3d = new View3D(gameCanvas, callbacks, mapCanvas);
-  view = view3d;
-  view3d.setActive(true);
+  use3d = false;
+  view = view2d;
+  view3d.setActive(false);
   try { setView(Number(localStorage.getItem('settlers-turn')) || 0, 1, 1); } catch (e) { /* private mode */ }
   threats = new Threats(document.getElementById('threats'), view, (x, y) => view.centerOnCell(x, y));
   inspect = new Inspect(gameCanvas, view);
