@@ -45,9 +45,16 @@ export class Paths {
     });
     if (paved && this.outlines[2]) {
       ctx.save();
-      ctx.setLineDash([2.2, 4.4]);
-      ctx.strokeStyle = 'rgba(236,230,218,0.55)';
-      ctx.lineWidth = 6;
+      ctx.strokeStyle = 'rgba(92,84,72,0.5)';
+      ctx.lineWidth = 11.5;
+      ctx.stroke(this.outlines[2]);
+      ctx.setLineDash([2.4, 3.8]);
+      ctx.strokeStyle = 'rgba(232,224,208,0.68)';
+      ctx.lineWidth = 7.5;
+      ctx.stroke(this.outlines[2]);
+      ctx.lineDashOffset = 3.1;
+      ctx.strokeStyle = 'rgba(182,174,160,0.65)';
+      ctx.lineWidth = 5;
       ctx.stroke(this.outlines[2]);
       ctx.restore();
     }

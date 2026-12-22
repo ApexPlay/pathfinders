@@ -577,7 +577,7 @@ export class Ground {
   }
 
   _water(c, map, x, y, px, py) {
-    // clear shallows showing the sand, fading out from the shore
+    // clear shallows showing the sand, fading out from the shore, plus inked bank edge
     for (const [dx, dy, a, b] of this._edges(px, py)) {
       if (!map.inBounds(x + dx, y + dy) || map.terrain[map.idx(x + dx, y + dy)] === WATER) continue;
       const mid = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
@@ -585,12 +585,21 @@ export class Ground {
       g.addColorStop(0, art.css(this.look.sand, 0.55));
       g.addColorStop(1, art.css(this.look.sand, 0));
       art.poly(c, [a, b, [b[0] + (px - b[0]) * 0.8, b[1] + (py - b[1]) * 0.8], [a[0] + (px - a[0]) * 0.8, a[1] + (py - a[1]) * 0.8]], g);
+      c.strokeStyle = 'rgba(72,54,32,0.55)';
+      c.lineWidth = 1.4;
+      c.beginPath(); c.moveTo(a[0], a[1]); c.lineTo(b[0], b[1]); c.stroke();
+      c.strokeStyle = 'rgba(240,248,255,0.42)';
+      c.lineWidth = 1.1;
+      c.beginPath();
+      c.moveTo(a[0] + (px - a[0]) * 0.08, a[1] + (py - a[1]) * 0.08);
+      c.lineTo(b[0] + (px - b[0]) * 0.08, b[1] + (py - b[1]) * 0.08);
+      c.stroke();
     }
     // soft ripples
     if (this.depth[map.idx(x, y)] > 1) {
       for (let k = 0; k < 2; k++) {
         const [rx, ry] = this._pt(px, py, art.hash01(x, y, 100 + k), art.hash01(x, y, 110 + k));
-        c.strokeStyle = 'rgba(255,255,255,0.13)';
+        c.strokeStyle = 'rgba(255,255,255,0.18)';
         c.lineWidth = 1;
         c.beginPath();
         c.ellipse(rx, ry, 6 + k * 2, 1.7, 0, 0, Math.PI);
@@ -623,7 +632,7 @@ export class Ground {
         const o = this._peak(x + dx, y + dy, map);
         const low = (a, b) => [a.apex[0] + (b.apex[0] - a.apex[0]) * 0.18, a.y - a.peakH * 0.66];
         art.poly(c, [[o.x, o.y + 8], low(o, me), [(o.apex[0] + apex[0]) / 2, (o.y + py) / 2 - Math.min(o.peakH, peakH) * 0.4], low(me, o), [px, py + 8]],
-          dx ? this._rgb(128, 120, 110) : this._rgb(96, 90, 88));
+          dx ? this._rgb(142, 126, 106) : this._rgb(112, 98, 84));
       }
     }
     const left = [px - 31 * w, py + 4];
@@ -632,32 +641,34 @@ export class Ground {
     const sl = [px - 15 * w + jx * 0.4, py - peakH * 0.5 - h * 6];
     const sr = [px + 16 * w + jx * 0.4, py - peakH * 0.52 + h * 4];
     // the shadow it throws to the lower right
-    art.poly(c, [[px, py + 14], [right[0], right[1]], [right[0] + peakH * 0.55, py + 6 + peakH * 0.26], [px + peakH * 0.5, py + 14 + peakH * 0.3]], 'rgba(10,22,12,0.3)');
-    art.softShadow(c, px + 6, py + 6, 38 * w, 13, 0.3);
+    art.poly(c, [[px, py + 14], [right[0], right[1]], [right[0] + peakH * 0.55, py + 6 + peakH * 0.26], [px + peakH * 0.5, py + 14 + peakH * 0.3]], 'rgba(20,28,14,0.22)');
+    art.softShadow(c, px + 6, py + 6, 38 * w, 13, 0.26);
     // some have a second, lower summit behind the first
     const side = art.hash01(x, y, 27);
     if (side < 0.5) {
       const sx = px + (side < 0.25 ? -15 : 15);
       const top = [sx, py - peakH * 0.72];
-      art.poly(c, [[sx - 19, py], top, [sx, py + 6]], this._rgb(92, 86, 84));
-      art.poly(c, [[sx, py + 6], top, [sx + 19, py]], this._rgb(146, 138, 128));
+      art.poly(c, [[sx - 19, py], top, [sx, py + 6]], this._rgb(112, 98, 86));
+      art.poly(c, [[sx, py + 6], top, [sx + 19, py]], this._rgb(164, 146, 126));
     }
-    // shaded left face, lit right face, each mountain its own tone
+    // shaded left face, lit right face, warm earthy cliff tones
     const tone = Math.round(art.hash01(x, y, 34) * 24 - 12);
     const T = this.look.tone;
     const rgb = (r, gg, b) => `rgb(${r + tone + T[0]},${gg + tone + T[1]},${b + Math.round(tone * 0.7) + T[2]})`;
     const gl = c.createLinearGradient(0, apex[1], 0, py + 14);
-    gl.addColorStop(0, rgb(122, 116, 112));
-    gl.addColorStop(1, rgb(70, 66, 66));
+    gl.addColorStop(0, rgb(146, 128, 108));
+    gl.addColorStop(1, rgb(92, 78, 66));
     art.poly(c, [left, sl, apex, front], gl);
     const gr = c.createLinearGradient(0, apex[1], 0, py + 14);
-    gr.addColorStop(0, rgb(190, 182, 172));
-    gr.addColorStop(1, rgb(112, 104, 98));
+    gr.addColorStop(0, rgb(206, 186, 158));
+    gr.addColorStop(1, rgb(134, 116, 98));
     art.poly(c, [front, apex, sr, right], gr);
-    // rocky creases
-    c.strokeStyle = 'rgba(30,28,30,0.28)';
-    c.lineWidth = 1;
+    // bold storybook INK ridge & cliff cracks
+    c.strokeStyle = 'rgba(34,22,14,0.72)';
+    c.lineWidth = 1.25;
+    c.lineJoin = 'round';
     c.beginPath();
+    c.moveTo(left[0], left[1]); c.lineTo(sl[0], sl[1]); c.lineTo(apex[0], apex[1]); c.lineTo(sr[0], sr[1]); c.lineTo(right[0], right[1]);
     c.moveTo(apex[0], apex[1] + 2);
     c.lineTo(front[0] - 3, front[1] - 3);
     c.moveTo(sl[0] + 2, sl[1] + 3);
@@ -665,7 +676,7 @@ export class Ground {
     c.moveTo(sr[0] - 2, sr[1] + 3);
     c.lineTo(px + 11, py + 7);
     c.stroke();
-    c.strokeStyle = 'rgba(255,250,240,0.35)';
+    c.strokeStyle = 'rgba(255,248,232,0.4)';
     c.beginPath();
     c.moveTo(apex[0], apex[1]);
     c.lineTo(sr[0], sr[1]);

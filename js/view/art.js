@@ -2437,9 +2437,8 @@ function buildingBody(c, typeId, cast) {
   const hh = hw / 2;
   const wall = st.wall;
   const base = -LIFT;
-  if (cast) castBlock(c, hw * 1.07, hh * 1.07, (st.h + st.roof * 0.5) * 0.95);
-  softShadow(c, 2, 2, hw * 1.35, hh * 1.35, 0.3);
-  poly(c, [[-hw * 1.2, 0], [0, -hh * 1.2], [hw * 1.2, 0], [0, hh * 1.2]], 'rgba(10,25,8,0.22)'); // where it meets the ground
+  if (cast) softShadow(c, hw * 0.45, hh * 0.35, hw * 1.35, hh * 1.15, 0.24);
+  softShadow(c, 1, 2, hw * 1.25, hh * 1.2, 0.26);
 
   // props that sit behind or beside the building
   if (typeId === 'woodcutter') {
@@ -2453,6 +2452,13 @@ function buildingBody(c, typeId, cast) {
     for (let k = 0; k < 3; k++) drawGood(c, -hw - 6, 7 - k * 3.2, 'log');
     drawGood(c, hw + 4, 4, 'plank');
     drawGood(c, hw + 4, 1.5, 'plank');
+  } else if (typeId === 'headquarters' || typeId === 'bakery' || typeId === 'trading_post' || typeId === 'workshop') {
+    // stacked wooden barrel & crate by the wall
+    rect(c, hw + 2, 1.5, 5.5, 4.5, 'rgb(164,116,66)');
+    outline(c, [[hw + 2, 1.5], [hw + 7.5, 1.5], [hw + 7.5, 6], [hw + 2, 6]], INK, 0.85);
+    ellipse(c, hw + 10, 5.5, 2.6, 3.2, 'rgb(142,96,52)');
+    line(c, hw + 7.6, 4.6, hw + 12.4, 4.6, 'rgb(64,60,64)', 0.9);
+    line(c, hw + 7.6, 6.4, hw + 12.4, 6.4, 'rgb(64,60,64)', 0.9);
   }
 
   // plinth with stone block joints and crisp base outline
@@ -2573,8 +2579,8 @@ function buildingBody(c, typeId, cast) {
     else hipRoof(c, hw, hh, base - st.h, st.roof, st.roofCol, typeId === 'woodcutter' ? 6 : 5);
     if (typeId === 'house' || typeId === 'bakery' || typeId === 'library' || typeId === 'workshop' || typeId === 'trading_post' || typeId === 'headquarters') {
       // gabled roof dormer jutting out of the shingled roof slope
-      const dx = gable ? hw * 0.32 : -hw * 0.34;
-      const dy = base - st.h - st.roof * 0.26;
+      const dx = gable ? hw * 0.14 : -hw * 0.34;
+      const dy = base - st.h - st.roof * 0.24;
       poly(c, [[dx - 4.5, dy + 2], [dx + 4.5, dy + 4], [dx + 4.5, dy - 3], [dx, dy - 7.5], [dx - 4.5, dy - 3]], 'rgb(240,230,206)');
       outline(c, [[dx - 4.5, dy + 2], [dx + 4.5, dy + 4], [dx + 4.5, dy - 3], [dx, dy - 7.5], [dx - 4.5, dy - 3]], INK, 1.0);
       rect(c, dx - 2.2, dy - 3.5, 4.4, 4.2, 'rgb(252,224,132)');
