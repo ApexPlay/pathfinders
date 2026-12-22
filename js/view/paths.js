@@ -8,16 +8,16 @@ import { hasTech } from '../sim/research.js';
 
 // [colour, width] for shade 1 (barely trodden) to 4 (bare earth)
 const LOOK = [
-  ['rgba(150,124,68,0.38)', 17],
-  ['rgba(156,118,68,0.55)', 12],
-  ['rgba(170,130,78,0.7)', 8],
-  ['rgba(210,176,118,0.85)', 4.5],
+  ['rgba(182,152,98,0.42)', 17],
+  ['rgba(196,164,108,0.58)', 12],
+  ['rgba(212,182,126,0.74)', 8.5],
+  ['rgba(232,208,158,0.88)', 5],
 ];
 const PAVED_LOOK = [
-  ['rgba(130,126,118,0.45)', 17],
-  ['rgba(126,128,132,0.72)', 13],
-  ['rgba(152,154,158,0.85)', 9],
-  ['rgba(186,184,176,0.9)', 4.5],
+  ['rgba(124,118,108,0.5)', 17],
+  ['rgba(146,142,134,0.76)', 13],
+  ['rgba(176,172,162,0.88)', 9],
+  ['rgba(208,202,190,0.92)', 5],
 ];
 // wear at which each look starts: the eye sees a path well before it speeds anyone up
 const SHOWS = [60, 140, 300, 600];
@@ -34,7 +34,8 @@ export class Paths {
 
   draw(ctx) {
     if (++this.age >= REFRESH) this._build();
-    const look = hasTech(this.world, this.world.viewer || 1, 'roads') ? PAVED_LOOK : LOOK;
+    const paved = hasTech(this.world, this.world.viewer || 1, 'roads');
+    const look = paved ? PAVED_LOOK : LOOK;
     ctx.lineCap = 'round';
     ctx.lineJoin = 'round';
     this.outlines.forEach((path, k) => {
@@ -42,6 +43,14 @@ export class Paths {
       ctx.lineWidth = look[k][1];
       ctx.stroke(path);
     });
+    if (paved && this.outlines[2]) {
+      ctx.save();
+      ctx.setLineDash([2.2, 4.4]);
+      ctx.strokeStyle = 'rgba(236,230,218,0.55)';
+      ctx.lineWidth = 6;
+      ctx.stroke(this.outlines[2]);
+      ctx.restore();
+    }
   }
 
   _build() {

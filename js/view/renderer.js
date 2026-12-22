@@ -381,6 +381,14 @@ export class Renderer {
     this._drawTraders(ctx, time);
     this.fog.draw(ctx, world);
     drawDaylight(ctx, world, alpha, view);
+    ctx.save();
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    const sun = ctx.createLinearGradient(0, 0, this.canvas.width * 0.7, this.canvas.height * 0.7);
+    sun.addColorStop(0, 'rgba(255,240,188,0.08)');
+    sun.addColorStop(1, 'rgba(255,240,188,0)');
+    ctx.fillStyle = sun;
+    ctx.fillRect(0, 0, this.canvas.width, this.canvas.height);
+    ctx.restore();
     this.weather.draw(ctx, world, time, this.canvas.width, this.canvas.height, Math.max(0, time - this.weatherTime) || 1 / 60);
     this.weatherTime = time;
     this._drawArrows(ctx, time);

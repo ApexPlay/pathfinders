@@ -103,7 +103,7 @@ export function softShadow(ctx, x, y, rx, ry, a = 0.3) {
 }
 
 const SHADE = '10,22,12';
-const INK = 'rgba(28,18,12,0.85)';
+const INK = 'rgba(34,22,14,0.9)';
 
 /** The long shadow something round and `size` tall throws to the lower right. */
 function castOval(c, size, a = 0.3) {
@@ -1918,59 +1918,59 @@ function drawTool(ctx, x, bodyY, role, t, id, way = 1) {
 // --- Buildings --------------------------------------------------------------------
 const LIFT = 3; // height of the stone plinth the walls stand on
 export const STYLES = {
-  headquarters: { hw: 30, h: 26, roof: 22, wall: [0.88, 0.84, 0.74], roofCol: [0.74, 0.24, 0.18], tex: 'plaster' },
-  storage: { hw: 28, h: 17, roof: 17, wall: [0.66, 0.48, 0.3], roofCol: [0.5, 0.36, 0.24], tex: 'plank' },
-  house: { hw: 20, h: 18, roof: 15, wall: [0.8, 0.72, 0.6], roofCol: [0.6, 0.26, 0.2], tex: 'plaster' },
-  woodcutter: { hw: 22, h: 16, roof: 15, wall: [0.62, 0.43, 0.25], roofCol: [0.52, 0.56, 0.26], tex: 'log' },
-  forester: { hw: 20, h: 15, roof: 15, wall: [0.68, 0.52, 0.33], roofCol: [0.24, 0.56, 0.32], tex: 'plank' },
-  stonecutter: { hw: 22, h: 16, roof: 14, wall: [0.68, 0.68, 0.68], roofCol: [0.34, 0.38, 0.5], tex: 'stone' },
-  sawmill: { hw: 26, h: 18, roof: 18, wall: [0.72, 0.56, 0.35], roofCol: [0.68, 0.3, 0.18], tex: 'plank' },
-  beekeeper: { hw: 19, h: 14, roof: 14, wall: [0.86, 0.7, 0.36], roofCol: [0.82, 0.56, 0.16], tex: 'plank' },
-  olive_grove: { hw: 21, h: 14, roof: 13, wall: [0.86, 0.76, 0.6], roofCol: [0.42, 0.54, 0.28], tex: 'plaster' },
-  oil_press: { hw: 21, h: 15, roof: 14, wall: [0.76, 0.68, 0.56], roofCol: [0.58, 0.44, 0.22], tex: 'stone' },
-  mage_hut: { hw: 18, h: 26, roof: 22, wall: [0.5, 0.46, 0.62], roofCol: [0.34, 0.2, 0.62], tex: 'stone' },
-  library: { hw: 21, h: 20, roof: 16, wall: [0.86, 0.8, 0.68], roofCol: [0.2, 0.34, 0.62], tex: 'plaster' },
-  healer: { hw: 20, h: 15, roof: 14, wall: [0.93, 0.92, 0.88], roofCol: [0.28, 0.6, 0.42], tex: 'plaster' },
-  forager: { hw: 20, h: 14, roof: 15, wall: [0.66, 0.5, 0.32], roofCol: [0.56, 0.3, 0.46], tex: 'plank' },
-  fisher: { hw: 20, h: 14, roof: 14, wall: [0.62, 0.56, 0.5], roofCol: [0.3, 0.46, 0.6], tex: 'plank' },
-  farm: { hw: 28, h: 15, roof: 16, wall: [0.72, 0.3, 0.24], roofCol: [0.82, 0.7, 0.34], tex: 'plank' },
-  water_mill: { hw: 22, h: 20, roof: 16, wall: [0.74, 0.68, 0.58], roofCol: [0.24, 0.4, 0.52], tex: 'stone' },
-  mill: { hw: 20, h: 32, roof: 12, wall: [0.86, 0.82, 0.74], roofCol: [0.52, 0.34, 0.24], tex: 'stone' },
-  bakery: { hw: 22, h: 16, roof: 15, wall: [0.76, 0.5, 0.4], roofCol: [0.46, 0.28, 0.2], tex: 'stone' },
-  pig_farm: { hw: 24, h: 13, roof: 13, wall: [0.58, 0.42, 0.28], roofCol: [0.74, 0.44, 0.44], tex: 'plank' },
-  horse_stable: { hw: 27, h: 15, roof: 14, wall: [0.64, 0.42, 0.26], roofCol: [0.44, 0.22, 0.16], tex: 'plank' },
-  camel_stable: { hw: 27, h: 16, roof: 11, wall: [0.86, 0.72, 0.5], roofCol: [0.72, 0.5, 0.28], tex: 'stone' },
-  carriage_works: { hw: 27, h: 16, roof: 13, wall: [0.7, 0.54, 0.34], roofCol: [0.24, 0.32, 0.44], tex: 'plank' },
-  shipyard: { hw: 27, h: 15, roof: 12, wall: [0.5, 0.4, 0.3], roofCol: [0.18, 0.34, 0.5], tex: 'plank' },
-  cattle_farm: { hw: 26, h: 15, roof: 15, wall: [0.7, 0.26, 0.2], roofCol: [0.36, 0.3, 0.28], tex: 'plank' },
-  goat_farm: { hw: 24, h: 14, roof: 14, wall: [0.76, 0.66, 0.5], roofCol: [0.48, 0.38, 0.24], tex: 'plank' },
-  chicken_coop: { hw: 21, h: 12, roof: 13, wall: [0.82, 0.68, 0.44], roofCol: [0.72, 0.44, 0.24], tex: 'plank' },
-  dairy: { hw: 20, h: 15, roof: 14, wall: [0.92, 0.9, 0.84], roofCol: [0.36, 0.55, 0.74], tex: 'plaster' },
-  cheesery: { hw: 20, h: 15, roof: 14, wall: [0.92, 0.88, 0.74], roofCol: [0.76, 0.56, 0.18], tex: 'plaster' },
-  butcher: { hw: 21, h: 15, roof: 14, wall: [0.82, 0.76, 0.68], roofCol: [0.56, 0.16, 0.16], tex: 'plaster' },
-  gold_mine: { hw: 19, h: 12, roof: 9, wall: [0.5, 0.44, 0.36], roofCol: [0.82, 0.66, 0.18], tex: 'stone' },
-  hunter: { hw: 19, h: 13, roof: 14, wall: [0.5, 0.36, 0.24], roofCol: [0.34, 0.38, 0.2], tex: 'log' },
-  quarry: { hw: 19, h: 12, roof: 9, wall: [0.66, 0.66, 0.64], roofCol: [0.44, 0.48, 0.54], tex: 'stone' },
-  coal_mine: { hw: 19, h: 12, roof: 9, wall: [0.38, 0.35, 0.33], roofCol: [0.27, 0.22, 0.2], tex: 'stone' },
-  iron_mine: { hw: 19, h: 12, roof: 9, wall: [0.46, 0.4, 0.36], roofCol: [0.52, 0.28, 0.2], tex: 'stone' },
-  copper_mine: { hw: 19, h: 12, roof: 9, wall: [0.5, 0.42, 0.34], roofCol: [0.24, 0.48, 0.42], tex: 'stone' },
-  smelter: { hw: 22, h: 20, roof: 10, wall: [0.52, 0.47, 0.44], roofCol: [0.28, 0.28, 0.33], tex: 'stone' },
-  toolsmith: { hw: 20, h: 15, roof: 14, wall: [0.72, 0.6, 0.44], roofCol: [0.36, 0.38, 0.46], tex: 'plank' },
-  weaponsmith: { hw: 21, h: 15, roof: 13, wall: [0.5, 0.48, 0.5], roofCol: [0.3, 0.3, 0.38], tex: 'stone' },
-  barracks: { hw: 26, h: 17, roof: 14, wall: [0.7, 0.62, 0.5], roofCol: [0.66, 0.2, 0.2], tex: 'plank' },
-  stronghold: { hw: 30, h: 28, roof: 22, wall: [0.4, 0.4, 0.46], roofCol: [0.2, 0.3, 0.7], tex: 'stone' },
-  archery_range: { hw: 25, h: 13, roof: 13, wall: [0.68, 0.54, 0.34], roofCol: [0.28, 0.44, 0.24], tex: 'plank' },
-  watchtower: { hw: 13, h: 46, roof: 16, wall: [0.6, 0.43, 0.26], roofCol: [0.3, 0.44, 0.24], tex: 'log' },
-  trading_post: { hw: 21, h: 14, roof: 14, wall: [0.78, 0.62, 0.4], roofCol: [0.66, 0.24, 0.2], tex: 'plank' },
+  headquarters: { hw: 30, h: 26, roof: 22, wall: [0.94, 0.89, 0.78], roofCol: [0.76, 0.3, 0.22], tex: 'plaster' },
+  storage: { hw: 28, h: 17, roof: 17, wall: [0.72, 0.54, 0.34], roofCol: [0.56, 0.38, 0.24], tex: 'plank' },
+  house: { hw: 20, h: 18, roof: 15, wall: [0.93, 0.88, 0.76], roofCol: [0.74, 0.32, 0.22], tex: 'plaster' },
+  woodcutter: { hw: 22, h: 16, roof: 15, wall: [0.66, 0.46, 0.28], roofCol: [0.54, 0.58, 0.26], tex: 'log' },
+  forester: { hw: 20, h: 15, roof: 15, wall: [0.72, 0.56, 0.36], roofCol: [0.28, 0.58, 0.32], tex: 'plank' },
+  stonecutter: { hw: 22, h: 16, roof: 14, wall: [0.72, 0.71, 0.69], roofCol: [0.34, 0.44, 0.6], tex: 'stone' },
+  sawmill: { hw: 26, h: 18, roof: 18, wall: [0.76, 0.59, 0.38], roofCol: [0.72, 0.34, 0.2], tex: 'plank' },
+  beekeeper: { hw: 19, h: 14, roof: 14, wall: [0.9, 0.76, 0.42], roofCol: [0.84, 0.58, 0.2], tex: 'plank' },
+  olive_grove: { hw: 21, h: 14, roof: 13, wall: [0.92, 0.86, 0.72], roofCol: [0.46, 0.58, 0.3], tex: 'plaster' },
+  oil_press: { hw: 21, h: 15, roof: 14, wall: [0.8, 0.73, 0.62], roofCol: [0.62, 0.46, 0.24], tex: 'stone' },
+  mage_hut: { hw: 18, h: 26, roof: 22, wall: [0.58, 0.52, 0.68], roofCol: [0.34, 0.24, 0.64], tex: 'stone' },
+  library: { hw: 21, h: 20, roof: 16, wall: [0.94, 0.89, 0.78], roofCol: [0.28, 0.42, 0.66], tex: 'plaster' },
+  healer: { hw: 20, h: 15, roof: 14, wall: [0.95, 0.93, 0.86], roofCol: [0.3, 0.62, 0.42], tex: 'plaster' },
+  forager: { hw: 20, h: 14, roof: 15, wall: [0.7, 0.54, 0.36], roofCol: [0.58, 0.34, 0.48], tex: 'plank' },
+  fisher: { hw: 20, h: 14, roof: 14, wall: [0.68, 0.62, 0.54], roofCol: [0.32, 0.48, 0.64], tex: 'plank' },
+  farm: { hw: 28, h: 15, roof: 16, wall: [0.76, 0.34, 0.26], roofCol: [0.84, 0.72, 0.36], tex: 'plank' },
+  water_mill: { hw: 22, h: 20, roof: 16, wall: [0.82, 0.76, 0.66], roofCol: [0.3, 0.44, 0.58], tex: 'stone' },
+  mill: { hw: 20, h: 32, roof: 12, wall: [0.92, 0.88, 0.79], roofCol: [0.58, 0.38, 0.26], tex: 'stone' },
+  bakery: { hw: 22, h: 16, roof: 15, wall: [0.94, 0.88, 0.76], roofCol: [0.32, 0.46, 0.66], tex: 'plaster' },
+  pig_farm: { hw: 24, h: 13, roof: 13, wall: [0.64, 0.46, 0.3], roofCol: [0.76, 0.44, 0.42], tex: 'plank' },
+  horse_stable: { hw: 27, h: 15, roof: 14, wall: [0.68, 0.46, 0.28], roofCol: [0.5, 0.26, 0.18], tex: 'plank' },
+  camel_stable: { hw: 27, h: 16, roof: 11, wall: [0.88, 0.76, 0.54], roofCol: [0.74, 0.52, 0.3], tex: 'stone' },
+  carriage_works: { hw: 27, h: 16, roof: 13, wall: [0.74, 0.58, 0.38], roofCol: [0.28, 0.38, 0.52], tex: 'plank' },
+  shipyard: { hw: 27, h: 15, roof: 12, wall: [0.54, 0.44, 0.34], roofCol: [0.24, 0.4, 0.58], tex: 'plank' },
+  cattle_farm: { hw: 26, h: 15, roof: 15, wall: [0.74, 0.3, 0.22], roofCol: [0.42, 0.34, 0.3], tex: 'plank' },
+  goat_farm: { hw: 24, h: 14, roof: 14, wall: [0.8, 0.7, 0.54], roofCol: [0.54, 0.42, 0.26], tex: 'plank' },
+  chicken_coop: { hw: 21, h: 12, roof: 13, wall: [0.86, 0.72, 0.48], roofCol: [0.76, 0.46, 0.26], tex: 'plank' },
+  dairy: { hw: 20, h: 15, roof: 14, wall: [0.95, 0.91, 0.82], roofCol: [0.34, 0.54, 0.74], tex: 'plaster' },
+  cheesery: { hw: 20, h: 15, roof: 14, wall: [0.94, 0.89, 0.76], roofCol: [0.78, 0.56, 0.2], tex: 'plaster' },
+  butcher: { hw: 21, h: 15, roof: 14, wall: [0.92, 0.86, 0.76], roofCol: [0.68, 0.24, 0.2], tex: 'plaster' },
+  gold_mine: { hw: 19, h: 12, roof: 9, wall: [0.54, 0.48, 0.38], roofCol: [0.82, 0.66, 0.2], tex: 'stone' },
+  hunter: { hw: 19, h: 13, roof: 14, wall: [0.54, 0.4, 0.26], roofCol: [0.38, 0.44, 0.24], tex: 'log' },
+  quarry: { hw: 19, h: 12, roof: 9, wall: [0.7, 0.7, 0.68], roofCol: [0.46, 0.5, 0.58], tex: 'stone' },
+  coal_mine: { hw: 19, h: 12, roof: 9, wall: [0.42, 0.38, 0.36], roofCol: [0.3, 0.24, 0.22], tex: 'stone' },
+  iron_mine: { hw: 19, h: 12, roof: 9, wall: [0.5, 0.44, 0.38], roofCol: [0.56, 0.3, 0.22], tex: 'stone' },
+  copper_mine: { hw: 19, h: 12, roof: 9, wall: [0.54, 0.46, 0.36], roofCol: [0.26, 0.5, 0.44], tex: 'stone' },
+  smelter: { hw: 22, h: 20, roof: 10, wall: [0.56, 0.5, 0.46], roofCol: [0.32, 0.32, 0.38], tex: 'stone' },
+  toolsmith: { hw: 20, h: 15, roof: 14, wall: [0.76, 0.64, 0.48], roofCol: [0.36, 0.42, 0.54], tex: 'plank' },
+  weaponsmith: { hw: 21, h: 15, roof: 13, wall: [0.54, 0.52, 0.54], roofCol: [0.34, 0.34, 0.44], tex: 'stone' },
+  barracks: { hw: 26, h: 17, roof: 14, wall: [0.74, 0.66, 0.54], roofCol: [0.7, 0.24, 0.22], tex: 'plank' },
+  stronghold: { hw: 30, h: 28, roof: 22, wall: [0.46, 0.46, 0.52], roofCol: [0.24, 0.36, 0.72], tex: 'stone' },
+  archery_range: { hw: 25, h: 13, roof: 13, wall: [0.72, 0.58, 0.38], roofCol: [0.32, 0.48, 0.26], tex: 'plank' },
+  watchtower: { hw: 13, h: 46, roof: 16, wall: [0.64, 0.46, 0.28], roofCol: [0.34, 0.48, 0.26], tex: 'log' },
+  trading_post: { hw: 21, h: 14, roof: 14, wall: [0.92, 0.86, 0.74], roofCol: [0.72, 0.28, 0.22], tex: 'plaster' },
   bench: { hw: 12, h: 8, roof: 0, wall: [0.55, 0.38, 0.22], roofCol: [0.5, 0.35, 0.2], tex: 'plank', deco: 'bench' },
   lamp_post: { hw: 9, h: 28, roof: 0, wall: [0.25, 0.22, 0.22], roofCol: [0.4, 0.3, 0.2], tex: 'stone', deco: 'lamp' },
   flower_bed: { hw: 14, h: 5, roof: 0, wall: [0.4, 0.28, 0.16], roofCol: [0.5, 0.3, 0.3], tex: 'plank', deco: 'flowers' },
   fountain: { hw: 18, h: 18, roof: 0, wall: [0.72, 0.72, 0.72], roofCol: [0.5, 0.6, 0.8], tex: 'stone', deco: 'fountain' },
-  monument: { hw: 26, h: 52, roof: 28, wall: [0.9, 0.88, 0.82], roofCol: [0.86, 0.7, 0.24], tex: 'stone' },
-  guard_tower: { hw: 15, h: 42, roof: 0, wall: [0.74, 0.72, 0.68], roofCol: [0.5, 0.5, 0.5], tex: 'stone' },
-  explorer_post: { hw: 22, h: 15, roof: 15, wall: [0.68, 0.56, 0.38], roofCol: [0.24, 0.46, 0.34], tex: 'log' },
-  workshop: { hw: 25, h: 17, roof: 15, wall: [0.82, 0.76, 0.66], roofCol: [0.64, 0.34, 0.22], tex: 'plaster' },
-  thief_den: { hw: 20, h: 14, roof: 13, wall: [0.38, 0.36, 0.42], roofCol: [0.2, 0.18, 0.26], tex: 'stone' },
+  monument: { hw: 26, h: 52, roof: 28, wall: [0.92, 0.9, 0.82], roofCol: [0.88, 0.72, 0.26], tex: 'stone' },
+  guard_tower: { hw: 15, h: 42, roof: 0, wall: [0.78, 0.75, 0.7], roofCol: [0.54, 0.52, 0.5], tex: 'stone' },
+  explorer_post: { hw: 22, h: 15, roof: 15, wall: [0.72, 0.6, 0.42], roofCol: [0.28, 0.5, 0.36], tex: 'log' },
+  workshop: { hw: 25, h: 17, roof: 15, wall: [0.94, 0.88, 0.76], roofCol: [0.72, 0.36, 0.24], tex: 'plaster' },
+  thief_den: { hw: 20, h: 14, roof: 13, wall: [0.42, 0.4, 0.46], roofCol: [0.24, 0.22, 0.32], tex: 'stone' },
 };
 // Buildings are drawn bigger than the sizes above, mostly taller, so that a settler
 // stands about half as high as a small house without the houses crowding their neighbours.
@@ -2473,9 +2473,9 @@ function buildingBody(c, typeId, cast) {
       line(c, m[0], m[1] - st.h + 4, m[0], m[1] - st.h, 'rgba(62,40,22,0.55)', 1.2);
     }
   }
-  // corner edge highlight and base shadow line
-  line(c, B[0], B[1], B[0], B[1] - st.h, css(lighten(wall, 0.35), 0.5), 1);
-  outline(c, [L, B, R], 'rgba(30,20,10,0.35)', 1);
+  // corner edge highlight and crisp storybook INK base line
+  line(c, B[0], B[1], B[0], B[1] - st.h, css(lighten(wall, 0.35), 0.55), 1);
+  outline(c, [L, B, R], INK, 1.2);
 
   }
 
@@ -2498,7 +2498,7 @@ function buildingBody(c, typeId, cast) {
   } else {
     doorOn(c, B, R, 0.16, 0.44, Math.min(20, st.h * 0.72));
     windowOn(c, L, B, 0.38, 0.62, st.h * 0.42, st.h * 0.42 + 9);
-    if (typeId === 'house' || typeId === 'bakery' || typeId === 'cheesery' || typeId === 'dairy') {
+    if (typeId === 'house' || typeId === 'bakery' || typeId === 'cheesery' || typeId === 'dairy' || typeId === 'workshop' || typeId === 'library') {
       const fx = L[0] + (B[0] - L[0]) * 0.5;
       const fy = L[1] + (B[1] - L[1]) * 0.5 - st.h * 0.42 + 1.8;
       rect(c, fx - 4.2, fy, 8.4, 2.2, 'rgb(112,72,38)');
@@ -2506,6 +2506,20 @@ function buildingBody(c, typeId, cast) {
         circle(c, fx + dx, fy - 0.6, 1.3, 'rgb(64,132,52)');
         circle(c, fx + dx, fy - 1.2, 0.9, col);
       }
+    }
+    if (typeId === 'bakery' || typeId === 'trading_post') {
+      // striped storybook shop awning on the front-right wall
+      const at = (u, v) => [B[0] + (R[0] - B[0]) * u, B[1] + (R[1] - B[1]) * u - v];
+      const topY = Math.min(20, st.h * 0.72) + 2;
+      const stripeCol = typeId === 'bakery' ? 'rgb(58,96,158)' : 'rgb(186,52,44)';
+      for (let k = 0; k < 5; k++) {
+        const u0 = 0.44 + k * 0.095, u1 = u0 + 0.095;
+        const a0 = at(u0, topY), a1 = at(u1, topY);
+        const b0 = [a0[0] + 4, a0[1] + 4.5], b1 = [a1[0] + 4, a1[1] + 4.5];
+        poly(c, [a0, a1, b1, b0], k % 2 === 0 ? stripeCol : 'rgb(248,244,232)');
+      }
+      const pL = at(0.44, topY), pR = at(0.915, topY);
+      outline(c, [pL, pR, [pR[0] + 4, pR[1] + 4.5], [pL[0] + 4, pL[1] + 4.5]], INK, 0.9);
     }
     if (typeId === 'bakery' || typeId === 'toolsmith' || typeId === 'weaponsmith' || typeId === 'cheesery' || typeId === 'butcher' || typeId === 'barracks') {
       const sx = B[0] + (R[0] - B[0]) * 0.68;
