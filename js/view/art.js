@@ -2539,6 +2539,16 @@ function buildingBody(c, typeId, cast) {
 
   if (st.roof > 0) {
     hipRoof(c, hw, hh, base - st.h, st.roof, st.roofCol, typeId === 'woodcutter' ? 6 : 5);
+    if (typeId === 'house' || typeId === 'bakery' || typeId === 'library' || typeId === 'workshop' || typeId === 'trading_post' || typeId === 'headquarters') {
+      // gabled roof dormer jutting out of the front-left roof slope
+      const dx = -hw * 0.34;
+      const dy = base - st.h - st.roof * 0.28;
+      poly(c, [[dx - 4.5, dy + 2], [dx + 4.5, dy + 4], [dx + 4.5, dy - 3], [dx, dy - 7.5], [dx - 4.5, dy - 3]], 'rgb(240,230,206)');
+      outline(c, [[dx - 4.5, dy + 2], [dx + 4.5, dy + 4], [dx + 4.5, dy - 3], [dx, dy - 7.5], [dx - 4.5, dy - 3]], INK, 1.0);
+      rect(c, dx - 2.2, dy - 3.5, 4.4, 4.2, 'rgb(252,224,132)');
+      line(c, dx - 5.5, dy - 2.5, dx, dy - 8.2, css(darken(st.roofCol, 0.25)), 2.2);
+      line(c, dx, dy - 8.2, dx + 5.5, dy - 2, css(darken(st.roofCol, 0.35)), 2.2);
+    }
     if (typeId === 'headquarters' || typeId === 'stronghold' || typeId === 'weaponsmith' || typeId === 'stonecutter' || typeId === 'bakery' || typeId === 'smelter' || typeId === 'toolsmith') {
       const a = anchorsOf(typeId).chimney;
       chimneyAt(c, a[0], a[1] + 9 + 3);
@@ -2638,12 +2648,37 @@ function buildingBody(c, typeId, cast) {
     const g = { quarry: 'stone', coal_mine: 'coal', iron_mine: 'ore', copper_mine: 'copper', gold_mine: 'gold' }[typeId];
     drawGood(c, -hw - 4, 6, g);
     drawGood(c, -hw + 4, 9, g);
-    // timber frame around a dark tunnel mouth, and a cart
-    poly(c, [[hw * 0.1, hh * 0.9], [hw * 0.45, hh * 0.9 - hh * 0.35], [hw * 0.45, hh * 0.9 - hh * 0.35 - 18], [hw * 0.1, hh * 0.9 - 18]], 'rgb(18,14,14)');
+    // arched dark tunnel mouth with timber pithead frame and ore-cart rails
+    const mx = hw * 0.28, my = hh * 0.72;
+    poly(c, [[mx - 6, my + 2], [mx + 6, my - 2], [mx + 6, my - 18], [mx - 6, my - 14]], 'rgb(20,16,16)');
+    line(c, mx - 6, my + 2, mx - 6, my - 15, 'rgb(112,74,40)', 2.0);
+    line(c, mx + 6, my - 2, mx + 6, my - 19, 'rgb(112,74,40)', 2.0);
+    line(c, mx - 7, my - 15, mx + 7, my - 19, 'rgb(126,84,46)', 2.2);
+    // wooden rail ties & steel rails leading out to the cart
+    for (let t = 0; t < 4; t++) {
+      const rx = mx + 3 + t * 3.6, ry = my + t * 2.2;
+      line(c, rx - 2.4, ry + 1.2, rx + 2.4, ry - 1.2, 'rgb(96,64,36)', 1.3);
+    }
+    line(c, mx + 1, my - 1, hw + 13, 8, 'rgb(156,162,174)', 1.0);
+    line(c, mx + 4, my + 1, hw + 15, 6, 'rgb(156,162,174)', 1.0);
+    // ore cart
     ellipse(c, hw + 6, 6, 5.6, 3.2, 'rgb(70,58,50)');
     poly(c, [[hw + 1, 6], [hw + 11, 6], [hw + 10, 1.4], [hw + 2, 1.4]], 'rgb(112,92,80)');
+    outline(c, [[hw + 1, 6], [hw + 11, 6], [hw + 10, 1.4], [hw + 2, 1.4]], INK, 0.9);
     circle(c, hw + 3, 7.4, 1.5, 'rgb(40,36,36)');
     circle(c, hw + 9, 7.4, 1.5, 'rgb(40,36,36)');
+  }
+  if (typeId === 'house' || typeId === 'library' || typeId === 'healer') {
+    // neat storybook wooden fence & flowers along the left yard
+    for (let k = 0; k < 3; k++) {
+      const fx = -hw - 10 + k * 4.5, fy = 5 + k * 2.2;
+      line(c, fx, fy, fx, fy - 5.2, 'rgb(104,70,38)', 1.3);
+    }
+    line(c, -hw - 10, 1.5, -hw - 1, 6, 'rgb(152,110,64)', 1.2);
+    line(c, -hw - 10, 3.5, -hw - 1, 8, 'rgb(152,110,64)', 1.1);
+    circle(c, -hw - 6, 6, 2.2, 'rgb(76,142,54)');
+    circle(c, -hw - 7, 5.4, 1.0, 'rgb(240,92,112)');
+    circle(c, -hw - 5, 6.2, 0.9, 'rgb(250,214,76)');
   }
   if (typeId === 'smelter') {
     windowOn(c, B, R, 0.56, 0.8, 7, 18);

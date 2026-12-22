@@ -363,24 +363,52 @@ export class Ground {
     }
   }
 
-  /** A ford: the river running shallow over sand, with stepping stones. */
+  /** A ford: the river running shallow over sand, with a stone-and-timber footbridge. */
   _ford(c, x, y, px, py) {
     art.poly(c, diamond(px, py, 1.08), art.css(art.mix(this.look.shallow, this.look.sand, 0.55)));
-    for (let k = 0; k < 6; k++) {
+    // stepping stones in the shallows
+    for (let k = 0; k < 4; k++) {
       const h = (s) => art.hash01(x, y, s + k * 7);
       const u = h(201) - 0.5;
       const v = h(202) - 0.5;
       const sx = px + (u - v) * TILE_W * 0.42;
       const sy = py + (u + v) * TILE_H * 0.42;
-      const r = 3 + h(203) * 2.6;
-      c.fillStyle = 'rgba(20,50,70,0.35)';
+      const r = 2.6 + h(203) * 2;
+      c.fillStyle = 'rgba(20,50,70,0.3)';
       c.beginPath();
-      c.ellipse(sx, sy + 1.4, r + 0.8, r * 0.55, 0, 0, 6.283);
+      c.ellipse(sx, sy + 1.2, r + 0.6, r * 0.5, 0, 0, 6.283);
       c.fill();
       c.fillStyle = art.css(art.shift([0.78, 0.74, 0.66], (h(204) - 0.5) * 0.14));
       c.beginPath();
-      c.ellipse(sx, sy, r, r * 0.52, 0, 0, 6.283);
+      c.ellipse(sx, sy, r, r * 0.5, 0, 0, 6.283);
       c.fill();
+    }
+    // arched stone-and-timber footbridge across the ford
+    const deck = [[px - 18, py + 2], [px - 4, py - 9], [px + 18, py + 1], [px + 4, py + 12]];
+    c.fillStyle = 'rgba(18,44,64,0.28)';
+    c.beginPath();
+    c.ellipse(px, py + 6, 17, 7, 0, 0, 6.283);
+    c.fill();
+    art.poly(c, deck, 'rgb(176,144,98)');
+    c.strokeStyle = 'rgba(42,26,14,0.85)';
+    c.lineWidth = 1.2;
+    c.beginPath();
+    for (let k = 0; k < 4; k++) (k ? c.lineTo : c.moveTo).call(c, deck[k][0], deck[k][1]);
+    c.closePath();
+    c.stroke();
+    // plank lines & low stone parapets
+    for (const t of [0.25, 0.5, 0.75]) {
+      const a = [deck[0][0] + (deck[1][0] - deck[0][0]) * t, deck[0][1] + (deck[1][1] - deck[0][1]) * t];
+      const b = [deck[3][0] + (deck[2][0] - deck[3][0]) * t, deck[3][1] + (deck[2][1] - deck[3][1]) * t];
+      c.strokeStyle = 'rgba(72,46,24,0.45)';
+      c.lineWidth = 0.9;
+      c.beginPath(); c.moveTo(a[0], a[1]); c.lineTo(b[0], b[1]); c.stroke();
+    }
+    for (const [p0, p1] of [[deck[0], deck[1]], [deck[3], deck[2]]]) {
+      art.poly(c, [p0, p1, [p1[0], p1[1] - 4], [p0[0], p0[1] - 4]], 'rgb(164,158,146)');
+      c.strokeStyle = 'rgba(42,26,14,0.8)';
+      c.lineWidth = 1;
+      c.beginPath(); c.moveTo(p0[0], p0[1] - 4); c.lineTo(p1[0], p1[1] - 4); c.stroke();
     }
   }
 
