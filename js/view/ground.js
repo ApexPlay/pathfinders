@@ -39,6 +39,10 @@ export class Ground {
     this.look = lookOf(world.island);
     this.bounds = bounds;
     this.chunks.clear();
+    if (!this._boundIllust) {
+      this._boundIllust = true;
+      art.onIllustLoad(() => this.chunks.clear());
+    }
     const map = world.map;
     const W = map.width;
     const H = map.height;
@@ -623,6 +627,14 @@ export class Ground {
   _mountain(c, x, y, tx, ty, map) {
     const me = this._peak(x, y, map);
     const { x: px, y: py, w, peakH, apex } = me;
+    const mImg = (this.world.island === 'green' || this.world.island === 'chain') && art.illust('mountain');
+    if (mImg) {
+      const dw = 68 * w;
+      const dh = Math.max(36, peakH + 26);
+      art.softShadow(c, px + 6, py + 6, dw * 0.52, 13, 0.24);
+      c.drawImage(mImg, px - dw / 2, py + 14 - dh, dw, dh);
+      return;
+    }
     const h = art.hash01(x, y, 7);
     const jx = apex[0] - px;
     // a saddle joins it to the mountains behind, so they read as one range
