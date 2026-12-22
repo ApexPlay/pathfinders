@@ -14,19 +14,8 @@ import { APPLE, BERRY, MELON, WHEAT, FLOWERS, MUSHROOMS, REEDS, LILY } from '../
 const TAU = Math.PI * 2;
 
 const ILLUST = {};
-const ILLUST_LISTENERS = [];
-export const illust = (name) => ILLUST[name];
-export const onIllustLoad = (fn) => ILLUST_LISTENERS.push(fn);
-if (typeof Image !== 'undefined') {
-  for (const name of ['tree_broadleaf', 'tree_pine', 'headquarters', 'house', 'bakery', 'mill', 'rock', 'mountain']) {
-    const img = new Image();
-    img.onload = () => {
-      ILLUST[name] = img;
-      if (name === 'mountain') for (const fn of ILLUST_LISTENERS) fn();
-    };
-    img.src = `assets/sprites/${name}.png`;
-  }
-}
+export const illust = () => null;
+export const onIllustLoad = () => {};
 
 // --- Colors are [r, g, b] in 0..1 -------------------------------------------------
 export const css = (c, a = 1) => {
