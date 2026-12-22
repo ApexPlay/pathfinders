@@ -433,9 +433,11 @@ export class Ground {
       c.stroke();
     };
     if (kind === COAL) {
-      // black bands of strata and square lumps
-      vein(0, 'rgba(12,12,16,0.92)', rich ? 4.5 : 3.2);
-      if (rich) vein(-9, 'rgba(12,12,16,0.85)', 3);
+      // black bands of strata and square lumps (skip wide bands over illustrated cliff)
+      if (!art.illust('mountain')) {
+        vein(0, 'rgba(12,12,16,0.92)', rich ? 4.5 : 3.2);
+        if (rich) vein(-9, 'rgba(12,12,16,0.85)', 3);
+      }
       for (let k = 0; k < count; k++) {
         const [sx, sy] = at(k);
         art.poly(c, [[sx - 3, sy - 2], [sx + 1.5, sy - 3.4], [sx + 3.6, sy + 0.4], [sx + 1, sy + 3], [sx - 3, sy + 1.6]], '#101014');

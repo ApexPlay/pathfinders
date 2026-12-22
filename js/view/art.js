@@ -400,49 +400,51 @@ export function drawLeaves(ctx, x, y, cx, cy, time) {
 
 // --- Wild plants and scenery ------------------------------------------------------
 function appleBody(c, ripe, v) {
-  softShadow(c, 3, 1, 14, 5, 0.34);
-  poly(c, [[-2.6, 0.5], [-1.6, -13], [1.6, -13], [2.6, 0.5]], 'rgb(112,76,44)');
-  line(c, 0, -10, -5, -17, 'rgb(96,64,36)', 1.8);
-  line(c, 0, -11, 5, -18, 'rgb(96,64,36)', 1.8);
-  // a low round crown, paler than the forest trees
-  const dark = [0.22, 0.42, 0.16];
-  const light = [0.52, 0.74, 0.3];
-  blob(c, -7, -18, 8, light, dark);
-  blob(c, 7, -18.5, 8, light, dark);
-  blob(c, 0, -16, 8.5, light, dark);
-  blob(c, 0, -24, 9, lighten(light, 0.12), dark);
+  softShadow(c, 3, 1, 14, 5, 0.28);
+  poly(c, [[-2.6, 0.5], [-1.6, -13], [1.6, -13], [2.6, 0.5]], 'rgb(118,82,48)');
+  outline(c, [[-2.6, 0.5], [-1.6, -13], [1.6, -13], [2.6, 0.5]], INK, 0.9);
+  const dark = 'rgb(64,108,46)';
+  const mid = 'rgb(104,148,66)';
+  const light = 'rgb(148,186,88)';
+  const lobes = [[-7, -18, 7.6], [7, -18.5, 7.6], [0, -16, 8], [0, -23.5, 8.2]];
+  for (const [cx, cy, r] of lobes) circle(c, cx, cy, r + 1.1, INK);
+  for (const [cx, cy, r] of lobes) circle(c, cx, cy, r, dark);
+  for (const [cx, cy, r] of lobes) circle(c, cx - 0.5, cy - 1.1, r * 0.88, mid);
+  circle(c, -1.5, -24.5, 5.2, light);
   for (let k = 0; k < 9; k++) {
-    const x = (hash01(v, k, 201) - 0.5) * 22;
-    const y = -20 + (hash01(v, k, 202) - 0.5) * 13;
+    const x = (hash01(v, k, 201) - 0.5) * 20;
+    const y = -20 + (hash01(v, k, 202) - 0.5) * 12;
     if (!ripe) {
-      if (k < 4) circle(c, x, y, 1.1, 'rgb(246,232,236)'); // blossom after picking
+      if (k < 4) circle(c, x, y, 1.1, 'rgb(246,232,236)');
       continue;
     }
-    circle(c, x, y, 2.4, 'rgb(196,34,30)');
-    circle(c, x - 0.7, y - 0.8, 0.8, 'rgb(255,170,150)');
+    circle(c, x, y, 2.3, 'rgb(196,52,42)');
+    circle(c, x - 0.6, y - 0.7, 0.7, 'rgb(255,180,158)');
   }
 }
 
 function berryBody(c, ripe, v) {
-  softShadow(c, 1, 2, 12, 4.4, 0.3);
-  const dark = [0.08, 0.26, 0.16];
-  const light = [0.2, 0.5, 0.28];
-  blob(c, -6, -3, 5.6, light, dark);
-  blob(c, 6, -3, 5.6, light, dark);
-  blob(c, 0, -6, 7, lighten(light, 0.1), dark);
-  blob(c, 1, -1, 5, light, dark);
+  softShadow(c, 1, 2, 12, 4.4, 0.26);
+  const dark = 'rgb(52,92,44)';
+  const mid = 'rgb(84,128,60)';
+  const light = 'rgb(120,162,78)';
+  const lobes = [[-5.6, -3, 5.2], [5.6, -3, 5.2], [0, -5.8, 6.4], [1, -1, 4.8]];
+  for (const [cx, cy, r] of lobes) circle(c, cx, cy, r + 1.0, INK);
+  for (const [cx, cy, r] of lobes) circle(c, cx, cy, r, dark);
+  for (const [cx, cy, r] of lobes) circle(c, cx - 0.4, cy - 0.8, r * 0.86, mid);
+  circle(c, -1, -6.8, 4.0, light);
   if (!ripe) return;
-  for (let k = 0; k < 10; k++) {
-    const x = (hash01(v, k, 211) - 0.5) * 18;
-    const y = -4 + (hash01(v, k, 212) - 0.5) * 9;
-    circle(c, x, y, 1.6, 'rgb(96,36,150)');
-    circle(c, x - 0.5, y - 0.5, 0.6, 'rgb(212,170,255)');
+  for (let k = 0; k < 9; k++) {
+    const x = (hash01(v, k, 211) - 0.5) * 16;
+    const y = -4 + (hash01(v, k, 212) - 0.5) * 8;
+    circle(c, x, y, 1.5, 'rgb(104,52,148)');
+    circle(c, x - 0.4, y - 0.4, 0.5, 'rgb(212,176,244)');
   }
 }
 
 /** Pumpkins and melons: a vine with leaves along the ground, and the fruit on it. */
 function vineBody(c, melon, ripe, v) {
-  c.strokeStyle = 'rgb(70,112,42)';
+  c.strokeStyle = 'rgb(74,112,44)';
   c.lineWidth = 1.2;
   c.beginPath();
   c.moveTo(-15, 1);
@@ -450,25 +452,26 @@ function vineBody(c, melon, ripe, v) {
   c.bezierCurveTo(9, -4, 13, -2, 16, -5);
   c.stroke();
   for (const [x, y] of [[-13, -1], [-4, -5], [3, 5], [13, -5], [-9, 5]]) {
-    ellipse(c, x, y, 4.2, 2.6, 'rgb(78,138,52)');
-    line(c, x - 2.5, y, x + 2.5, y, 'rgba(190,230,140,0.6)', 0.7);
+    ellipse(c, x, y, 4.2, 2.6, 'rgb(88,136,56)');
+    line(c, x - 2.5, y, x + 2.5, y, 'rgba(190,224,134,0.55)', 0.7);
   }
   const spots = [[-5, 1, 1], [8, 2, 0.8], [1 + v, -5, 0.65]];
   for (const [x, y, s] of spots) {
     if (!ripe) {
-      circle(c, x, y, 1.6, melon ? 'rgb(250,240,150)' : 'rgb(246,190,40)'); // flowers
+      circle(c, x, y, 1.6, melon ? 'rgb(250,240,150)' : 'rgb(246,190,40)');
       continue;
     }
-    softShadow(c, x + 1, y + 3 * s, 8 * s, 3 * s, 0.3);
+    softShadow(c, x + 1, y + 3 * s, 8 * s, 3 * s, 0.25);
     if (melon) {
-      ellipse(c, x, y, 8.6 * s, 6.4 * s, 'rgb(22,58,34)'); // dark edge, to stand out on grass
-      ellipse(c, x, y, 7.8 * s, 5.6 * s, 'rgb(44,112,62)');
-      for (const k of [-4, 0, 4]) ellipse(c, x + k * s, y, 0.7 * s, (k ? 4.4 : 5.4) * s, 'rgb(150,200,110)');
-      ellipse(c, x - 2.5 * s, y - 2.8 * s, 2.2 * s, 1.1 * s, 'rgba(235,255,215,0.75)'); // shine
+      ellipse(c, x, y, 8.6 * s, 6.4 * s, INK);
+      ellipse(c, x, y, 7.6 * s, 5.5 * s, 'rgb(56,118,64)');
+      for (const k of [-4, 0, 4]) ellipse(c, x + k * s, y, 0.7 * s, (k ? 4.4 : 5.4) * s, 'rgb(148,194,106)');
+      ellipse(c, x - 2.5 * s, y - 2.8 * s, 2.2 * s, 1.1 * s, 'rgba(235,255,215,0.65)');
     } else {
-      ellipse(c, x, y, 7 * s, 5 * s, 'rgb(214,106,18)');
-      ellipse(c, x, y, 4.4 * s, 5 * s, 'rgb(240,134,28)');
-      ellipse(c, x, y, 1.8 * s, 5 * s, 'rgb(252,162,52)');
+      ellipse(c, x, y, 7.8 * s, 5.8 * s, INK);
+      ellipse(c, x, y, 6.9 * s, 4.9 * s, 'rgb(208,110,32)');
+      ellipse(c, x, y, 4.3 * s, 4.9 * s, 'rgb(232,138,44)');
+      ellipse(c, x, y, 1.8 * s, 4.9 * s, 'rgb(246,166,68)');
       line(c, x, y - 4.6 * s, x + 1.4, y - 7 * s, 'rgb(84,104,40)', 1.6);
     }
   }
@@ -2910,13 +2913,13 @@ export function buildingSprite(typeId, cast = true) {
 
 function stampIllustBuilding(ctx, typeId, x, y, st, cast) {
   const img = ILLUST[typeId];
-  if (!img) return false;
+  if (!img) return 0;
   const dw = st.hw * 2.25;
   const dh = dw * (img.height / img.width);
   if (cast) softShadow(ctx, x + st.hw * 0.35, y + st.hw * 0.18, st.hw * 1.25, st.hw * 0.55, 0.25);
   softShadow(ctx, x, y + 2, st.hw * 1.1, st.hw * 0.5, 0.24);
   ctx.drawImage(img, x - dw / 2, y + st.hw * 0.45 - dh, dw, dh);
-  return true;
+  return dh;
 }
 
 /** A finished building with its sails or saw at rest, for pictures outside the map. */
@@ -2970,12 +2973,17 @@ export function drawBuilding(ctx, x, y, b, t, selected) {
         drawSparks(ctx, x + a.chimney[0], y + a.chimney[1], t, b.id, gust);
       }
       break;
-    case 'headquarters':
+    case 'headquarters': {
+      const fx = hasIllust ? -hw * 0.1 : a.flag[0];
+      const fy = hasIllust ? hw * 0.45 - hasIllust * 0.68 : a.flag[1];
+      const cx = hasIllust ? hw * 0.28 : a.chimney[0];
+      const cy = hasIllust ? hw * 0.45 - hasIllust * 0.88 : a.chimney[1];
       if (party && b.player === viewer) drawBunting(ctx, x, y, t, st);
-      drawFlag(ctx, x + a.flag[0], y + a.flag[1], t, b.player, gust);
-      if (b.player === viewer && townFlag && townFlag.name) drawTownName(ctx, x + a.flag[0] + 9, y + a.flag[1] - 26, townFlag.name);
-      drawSmoke(ctx, x + a.chimney[0], y + a.chimney[1], t, 0, gust);
+      drawFlag(ctx, x + fx, y + fy, t, b.player, gust);
+      if (b.player === viewer && townFlag && townFlag.name) drawTownName(ctx, x + fx + 9, y + fy - 26, townFlag.name);
+      drawSmoke(ctx, x + cx, y + cy, t, 0, gust);
       break;
+    }
     case 'sawmill':
       drawSaw(ctx, x + a.saw[0], y + a.saw[1], working, t);
       break;
