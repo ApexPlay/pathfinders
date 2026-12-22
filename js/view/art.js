@@ -288,28 +288,19 @@ function treeBody(c, kind, tint, size, logs, snowy = false) {
       const ml = [-w * 0.5, y0 + 2.4 * s];
       const mm = [0, y0 + 0.7 * s];
       const mr = [w * 0.5, y0 + 2.4 * s];
-      const dark = hue([0.08, 0.26, 0.15]);
-      const light = hue([0.24, 0.5, 0.24]);
-      polyGrad(c, [l, tip, mm, ml], css(lighten(dark, 0.15)), css(darken(dark, 0.2)));
-      polyGrad(c, [mm, tip, r, mr], css(lighten(light, 0.1)), css(darken(light, 0.18)));
-      // soft cluster highlight on the lit upper-right slope
-      ellipse(c, w * 0.22, y0 - 5.2 * s, 2.6 * s, 1.4 * s, css(lighten(light, 0.35), 0.26));
-      c.strokeStyle = css(lighten(light, 0.45), 0.5);
-      c.lineWidth = 1;
-      c.beginPath();
-      c.moveTo(tip[0], tip[1]);
-      c.lineTo(r[0] - 1, r[1]);
-      c.stroke();
-      // subtle INK rim along the tier silhouette
+      const dark = hue([0.14, 0.34, 0.18]);
+      const light = hue([0.28, 0.52, 0.26]);
+      poly(c, [l, tip, mm, ml], css(dark));
+      poly(c, [mm, tip, r, mr], css(light));
+      // soft sunlit bough highlight
+      poly(c, [tip, [r[0] * 0.65, y0 - 4 * s], [r[0] * 0.18, y0 - 1.2 * s]], css(lighten(light, 0.18), 0.45));
+      // bold INK rim along the tier silhouette
       c.strokeStyle = INK;
-      c.lineWidth = 1.25;
+      c.lineWidth = 1.2;
       c.lineJoin = 'round';
       c.beginPath();
-      c.moveTo(l[0], l[1]);
-      c.lineTo(ml[0], ml[1]);
-      c.lineTo(mm[0], mm[1]);
-      c.lineTo(mr[0], mr[1]);
-      c.lineTo(r[0], r[1]);
+      c.moveTo(l[0], l[1]); c.lineTo(tip[0], tip[1]); c.lineTo(r[0], r[1]);
+      c.moveTo(l[0], l[1]); c.lineTo(ml[0], ml[1]); c.lineTo(mm[0], mm[1]); c.lineTo(mr[0], mr[1]); c.lineTo(r[0], r[1]);
       c.stroke();
       if (snowy) {
         poly(c, [tip, [l[0] * 0.62, y0 - 4.6 * s], [-w * 0.2, y0 - 3 * s], [w * 0.1, y0 - 4.4 * s], [w * 0.62, y0 - 4.6 * s]], 'rgb(246,249,255)');
@@ -317,44 +308,30 @@ function treeBody(c, kind, tint, size, logs, snowy = false) {
       }
     }
   } else {
-    // broadleaf: a dark back layer, a mid layer, and a lit top
+    // broadleaf: matte storybook foliage clusters (shaded underside, sage-olive body, sunlit crown)
     const ty = -22 * s;
-    const back = hue([0.14, 0.36, 0.16]);
-    const mid = hue([0.24, 0.54, 0.22]);
-    const top = hue([0.44, 0.72, 0.3]);
-    blob(c, -6.2 * s, ty + 5 * s, 7.5 * s, mid, back);
-    blob(c, 6.2 * s, ty + 4.5 * s, 7.5 * s, mid, back);
-    blob(c, 0, ty + 6 * s, 8 * s, mid, back);
-    blob(c, -3.6 * s, ty - 0.8 * s, 8 * s, top, mid);
-    blob(c, 4.2 * s, ty - 1.8 * s, 7.4 * s, lighten(top, 0.08), mid);
-    blob(c, 0, ty - 5.4 * s, 6.6 * s, lighten(top, 0.22), top);
-    // soft leaf-cluster highlight on the upper crown
-    ellipse(c, -1.6 * s, ty - 7.6 * s, 5.2 * s, 3.2 * s, css(lighten(top, 0.42), 0.38));
-    // bold storybook INK rim along the outer canopy clusters
-    c.strokeStyle = INK;
-    c.lineWidth = 1.35;
-    c.lineCap = 'round';
-    for (const [cx, cy, r, a0, a1] of [
-      [0, ty - 5.4 * s, 6.6 * s, Math.PI * 1.1, Math.PI * 1.9],
-      [-3.6 * s, ty - 0.8 * s, 8 * s, Math.PI * 0.9, Math.PI * 1.45],
-      [4.2 * s, ty - 1.8 * s, 7.4 * s, -Math.PI * 0.45, Math.PI * 0.1],
-      [-6.2 * s, ty + 5 * s, 7.5 * s, Math.PI * 0.35, Math.PI * 1.2],
-      [6.2 * s, ty + 4.5 * s, 7.5 * s, -Math.PI * 0.2, Math.PI * 0.65],
-      [0, ty + 6 * s, 8 * s, Math.PI * 0.2, Math.PI * 0.8],
-    ]) {
-      c.beginPath();
-      c.arc(cx, cy, r, a0, a1);
-      c.stroke();
-    }
+    const back = hue([0.2, 0.4, 0.18]);
+    const mid = hue([0.34, 0.56, 0.24]);
+    const top = hue([0.48, 0.68, 0.28]);
+    const lobes = [
+      [-6.5 * s, ty + 4.5 * s, 6.8 * s],
+      [6.5 * s, ty + 4.0 * s, 6.8 * s],
+      [0, ty + 5.6 * s, 7.2 * s],
+      [-5.2 * s, ty - 1.6 * s, 6.6 * s],
+      [5.2 * s, ty - 2.0 * s, 6.4 * s],
+      [0, ty - 5.6 * s, 6.8 * s],
+    ];
+    // outer ink silhouette first, then flat matte fill + sunlit upper-left patches
+    for (const [cx, cy, r] of lobes) circle(c, cx, cy, r + 1.25, INK);
+    for (let k = 0; k < 3; k++) circle(c, lobes[k][0], lobes[k][1], lobes[k][2], css(back));
+    for (let k = 0; k < 3; k++) circle(c, lobes[k][0], lobes[k][1] - 1.2 * s, lobes[k][2] * 0.92, css(mid));
+    for (let k = 3; k < 6; k++) circle(c, lobes[k][0], lobes[k][1], lobes[k][2], css(mid));
+    for (let k = 3; k < 6; k++) circle(c, lobes[k][0] - 0.8 * s, lobes[k][1] - 1.2 * s, lobes[k][2] * 0.86, css(top));
+    circle(c, -1.8 * s, ty - 6.8 * s, 4.4 * s, css(lighten(top, 0.18)));
     if (snowy) {
-      blob(c, -2.2 * s, ty - 8 * s, 5.4 * s, [0.97, 0.98, 1], [0.78, 0.86, 0.95]);
-      blob(c, 4.4 * s, ty - 3.6 * s, 3.8 * s, [0.97, 0.98, 1], [0.78, 0.86, 0.95]);
-      blob(c, -7 * s, ty + 0.4 * s, 3.2 * s, [0.97, 0.98, 1], [0.78, 0.86, 0.95]);
-    }
-    for (let k = 0; k < 7; k++) {
-      const a = k * 2.4 + tint;
-      circle(c, Math.cos(a) * 8 * s, ty - 3 * s + Math.sin(a * 1.7) * 7 * s, 0.9 * s,
-        css(lighten(top, 0.3), 0.55));
+      for (const [cx, cy, r] of [[-2.2 * s, ty - 8 * s, 5.2 * s], [4.4 * s, ty - 3.6 * s, 3.6 * s], [-7 * s, ty + 0.4 * s, 3.0 * s]]) {
+        circle(c, cx, cy, r, 'rgb(246,249,255)');
+      }
     }
   }
 }
@@ -2242,6 +2219,59 @@ function hipRoof(c, hw, hh, base, roofH, color, tiles) {
   c.stroke();
 }
 
+function gableRoof(c, hw, hh, base, roofH, color, wall, tiles) {
+  const k = 1.13;
+  const cy = base;
+  const L = [-hw * k, cy + 1];
+  const T = [0, cy - hh * k + 1];
+  const R = [hw * k, cy + 1];
+  const B = [0, cy + hh * k + 1];
+  const Pf = [(L[0] + B[0]) / 2, (L[1] + B[1]) / 2 - roofH];
+  const Pb = [(T[0] + R[0]) / 2, (T[1] + R[1]) / 2 - roofH];
+  // back-left slope (slightly visible at the top-left)
+  polyGrad(c, [L, Pf, Pb, T], css(lighten(color, 0.06)), css(darken(color, 0.14)));
+  // front-left half-timbered gable wall triangle
+  const gL = [-hw, cy];
+  const gB = [0, cy + hh];
+  const gP = [(gL[0] + gB[0]) / 2, (gL[1] + gB[1]) / 2 - roofH * 0.88];
+  polyGrad(c, [gL, gB, gP], css(darken(wall, 0.18)), css(darken(wall, 0.28)));
+  const beam = 'rgba(78,50,28,0.92)';
+  const mColL = lerpPt(gL, gP, 0.45);
+  const mColR = lerpPt(gB, gP, 0.45);
+  line(c, mColL[0], mColL[1], mColR[0], mColR[1], beam, 1.8);
+  line(c, (gL[0] + gB[0]) / 2, (gL[1] + gB[1]) / 2, gP[0], gP[1], beam, 1.8);
+  // cute lit attic window in the gable
+  const wx = (gL[0] + gB[0]) / 2;
+  const wy = (gL[1] + gB[1]) / 2 - roofH * 0.36;
+  rect(c, wx - 2.6, wy - 3.2, 5.2, 5.2, 'rgb(252,226,136)');
+  outline(c, [[wx - 2.6, wy - 3.2], [wx + 2.6, wy - 3.2], [wx + 2.6, wy + 2], [wx - 2.6, wy + 2]], 'rgba(54,30,14,0.92)', 1.1);
+  // main front-right shingled roof slope
+  polyGrad(c, [B, R, Pb, Pf], css(lighten(color, 0.06)), css(darken(color, 0.22)));
+  // eave thickness along B -> R
+  poly(c, [B, R, [R[0], R[1] + 2.6], [B[0], B[1] + 2.6]], css(darken(color, 0.55)));
+  line(c, B[0], B[1] + 2.6, R[0], R[1] + 2.6, INK, 1.0);
+  // shingle courses on the front-right slope
+  c.lineCap = 'butt';
+  for (let r = 1; r < tiles; r++) {
+    const u = r / tiles;
+    const a = lerpPt(B, Pf, u);
+    const b = lerpPt(R, Pb, u);
+    line(c, a[0], a[1] - 0.8, b[0], b[1] - 0.8, css(lighten(color, 0.22), 0.35), 0.8);
+    line(c, a[0], a[1], b[0], b[1], css(darken(color, 0.45), 0.6), 1.0);
+  }
+  // overhanging wooden bargeboards on the gable end + ridge cap
+  line(c, L[0], L[1], Pf[0], Pf[1], 'rgb(98,64,34)', 2.8);
+  line(c, Pf[0], Pf[1], B[0], B[1], 'rgb(98,64,34)', 2.8);
+  line(c, Pf[0], Pf[1], Pb[0], Pb[1], css(lighten(color, 0.32)), 2.6);
+  c.strokeStyle = INK;
+  c.lineWidth = 1.4;
+  c.lineJoin = 'round';
+  c.beginPath();
+  c.moveTo(L[0], L[1]); c.lineTo(Pf[0], Pf[1]); c.lineTo(B[0], B[1]); c.lineTo(R[0], R[1]);
+  c.lineTo(Pb[0], Pb[1]); c.lineTo(Pf[0], Pf[1]);
+  c.stroke();
+}
+
 function battlements(c, hw, hh, top, wall) {
   const L = [-hw, top];
   const T = [0, top - hh];
@@ -2538,11 +2568,13 @@ function buildingBody(c, typeId, cast) {
   }
 
   if (st.roof > 0) {
-    hipRoof(c, hw, hh, base - st.h, st.roof, st.roofCol, typeId === 'woodcutter' ? 6 : 5);
+    const gable = st.tex === 'plaster';
+    if (gable) gableRoof(c, hw, hh, base - st.h, st.roof, st.roofCol, wall, typeId === 'woodcutter' ? 6 : 5);
+    else hipRoof(c, hw, hh, base - st.h, st.roof, st.roofCol, typeId === 'woodcutter' ? 6 : 5);
     if (typeId === 'house' || typeId === 'bakery' || typeId === 'library' || typeId === 'workshop' || typeId === 'trading_post' || typeId === 'headquarters') {
-      // gabled roof dormer jutting out of the front-left roof slope
-      const dx = -hw * 0.34;
-      const dy = base - st.h - st.roof * 0.28;
+      // gabled roof dormer jutting out of the shingled roof slope
+      const dx = gable ? hw * 0.32 : -hw * 0.34;
+      const dy = base - st.h - st.roof * 0.26;
       poly(c, [[dx - 4.5, dy + 2], [dx + 4.5, dy + 4], [dx + 4.5, dy - 3], [dx, dy - 7.5], [dx - 4.5, dy - 3]], 'rgb(240,230,206)');
       outline(c, [[dx - 4.5, dy + 2], [dx + 4.5, dy + 4], [dx + 4.5, dy - 3], [dx, dy - 7.5], [dx - 4.5, dy - 3]], INK, 1.0);
       rect(c, dx - 2.2, dy - 3.5, 4.4, 4.2, 'rgb(252,224,132)');
