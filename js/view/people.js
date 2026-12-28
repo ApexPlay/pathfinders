@@ -2,7 +2,8 @@
 import { S } from '../sim/settler.js';
 import { looksOf, DIRTY_TRADES } from './looks.js';
 import { toWorld } from './iso.js';
-import { party, viewer, SIDE_COLORS, TAU, css, ellipse, line, poly, SHADE, INK, darken, lighten, outline, circle, rect, mix, hash01 } from './shapes.js';
+import { party, viewer, SIDE_COLORS, TAU, css, ellipse, line, poly, SHADE, darken, outline, circle, rect, hash01 } from './shapes.js';
+import { INK, RIG, FAR, limb, hand, sitLegs, headSprite, bodySprite, legsSprite, farSprite } from './figure.js';
 import { ANIMALS, drawCarriage, drawGood, goodBody, SADDLE } from './art.js';
 import { sprite, stamp } from './sprites.js';
 
@@ -80,29 +81,52 @@ function settlerFacing(s, mapWidth) {
   return lastFacing.get(s.id) ?? (s.id % 2 ? 1 : -1);
 }
 
+/** The sprite keys and colours of one person as they are now, built once and kept on their looks. */
+function dressed(look, role, way, side, seated, col, trim) {
+  const all = (look.k ||= []);
+  const k = (way > 0 ? 1 : 0) + (seated ? 2 : 0) + (side + 1) * 4;
+  let d = all[k];
+  if (!d) {
+    const tunic = look.shade ? [col[0] + look.shade, col[1] + look.shade, col[2] + look.shade] : col;
+    const head = `${role}:${look.cast}:${way}:${look.rank}`;
+    const body = `${head}:${side < 0 ? '-' : side}:${seated ? 1 : 0}`;
+    all[k] = d = {
+      head, body, far: [], tunic,
+      arm: css(darken(tunic, 0.04)), armBack: css(darken(tunic, 0.22)),
+      trim: css(trim || look.trim), skin: css(look.skin),
+    };
+  }
+  return d;
+}
+
 function drawPerson(ctx, x, y, s, t, mapWidth, detail, pose) {
   const moving = s.isMoving();
   const phase = t * 11 + s.id * 1.7;
-  const swing = moving ? Math.sin(phase) * 3.1 : 0;
-  const breath = moving ? 0 : Math.sin(t * 2.4 + s.id * 1.3) * 0.35;
-  const bob = moving ? Math.abs(Math.sin(phase)) * 1.35 : party && s.player === viewer ? Math.abs(Math.sin(t * 6 + s.id)) * 2.2 : breath;
+  const swing = moving ? Math.sin(phase) : 0;
+  const breath = moving ? 0 : Math.sin(t * 2.4 + s.id * 1.3) * 0.3;
+  const hop = party && s.player === viewer;
   // a soldier's coat is red by trade: blue's and green's stay their colour on their own screen
   const marching = s.home < 0 && (s.role === 'soldier' || s.role === 'archer'); // one of an army
   const bySide = s.player !== viewer || (marching && viewer !== 1);
-  const trim = MILITARY_TRIM[s.role];
-  const col = trim || bySide ? SIDE_COLORS[s.player] : roleColor(s.role);
+  const milTrim = MILITARY_TRIM[s.role];
+  const sided = milTrim || bySide;
+  const col = sided ? SIDE_COLORS[s.player] : roleColor(s.role);
   const kind = moving ? '' : pose?.kind || '';
   const sit = kind === 'sit';
-  const pants = css([0.28, 0.25, 0.34]);
-  const pantsDark = css([0.2, 0.18, 0.26]);
-  const bootCol = css([0.26, 0.17, 0.1]);
   const ride = ANIMALS[s.mount];
   const driving = s.mount === 'carriage';
-  let way = 1;
+  const seated = sit || !!ride || driving;
+  const way = driving || ride ? facing(s, mapWidth) : (kind && pose.way) || settlerFacing(s, mapWidth);
+  const look = looksOf(s.id, s.role);
+  const d = dressed(look, s.role, way, sided ? s.player : -1, seated, col, milTrim);
+  const hat = HATS[s.role] || HATS.carrier;
+  const elder = look.age === 2;
+  const holding = !driving && s.held().length > 0;
+
+  // what is under them
   if (driving) {
-    way = facing(s, mapWidth);
     ellipse(ctx, x + 10 * way, y + 0.5, 26, 4.6, 'rgba(0,0,0,0.28)');
-    drawCarriage(ctx, x, y, way, swing);
+    drawCarriage(ctx, x, y, way, swing * 3.1);
     // the load rides in the back, the driver sits at the front
     s.held().forEach((good, k) => {
       ctx.save();
@@ -113,205 +137,88 @@ function drawPerson(ctx, x, y, s, t, mapWidth, detail, pose) {
     });
     x += 7 * way;
     y -= 6;
-    line(ctx, x, y - 8, x + 4 * way, y - 5, pants, 2.8);
   } else if (ride) {
     ellipse(ctx, x + 1, y + 0.5, 12, 3.6, 'rgba(0,0,0,0.28)');
-    way = facing(s, mapWidth);
-    ride(ctx, x, y, way, swing);
+    ride(ctx, x, y, way, swing * 3.1);
     // a war horse wears a cloth in its side's colour
     if (marching) poly(ctx, [[x - 8, y - 14], [x + 6, y - 14], [x + 8, y - 6], [x - 10, y - 6]], css(SIDE_COLORS[s.player]));
     y -= SADDLE[s.mount] - 7 + (s.mount === 'camel' ? 2 : 0); // sit up on its back
-    line(ctx, x, y - 8 - bob, x + 2 * way, y - 1, pants, 2.8);
-    ellipse(ctx, x + 2.4 * way, y - 0.8, 2.1, 1.2, bootCol);
   } else {
-    way = (kind && pose.way) || settlerFacing(s, mapWidth);
-    ellipse(ctx, x + 5.5 * way, y + 2, 9.5, 2.8, `rgba(${SHADE},0.28)`);
+    if (detail) ellipse(ctx, x + 5.5 * way, y + 2, 9.5, 2.8, `rgba(${SHADE},0.28)`);
     ellipse(ctx, x + 0.5, y + 0.5, 5.8, 2.4, `rgba(${SHADE},0.38)`);
-    const liftL = moving ? Math.max(0, Math.sin(phase)) * 1.6 : 0;
-    const liftR = moving ? Math.max(0, -Math.sin(phase)) * 1.6 : 0;
-    const lx = x - 1.9 + swing;
-    const ly = y - liftL;
-    const rx = x + 1.9 - swing;
-    const ry = y - liftR;
-    if (sit) {
-      stamp(ctx, logSprite(), x - 1.5 * way, y);
-      for (const [dx, pCol] of [[-1.6, pantsDark], [1.6, pants]]) {
-        const knee = x + dx + 4.6 * way;
-        line(ctx, x + dx, y - 4.6, knee, y - 7.6, INK, 4.4);
-        line(ctx, knee, y - 7.6, knee + way, y - 0.4, INK, 4.4);
-        line(ctx, x + dx, y - 4.6, knee, y - 7.6, pCol, 2.7);
-        line(ctx, knee, y - 7.6, knee + way, y - 0.6, pCol, 2.7);
-        ellipse(ctx, knee + 1.6 * way, y - 0.1, 2.3, 1.4, INK);
-        ellipse(ctx, knee + 1.6 * way, y - 0.4, 1.7, 1.0, bootCol);
-      }
-    }
-    // back leg slightly darker for depth, then front leg
-    const backFirst = way > 0;
-    const legs = backFirst
-      ? [[x - 1.9, y - 7.2 - bob, lx, ly, pantsDark], [x + 1.9, y - 7.2 - bob, rx, ry, pants]]
-      : [[x + 1.9, y - 7.2 - bob, rx, ry, pantsDark], [x - 1.9, y - 7.2 - bob, lx, ly, pants]];
-    for (const [hx0, hy0, fx, fy, pCol] of sit ? [] : legs) {
-      line(ctx, hx0, hy0, fx, fy + 0.4, INK, 4.4);
-      line(ctx, hx0, hy0, fx, fy - 0.4, pCol, 2.7);
-      ellipse(ctx, fx + 0.6 * way, fy + 0.1, 2.3, 1.4, INK);
-      ellipse(ctx, fx + 0.6 * way, fy - 0.2, 1.7, 1.0, bootCol);
-    }
   }
+
+  if (!detail) { // a long way off, or behind a building: the whole person in one picture
+    const frame = sit ? FAR.sit : seated ? FAR.ride : !moving ? FAR.stand : swing > 0 ? FAR.stepA : FAR.stepB;
+    const key = (d.far[frame] ||= `${d.body}:f${frame}`);
+    stamp(ctx, farSprite(key, t, look, s.role, way, look.rank, d.tunic, d.trim, hat.draw, frame), x, y, true);
+    if (holding) drawLoad(ctx, s.held(), x, y + RIG.head, 1.3);
+    return;
+  }
+
+  const bob = moving ? Math.abs(Math.sin(phase)) * 0.9 : hop ? Math.abs(Math.sin(t * 6 + s.id)) * 2.2 : breath;
   const drop = sit ? 4.6 : 0;
-  const bodyY = y - 12.5 - bob + drop;
-  const look = looksOf(s.id, s.role);
+  const bw = look.build === 0 ? 0.9 : look.build === 2 ? 1.14 : 1; // slim or stocky
+  const ux = x + (moving ? 0.4 * way : 0); // the upper body leans into the walk
+  const uy = y - bob + drop;
+  const headY = uy + RIG.head + (elder ? 0.9 : 0);
+  const hx = ux + (elder ? way : 0) + (kind === 'sweep' ? 1.2 * way : 0);
+  const bodyY = uy - 11.5;
   const standing = !driving && !ride;
-  const bw = look.build === 0 ? 0.88 : look.build === 2 ? 1.15 : 1; // slim or stocky
-  const elder = look.age === 2;
-  const skin = css(look.skin);
-  const skinShade = css(darken(look.skin, 0.1));
-  const tunic = look.shade ? [col[0] + look.shade, col[1] + look.shade, col[2] + look.shade] : col;
-  const tunicDark = css(darken(tunic, 0.22));
-  const tunicLit = css(lighten(tunic, 0.16));
-  const trimCol = css(trim || look.trim);
-  const holding = !driving && s.held().length > 0;
-  const dirty = detail ? grimeOf(s, t, DIRTY_TRADES.has(s.role)) : 0;
-  const lean = (elder ? 1.0 * way : 0) + (kind === 'sweep' ? 1.2 * way : 0);
-  const headY = y - 21.5 - bob + (elder ? 0.9 : 0) + drop;
+  const dirty = grimeOf(s, t, DIRTY_TRADES.has(s.role));
   // tools show on anyone with their hands free; a laden person shows only the load
-  const tool = detail && !holding && !driving && !kind ? TOOLS[s.role] || TOOLS.carrier : null;
+  const tool = !holding && !driving && !kind ? TOOLS[s.role] || TOOLS.carrier : null;
   const working = s.state === S.WORKING;
   const fighting = s.state === S.FIGHTING || s.state === S.SKIRMISH;
-  const hx = x + lean;
-
-  // flowing cloak behind torso for soldiers, archers and mages
-  if (s.role === 'soldier' || s.role === 'archer' || s.role === 'mage') {
-    const capeCol = s.role === 'mage' ? css([0.24, 0.14, 0.48]) : s.role === 'archer' ? css([0.1, 0.3, 0.24]) : css(darken(col, 0.28));
-    const sway = -way * (1.8 + (moving ? Math.abs(Math.sin(phase)) * 1.6 : 0));
-    const cape = [[x - 3.6 * bw, bodyY - 5], [x + 3.6 * bw, bodyY - 5], [x + 5.2 * bw + sway, bodyY + 6.5], [x - 5.2 * bw + sway, bodyY + 6.5]];
-    poly(ctx, cape, capeCol);
-    outline(ctx, cape, INK, 1.1);
-  }
-
-  // archer quiver peeking behind the back shoulder
-  if (s.role === 'archer' && !holding) {
-    const qx = x - 4.2 * way;
-    line(ctx, qx, bodyY - 6.5, qx + 2.2 * way, bodyY + 1, INK, 3.2);
-    line(ctx, qx, bodyY - 6.5, qx + 2.2 * way, bodyY + 1, 'rgb(126,82,42)', 1.9);
-    line(ctx, qx - 0.8 * way, bodyY - 8.2, qx, bodyY - 6.2, 'rgb(235,235,220)', 1);
-    line(ctx, qx + 0.8 * way, bodyY - 8.0, qx + 0.5 * way, bodyY - 6.0, 'rgb(220,70,50)', 1);
-  }
 
   // what rides on the back, or over the shoulder, goes behind the body
-  if (tool && tool.kind === 'back') stamp(ctx, toolSprite(s.role, way), x - 5.6 * bw * way, bodyY - 0.5);
+  if (tool && tool.kind === 'back') stamp(ctx, toolSprite(s.role, way), ux - 6.6 * bw * way, bodyY - 0.5);
   if (tool && tool.kind === 'long' && !working && !(s.role === 'soldier' && (fighting || !moving))) {
-    turned(ctx, toolSprite(s.role, way), x + 2.5 * way, bodyY - 1, way > 0 ? -2.3 : Math.PI + 2.3);
+    turned(ctx, toolSprite(s.role, way), ux + 3 * way, bodyY - 2, way > 0 ? -2.3 : Math.PI + 2.3);
   }
 
-  // back arm (behind torso)
-  const backShoulderX = x - 4.1 * bw * way;
+  if (sit) {
+    stamp(ctx, logSprite(), x - 1.5 * way, y);
+    sitLegs(ctx, look, x, y, way);
+  } else if (standing) {
+    const frame = moving ? (Math.floor((phase / TAU) * 12) % 12) + 1 : 0;
+    stamp(ctx, legsSprite(look, way, frame), x, y);
+  } else {
+    // a rider's or driver's one leg
+    limb(ctx, x, y - 8 - bob, x + 2 * way, y - 5, x + (driving ? 4 : 2) * way, y - (driving ? 4 : 1), '#6f6274', 4, 2.6);
+    ellipse(ctx, x + (driving ? 4.6 : 2.4) * way, y - (driving ? 3.6 : 0.8), 2.1, 1.2, '#6b4636');
+  }
+
+  // arms: a shoulder, a bent elbow and a hand, mirrored for the far side
   const yawn = kind === 'stretch' && Math.sin(pose.phase * 0.9) > 0.35;
   const speaking = kind === 'chat' && pose.speaking;
-  const backHandX = holding ? x - 4.4 * bw * way : yawn ? x - 7.6 * way : backShoulderX - (swing * 0.55 + 0.8) * way;
-  const backHandY = holding ? headY - 4 : yawn ? headY - 3 : bodyY + 3.0;
-  line(ctx, backShoulderX, bodyY - 2.6, backHandX, backHandY, INK, 3.4);
-  line(ctx, backShoulderX, bodyY - 2.6, backHandX, backHandY, tunicDark, 2.0);
-  if (detail) {
-    circle(ctx, backHandX, backHandY, 1.25, INK);
-    circle(ctx, backHandX, backHandY, 0.95, skinShade);
-  }
+  const sy = uy + RIG.shoulder[1];
+  const armAt = (side) => { // side +1 is the front arm
+    const out = side * way;
+    const sx = ux + out * RIG.shoulder[0] * bw;
+    if (holding) return [sx, ux + out * RIG.holdElbow[0] * bw, uy + RIG.holdElbow[1], ux + out * RIG.holdHand[0] * bw, uy + RIG.holdHand[1]];
+    if (yawn) return [sx, ux + out * 9, uy - 17, ux + out * 7.6, headY - 3];
+    if (side > 0 && speaking) return [sx, ux + out * 8, uy - 10, ux + out * 9, uy - 14 + (pose.move ? Math.sin(pose.phase * 7) * 1.8 : 0)];
+    if (side > 0 && kind === 'sweep') return [sx, ux + out * 7, uy - 10, ux + out * 6.4, uy - 11];
+    const sw = side * swing * 1.7 * way; // against the legs
+    return [sx, ux + out * RIG.elbow[0] * bw + sw * 0.5, uy + RIG.elbow[1], ux + out * RIG.hand[0] * bw + sw, uy + RIG.hand[1]];
+  };
+  const back = armAt(-1);
+  limb(ctx, back[0], sy, back[1], back[2], back[3], back[4], d.armBack);
+  if (!holding) hand(ctx, back[3], back[4], d.skin, d.trim, way);
 
-  // sculpted tunic torso with dark outline and directional shading
-  const tunicPts = [
-    [x - 4.2 * bw, bodyY - 5.2],
-    [x + 4.2 * bw, bodyY - 5.2],
-    [x + 5.1 * bw, bodyY + 4.2],
-    [x - 5.1 * bw, bodyY + 4.2],
-  ];
-  poly(ctx, tunicPts, tunicDark);
-  poly(ctx, [
-    [x - 3.8 * bw, bodyY - 4.8],
-    [x + 3.8 * bw, bodyY - 4.8],
-    [x + 4.3 * bw, bodyY + 3.8],
-    [x - 4.3 * bw, bodyY + 3.8],
-  ], css(tunic));
-  // lit shoulder/chest highlight on facing side
-  poly(ctx, [
-    [x - 0.5 * way, bodyY - 4.7],
-    [x + 3.4 * bw * way, bodyY - 4.7],
-    [x + 3.6 * bw * way, bodyY + 1.5],
-    [x - 0.3 * way, bodyY + 1.5],
-  ], tunicLit);
-  outline(ctx, tunicPts, INK, 1.3);
-
-  // V-neck collar showing undershirt/skin
-  poly(ctx, [[x - 1.8, bodyY - 5.2], [x + 1.8, bodyY - 5.2], [x + 0.3 * way, bodyY - 2.4]], skinShade);
-
-  // outfit details (vest/satchel, stripe, pocket)
-  if (detail && s.role !== 'weaponsmith') {
-    if (look.outfit === 1) {
-      // leather satchel strap across the chest
-      line(ctx, x - 3.4 * bw * way, bodyY - 4.6, x + 3.6 * bw * way, bodyY + 2.2, 'rgb(96,62,34)', 1.3);
-    } else if (look.outfit === 2) {
-      rect(ctx, x - 4.2 * bw, bodyY - 2.2, 8.4 * bw, 1.1, css(lighten(tunic, 0.32)));
-    } else if (look.outfit === 3) {
-      rect(ctx, x + 0.6 * way, bodyY - 0.8, 2.3, 2.1, css(mix(tunic, [0.7, 0.6, 0.4], 0.5)));
-    }
-  }
-
-  // soldier breastplate sheen
-  if (s.role === 'soldier') {
-    poly(ctx, [[x - 3.1 * bw, bodyY - 4.4], [x + 3.1 * bw, bodyY - 4.4], [x + 2.6 * bw, bodyY + 1.2], [x - 2.6 * bw, bodyY + 1.2]], 'rgba(210,218,230,0.28)');
-  }
-
-  // belt and brass buckle
-  rect(ctx, x - 4.6 * bw, bodyY + 1.4, 9.2 * bw, 1.4, trimCol);
-  if (detail) rect(ctx, x + 0.7 * way - 1.1, bodyY + 1.2, 2.2, 1.8, 'rgb(225,188,78)');
-
-  if (detail && dirty > 0.05) {
+  stamp(ctx, bodySprite(d.body, t, look, s.role, way, look.rank, d.tunic, d.trim, seated), ux, uy);
+  if (dirty > 0.05) {
     // soot and dust on the front of the tunic, thicker the longer they have worked
-    ellipse(ctx, x + 0.4 * way, bodyY + 2.8, 3.4 * bw, 2.2, `rgba(30,24,20,${(dirty * 0.48).toFixed(2)})`);
-    circle(ctx, x - 1.6 * way, bodyY - 1.2, 1.0 + dirty * 0.8, `rgba(30,24,20,${(dirty * 0.38).toFixed(2)})`);
+    ellipse(ctx, ux + 0.4 * way, bodyY + 3, 3.4 * bw, 2.2, `rgba(30,24,20,${(dirty * 0.48).toFixed(2)})`);
+    circle(ctx, ux - 1.6 * way, bodyY - 1.2, 1.0 + dirty * 0.8, `rgba(30,24,20,${(dirty * 0.38).toFixed(2)})`);
   }
 
-  // trade aprons (weaponsmith leather apron, baker/dairymaid/butcher apron)
-  if (s.role === 'weaponsmith') {
-    const apron = [[x - 3.5, bodyY - 3.2], [x + 3.5, bodyY - 3.2], [x + 4.3, bodyY + 5.2], [x - 4.3, bodyY + 5.2]];
-    poly(ctx, apron, css([0.56, 0.36, 0.18]));
-    outline(ctx, apron, INK, 1.0);
-    rect(ctx, x - 3.6, bodyY - 3.5, 7.2, 1, css([0.38, 0.24, 0.11]));
-  } else if (s.role === 'baker' || s.role === 'dairymaid' || s.role === 'cheesemaker' || s.role === 'butcher') {
-    const aCol = s.role === 'butcher' ? 'rgba(240,234,228,0.95)' : s.role === 'baker' ? 'rgba(196,50,40,0.95)' : 'rgba(250,248,242,0.92)';
-    const apron = [[x - 3.0, bodyY - 2.4], [x + 3.0, bodyY - 2.4], [x + 3.8, bodyY + 5.0], [x - 3.8, bodyY + 5.0]];
-    poly(ctx, apron, aCol);
-    outline(ctx, apron, 'rgba(60,45,35,0.45)', 0.8);
-    if (s.role === 'butcher') rect(ctx, x - 2.2, bodyY + 1.4, 4.4, 1.5, 'rgba(170,40,38,0.45)');
-  }
-
-  if (s.role === 'healer') {
-    rect(ctx, x - 1, bodyY - 3.4, 2, 5, 'rgb(46,140,62)');
-    rect(ctx, x - 2.5, bodyY - 1.9, 5, 2, 'rgb(46,140,62)');
-  }
-
-  if (look.woman && standing && !sit) {
-    // a skirt in the tunic's colour, swaying as she walks, with outline and fold highlight
-    const sk = [[x - 4.6 * bw, bodyY + 2.6], [x + 4.6 * bw, bodyY + 2.6], [x + 6.2 + swing * 0.32, y - 2.4], [x - 6.2 + swing * 0.32, y - 2.4]];
-    poly(ctx, sk, css(darken(tunic, 0.08)));
-    poly(ctx, [[x + 0.5 * way, bodyY + 2.6], [x + 4.4 * bw * way, bodyY + 2.6], [x + 5.6 * way + swing * 0.32, y - 2.4], [x + 1.0 * way + swing * 0.32, y - 2.4]], 'rgba(255,255,255,0.08)');
-    outline(ctx, sk, INK, 1.2);
-    line(ctx, x - 6.0 + swing * 0.32, y - 2.6, x + 6.0 + swing * 0.32, y - 2.6, trimCol, 1.1);
-  }
-
-  // front arm
-  const frontShoulderX = x + 4.1 * bw * way;
-  let frontHandX = holding ? x + 4.4 * bw * way : frontShoulderX + (swing * 0.55 + 0.6) * way;
-  let frontHandY = holding ? headY - 4 : bodyY + 3.0;
-  if (yawn) { frontHandX = x + 7.6 * way; frontHandY = headY - 3; }
-  if (speaking) { frontHandX = x + 8.4 * way; frontHandY = bodyY - 2.5 + (pose.move ? Math.sin(pose.phase * 7) * 1.8 : 0); }
-  if (kind === 'sweep') { frontHandX = x + 6 * way; frontHandY = bodyY + 0.5; }
-  line(ctx, frontShoulderX, bodyY - 2.6, frontHandX, frontHandY, INK, 3.5);
-  line(ctx, frontShoulderX, bodyY - 2.6, frontHandX, frontHandY, css(darken(tunic, 0.04)), 2.1);
-  if (detail) {
-    // cuff in trim color + hand
-    circle(ctx, frontHandX - 0.3 * way, frontHandY - 0.5, 1.15, trimCol);
-    circle(ctx, frontHandX, frontHandY, 1.3, INK);
-    circle(ctx, frontHandX, frontHandY, 1.0, skin);
-  }
+  const front = armAt(1);
+  const frontHandX = front[3];
+  const frontHandY = front[4];
+  limb(ctx, front[0], sy, front[1], front[2], frontHandX, frontHandY, d.arm);
+  if (!holding) hand(ctx, frontHandX, frontHandY, d.skin, d.trim, way);
 
   if (elder && standing && !holding && !kind && !working && (TOOLS[s.role] || TOOLS.carrier).kind === 'back') {
     // a walking stick with a curved crook
@@ -320,110 +227,37 @@ function drawPerson(ctx, x, y, s, t, mapWidth, detail, pose) {
     circle(ctx, sx, frontHandY - 1.2, 1.1, 'rgb(90,60,32)');
   }
 
-  // head with dark outline at the actual stooped hx/headY position
-  const hair = css(look.hair);
-  const hairHi = css(lighten(look.hair, 0.2));
-  if (look.woman && look.style === 0) {
-    ellipse(ctx, hx - 0.5 * way, headY + 2.8, 4.9, 6.4, INK);
-    ellipse(ctx, hx - 0.5 * way, headY + 2.8, 4.3, 5.8, hair); // long hair behind the head
+  const head = headSprite(d.head, t, look, s.role, way, hat.draw, look.rank);
+  const hk = look.age === 0 ? 1.12 : 1; // a child's head is big for them
+  if (hk === 1) stamp(ctx, head, hx, headY);
+  else {
+    ctx.save();
+    ctx.translate(hx, headY);
+    ctx.scale(hk, hk);
+    stamp(ctx, head, 0, 0);
+    ctx.restore();
   }
-  if (look.woman && look.style === 2) {
-    const px = hx - 3.2 * way;
-    line(ctx, px, headY + 1, px - 1.5 * way, headY + 8, INK, 3.0);
-    line(ctx, px, headY + 1, px - 1.5 * way, headY + 8, hair, 1.9); // a plait
-  }
-  // head outline + ear + sculpted face
-  ellipse(ctx, hx, headY, 4.9, 5.1, INK);
-  if (detail) circle(ctx, hx - 3.5 * way, headY + 0.4, 1.1, skinShade); // back ear
-  ellipse(ctx, hx, headY, 4.0, 4.2, skin);
-  ellipse(ctx, hx - 0.9 * way, headY + 0.6, 3.1, 3.2, skinShade);
-  ellipse(ctx, hx + 0.4 * way, headY - 0.3, 3.4, 3.6, skin);
-
-  // hair & beard
-  if (look.woman) {
-    ellipse(ctx, hx - 0.2 * way, headY - 2.5, 4.1, 2.0, hair); // fringe
-    ellipse(ctx, hx + 0.5 * way, headY - 3.1, 2.4, 0.8, hairHi);
-    if (look.style === 0) {
-      line(ctx, hx - 3.8, headY - 1.4, hx - 4.1, headY + 4.4, hair, 1.8);
-      line(ctx, hx + 3.8, headY - 1.4, hx + 4.1, headY + 4.4, hair, 1.8);
-    } else if (look.style === 1) {
-      circle(ctx, hx - 2.8 * way, headY - 4.4, 2.1, INK);
-      circle(ctx, hx - 2.8 * way, headY - 4.4, 1.7, hair); // a bun
-    } else if (look.style === 3) {
-      ellipse(ctx, hx - 0.2 * way, headY + 0.4, 4.3, 3.3, hair);
-      ellipse(ctx, hx + 0.4 * way, headY - 0.2, 3.2, 2.9, skin);
-    } else {
-      line(ctx, hx + 3.6 * way, headY - 1.4, hx + 3.9 * way, headY + 2.8, hair, 1.5);
-    }
-  } else {
-    if ((look.style !== 2 && s.role !== 'toolsmith') || elder) {
-      ellipse(ctx, hx - 0.2 * way, headY - 2.7, 3.9, look.style === 1 ? 2.3 : 1.7, hair); // short/shaggy hair
-      ellipse(ctx, hx + 0.4 * way, headY - 3.2, 2.2, 0.7, hairHi);
-    } else if (detail) {
-      // subtle scalp shine for bald heads
-      ellipse(ctx, hx + 0.7 * way, headY - 2.4, 1.4, 0.6, 'rgba(255,255,255,0.28)');
-    }
-    if (look.style === 1) line(ctx, hx - 3.5 * way, headY - 1.4, hx - 3.7 * way, headY + 1.4, hair, 1.4);
-    if (look.beard) {
-      poly(ctx, [[hx - 2.8, headY + 1.2], [hx + 2.8, headY + 1.2], [hx + 1.6 * way, headY + 4.4], [hx - 1.2 * way, headY + 4.4]], hair);
-      line(ctx, hx - 1.2 * way, headY + 1.4, hx + 2.0 * way, headY + 1.4, hairHi, 0.9);
-    }
+  if (holding) { // hands reaching up past the head to what is carried
+    hand(ctx, back[3], back[4], d.skin, d.trim, way);
+    hand(ctx, frontHandX, frontHandY, d.skin, d.trim, way);
   }
 
-  // a young helper wears a bright scarf under the chin (a cap would vanish under the hat)
-  if (look.age === 0) {
-    const scarf = css([[0.9, 0.3, 0.25], [0.25, 0.6, 0.85], [0.95, 0.75, 0.2], [0.35, 0.7, 0.4]][s.id % 4]);
-    ellipse(ctx, hx - 0.1 * way, headY + 4.3, 3.6, 1.5, scarf);
-    line(ctx, hx - 0.8 * way, headY + 5, hx - 1.4 * way, headY + 8, scarf, 1.4);
+  // what a face does from moment to moment
+  const fx = hx + RIG.face * way * hk;
+  const eyeY = headY + RIG.eye[1] * hk;
+  if (((t * 0.7 + s.id * 1.9) % 4.6) < 0.12 && s.role !== 'weaponsmith') {
+    for (const side of [-1, 1]) {
+      const ex = fx + side * RIG.eye[0] * hk;
+      ellipse(ctx, ex, eyeY, 1.2 * hk, 1.55 * hk, d.skin);
+      line(ctx, ex - 1, eyeY + 0.2, ex + 1, eyeY + 0.2, '#4a3732', 0.65);
+    }
   }
+  if (yawn) ellipse(ctx, fx, headY + 3.6 * hk, 1.2, 1.4, '#5a2a22');
+  if (dirty > 0.25) circle(ctx, hx - 3 * way, headY + 2.8, 0.85 + dirty * 0.45, `rgba(40,30,24,${(dirty * 0.48).toFixed(2)})`); // a sooty cheek
 
-  // expressive face: cheek blush, blinking eyes with glint, eyebrows, nose & mouth
-  if (detail) {
-    const ex = look.age === 0 ? 1.45 : 1.25;
-    const faceShift = 0.95 * way;
-    const blink = ((t * 0.7 + s.id * 1.9) % 4.6) < 0.12;
-    ellipse(ctx, hx - 1.4 + faceShift, headY + 1.5, 0.85, 0.55, 'rgba(220,95,85,0.25)');
-    ellipse(ctx, hx + 1.4 + faceShift, headY + 1.5, 0.85, 0.55, 'rgba(220,95,85,0.25)');
-    if (blink) {
-      line(ctx, hx - ex + faceShift - 0.5, headY + 0.2, hx - ex + faceShift + 0.5, headY + 0.2, '#24160e', 0.7);
-      line(ctx, hx + ex + faceShift - 0.5, headY + 0.2, hx + ex + faceShift + 0.5, headY + 0.2, '#24160e', 0.7);
-    } else {
-      circle(ctx, hx - ex + faceShift, headY + 0.2, 0.65, '#1c120c');
-      circle(ctx, hx + ex + faceShift, headY + 0.2, 0.65, '#1c120c');
-      circle(ctx, hx - ex + faceShift + 0.2 * way, headY - 0.05, 0.22, '#ffffff');
-      circle(ctx, hx + ex + faceShift + 0.2 * way, headY - 0.05, 0.22, '#ffffff');
-    }
-    // eyebrows
-    const browCol = look.style === 2 && !elder ? 'rgba(60,40,30,0.65)' : hair;
-    if (look.mood === 'tired' || dirty > 0.6) {
-      line(ctx, hx - ex + faceShift - 0.6, headY - 0.8, hx - ex + faceShift + 0.7, headY - 0.5, browCol, 0.6);
-      line(ctx, hx + ex + faceShift - 0.7, headY - 0.5, hx + ex + faceShift + 0.6, headY - 0.8, browCol, 0.6);
-    } else {
-      const lift = look.mood === 'cheerful' ? -0.25 : 0;
-      line(ctx, hx - ex + faceShift - 0.6, headY - 0.8 + lift, hx - ex + faceShift + 0.6, headY - 0.9 + lift, browCol, 0.6);
-      line(ctx, hx + ex + faceShift - 0.6, headY - 0.9 + lift, hx + ex + faceShift + 0.6, headY - 0.8 + lift, browCol, 0.6);
-    }
-    // tiny nose shadow & mouth
-    circle(ctx, hx + faceShift + 0.25 * way, headY + 1.0, 0.35, skinShade);
-    const my = headY + 2.2;
-    if (yawn) {
-      circle(ctx, hx + faceShift, my + 0.2, 1.1, '#5a2a22');
-    } else if (look.mood === 'cheerful' && s.state !== S.WORKING) {
-      ctx.strokeStyle = '#5a2a22'; ctx.lineWidth = 0.65; ctx.beginPath(); ctx.arc(hx + faceShift, my - 0.6, 1.1, 0.2, Math.PI - 0.2); ctx.stroke();
-    } else if (look.mood === 'tired' || dirty > 0.6) {
-      line(ctx, hx + faceShift - 0.8, my + 0.4, hx + faceShift + 0.8, my + 0.4, '#5a2a22', 0.6);
-    } else {
-      line(ctx, hx + faceShift - 0.7, my, hx + faceShift + 0.7, my, '#5a2a22', 0.55);
-    }
-    if (dirty > 0.25) circle(ctx, hx - 1.5 * way, headY + 1.6, 0.85 + dirty * 0.45, `rgba(40,30,24,${(dirty * 0.48).toFixed(2)})`); // a sooty cheek
-  }
-
-  const hat = HATS[s.role] || HATS.carrier;
-  if (detail) stamp(ctx, hatSprite(s.role, way, look.rank), hx, headY);
-  else ellipse(ctx, hx, headY - 3.6, 6, 3, hat.color);
   // a mounted soldier is a knight, with a plume on the helmet
   if (ride && s.role === 'soldier') {
-    const plume = [[hx - 1 * way, headY - 7], [hx - 8 * way, headY - 14], [hx + 2 * way, headY - 9]];
+    const plume = [[hx - 1 * way, headY - 8], [hx - 9 * way, headY - 16], [hx + 2 * way, headY - 10]];
     poly(ctx, plume, 'rgb(232,188,62)');
     outline(ctx, plume, INK, 0.9);
   }
@@ -435,49 +269,46 @@ function drawPerson(ctx, x, y, s, t, mapWidth, detail, pose) {
       // a slow lift, then a quick strike
       const p = swingPhase(s.id, t);
       const a = p < 0.72 ? 0.35 - (p / 0.72) * 2.6 : -2.25 + ((p - 0.72) / 0.28) * 2.6;
-      if (tool.kind === 'long') turned(ctx, img, x + 4 * way, bodyY - 1, way > 0 ? a : Math.PI - a);
+      if (tool.kind === 'long') turned(ctx, img, ux + 5 * way, uy - 11, way > 0 ? a : Math.PI - a);
       else turned(ctx, img, frontHandX, frontHandY, a * 0.3 * way);
     } else if (tool.kind === 'hand') {
       stamp(ctx, img, frontHandX + 0.6 * way, frontHandY);
     } else if (tool.kind === 'upright') {
-      stamp(ctx, img, x + 6.2 * way, bodyY + 2);
+      stamp(ctx, img, ux + 7.6 * way, uy - 10);
     } else if (s.role === 'soldier' && !moving) {
-      turned(ctx, img, x + 6.4 * way, bodyY + 4.5, -Math.PI / 2); // at ease, the spear grounded
+      turned(ctx, img, ux + 7.6 * way, uy - 8, -Math.PI / 2); // at ease, the spear grounded
     }
-    if (s.role === 'mage') circle(ctx, x + 6.2 * way, bodyY - 13.5, 3, `rgba(120,200,255,${(0.24 + 0.1 * Math.sin((t + s.id) * 4)).toFixed(2)})`);
+    if (s.role === 'mage') circle(ctx, ux + 7.6 * way, uy - 25.5, 3, `rgba(120,200,255,${(0.24 + 0.1 * Math.sin((t + s.id) * 4)).toFixed(2)})`);
   }
   if (kind === 'sweep') {
     const k = pose.move ? Math.sin(pose.phase * 3.2) : 0;
     turned(ctx, toolSprite('broom', way), frontHandX, frontHandY, way > 0 ? 1.05 + k * 0.3 : Math.PI - 1.05 - k * 0.3);
-    if (detail && pose.move && Math.abs(k) > 0.4) {
+    if (pose.move && Math.abs(k) > 0.4) {
       circle(ctx, x + (13 + k * 3) * way, y - 1, 2, 'rgba(206,186,150,0.55)');
       circle(ctx, x + (16 + k * 4) * way, y - 3, 1.4, 'rgba(206,186,150,0.4)');
     }
   }
   // three small dots above whoever is speaking
-  if (detail && speaking) stamp(ctx, dotsSprite(), hx + 2 * way, headY - 13);
-  if (detail && s.role === 'soldier' && look.rank > 0) {
-    // chevrons on the sleeve, one to three by rank
-    for (let k = 0; k < look.rank; k++) poly(ctx, [[x - 4.4, bodyY - 3.2 + k * 1.7], [x - 2.2, bodyY - 2.2 + k * 1.7], [x, bodyY - 3.2 + k * 1.7], [x, bodyY - 2.4 + k * 1.7], [x - 2.2, bodyY - 1.4 + k * 1.7], [x - 4.4, bodyY - 2.4 + k * 1.7]], 'rgb(238,200,70)');
-  }
+  if (speaking) stamp(ctx, dotsSprite(), hx + 2 * way, headY - 13);
   if (s.role === 'soldier') {
-    drawShield(ctx, x - 4.4 * bw * way, bodyY + 0.5, col, way);
-    if (fighting) drawSword(ctx, x, bodyY, true, t + s.id, way);
+    drawShield(ctx, ux - 6 * bw * way, uy - 11, col, way);
+    if (fighting) drawSword(ctx, ux + 1.8 * way, uy - 9.5, true, t + s.id, way);
   }
-  // a load is stacked side by side, then on top
-  if (holding) {
-    const big = detail ? 1 : 1.3; // zoomed out, a load is still worth seeing
-    s.held().forEach((good, k, all) => {
-      const gx = x + (all.length > 1 && k < 2 ? k * 15 - 7.5 : 0) * big;
-      const gy = headY - 3 - (10.5 + (k === 2 ? 14 : 0)) * big;
-      if (big === 1) return stamp(ctx, loadSprite(good), gx, gy);
-      ctx.save();
-      ctx.translate(gx, gy);
-      ctx.scale(big, big);
-      stamp(ctx, loadSprite(good), 0, 0);
-      ctx.restore();
-    });
-  }
+  if (holding) drawLoad(ctx, s.held(), x, headY, 1);
+}
+
+/** A load is stacked side by side, then on top. `big` swells it when zoomed out, so it is still worth seeing. */
+function drawLoad(ctx, goods, x, headY, big) {
+  goods.forEach((good, k, all) => {
+    const gx = x + (all.length > 1 && k < 2 ? k * 15 - 7.5 : 0) * big;
+    const gy = headY - 3 - (10.5 + (k === 2 ? 14 : 0)) * big;
+    if (big === 1) return stamp(ctx, loadSprite(good), gx, gy);
+    ctx.save();
+    ctx.translate(gx, gy);
+    ctx.scale(big, big);
+    stamp(ctx, loadSprite(good), 0, 0);
+    ctx.restore();
+  });
 }
 
 /** A good on a pale disc, so it reads against any ground. */
@@ -513,15 +344,6 @@ function turned(ctx, img, x, y, a) {
   stamp(ctx, img, 0, 0);
   ctx.restore();
 }
-
-/** Hats are drawn facing right about the middle of the head, a fifth larger than the head would suggest. */
-const hatSprite = (role, way, rank) => {
-  const r = role === 'soldier' ? rank : 0;
-  return sprite(`hat:${role}:${way}:${r}`, 13, 21, 9, (c) => {
-    c.scale(1.2 * way, 1.2);
-    (HATS[role] || HATS.carrier).draw(c, r);
-  });
-};
 
 /** Long tools lie along +x from the grip; the rest stand upright about the hand. */
 const toolSprite = (role, way) => {

@@ -12,18 +12,21 @@ const cache = new Map();
  */
 export function sprite(key, halfW, top, bottom, draw) {
   let s = cache.get(key);
-  if (s) return s;
-  const w = Math.ceil(halfW * 2 * SPRITE_SCALE);
-  const h = Math.ceil((top + bottom) * SPRITE_SCALE);
+  if (!s) cache.set(key, (s = makeSprite(halfW, top, bottom, draw)));
+  return s;
+}
+
+/** A sprite that is not kept here: the caller has its own cache. `scale` is pixels per world unit. */
+export function makeSprite(halfW, top, bottom, draw, scale = SPRITE_SCALE) {
+  const w = Math.ceil(halfW * 2 * scale);
+  const h = Math.ceil((top + bottom) * scale);
   const canvas = document.createElement('canvas');
   canvas.width = w;
   canvas.height = h;
   const c = canvas.getContext('2d');
-  c.setTransform(SPRITE_SCALE, 0, 0, SPRITE_SCALE, halfW * SPRITE_SCALE, top * SPRITE_SCALE);
+  c.setTransform(scale, 0, 0, scale, halfW * scale, top * scale);
   draw(c);
-  s = { canvas, ox: halfW, oy: top, w: w / SPRITE_SCALE, h: h / SPRITE_SCALE };
-  cache.set(key, s);
-  return s;
+  return { canvas, ox: halfW, oy: top, w: w / scale, h: h / scale };
 }
 
 let far = false;
@@ -40,6 +43,7 @@ function half(s) {
   return c;
 }
 
-export function stamp(ctx, s, x, y) {
-  ctx.drawImage(far ? (s.small ||= half(s)) : s.canvas, x - s.ox, y - s.oy, s.w, s.h);
+/** `full` skips the half-size copy, for a sprite already drawn small. */
+export function stamp(ctx, s, x, y, full = false) {
+  ctx.drawImage(far && !full ? (s.small ||= half(s)) : s.canvas, x - s.ox, y - s.oy, s.w, s.h);
 }

@@ -270,6 +270,7 @@ js/
     bodies/             the silhouettes of each group of buildings
     styles.js, shapes.js  building sizes and colours; shared drawing helpers
     people.js, nature.js  settlers; trees, rocks, wild plants and animals
+    figure.js           the people's heads, bodies and legs, cached as sprites
     bstate.js, badges.js  what a building is doing, and the badge over a waiting one
     pick.js             which building a tap on a roof means
     border.js, yards.js the edge of each land; trodden earth by busy doors

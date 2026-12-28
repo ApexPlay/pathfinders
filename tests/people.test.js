@@ -1,6 +1,8 @@
 import { ROLE_COLORS, drawSettler, swingPhase } from '../js/view/art.js';
 import { HATS, TOOLS } from '../js/view/people.js';
 import { IdleCrowd } from '../js/view/idle.js';
+import { figureCount } from '../js/view/figure.js';
+import { looksOf } from '../js/view/looks.js';
 import { S } from '../js/sim/settler.js';
 import { toWorld } from '../js/view/iso.js';
 import { check, section, finish } from './report.js';
@@ -32,6 +34,33 @@ for (const [i, role] of roles.entries()) {
 }
 for (const kind of ['sit', 'chat', 'sweep', 'stretch']) drawSettler(any, 0, 0, person(3, 'carrier'), 1, 40, true, { kind, partner: 4, phase: 2, way: 1, speaking: true, move: true });
 check(true, 'every role and pose draws');
+
+// the figure cache holds a cast, not a town: 2,000 people share it
+const crowdOf = Array.from({ length: 2000 }, (_, i) => person(i + 1, roles[i % roles.length]));
+const before = figureCount();
+const drawAll = () => {
+  for (const s of crowdOf) {
+    for (const way of [1, -1]) {
+      for (const detail of [true, false]) drawSettler(any, 0, 0, s, 1.3, 40, detail, { kind: 'stretch', way, phase: 0 });
+    }
+  }
+};
+drawAll();
+const made = figureCount() - before;
+const cast = new Set(crowdOf.map((s) => { const l = looksOf(s.id, s.role); return `${s.role}:${l.cast}:${l.rank}`; }));
+check(made <= cast.size * 2 * 3, `2,000 people share the cast's figures (${made} pictures for ${cast.size} casts)`);
+drawAll();
+check(figureCount() === before + made, 'drawing them again makes no new figures');
+
+const calls = { drawImage: 0, fill: 0 };
+const counting = new Proxy({}, { get: (o, k) => (k in o ? o[k] : (...a) => { if (k in calls) calls[k]++; return any; }), set: (o, k, v) => { o[k] = v; return true; } });
+drawSettler(counting, 0, 0, person(7, 'carrier'), 1, 40, false);
+check(calls.drawImage <= 2 && calls.fill <= 1, `a far carrier costs ${calls.drawImage} pictures and ${calls.fill} fill`);
+
+const carriers = Array.from({ length: 4000 }, (_, i) => looksOf(i + 1, 'carrier'));
+const casts = new Map(carriers.map((l) => [l.cast, l]));
+const kids = [...casts.values()].filter((l) => l.age === 0).length;
+check(casts.size <= 24 && kids >= 2, `carriers come in ${casts.size} casts, ${kids} of them children`);
 
 // a headquarters on open grass, with carriers waiting on its door
 const hall = { x: 20, y: 20, door: 5 };

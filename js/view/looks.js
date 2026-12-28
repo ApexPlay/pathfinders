@@ -1,9 +1,10 @@
 // How each settler looks, worked out from its id alone. Nothing here touches the
 // simulation or the save: the same id always gives the same face, name and build.
 
-export const SKINS = [[0.96, 0.8, 0.66], [0.9, 0.72, 0.55], [0.8, 0.6, 0.42], [0.62, 0.43, 0.29], [0.44, 0.29, 0.2]];
-export const HAIRS = [[0.2, 0.13, 0.08], [0.42, 0.26, 0.12], [0.86, 0.7, 0.34], [0.12, 0.1, 0.1], [0.66, 0.28, 0.12], [0.3, 0.2, 0.12]];
-export const GREY = [0.78, 0.78, 0.8];
+const rgb = (hex) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255);
+export const SKINS = ['#f7d4b6', '#f2c6a0', '#e5b18a', '#c5926c', '#a87b5d', '#916d57'].map(rgb);
+export const HAIRS = ['#716059', '#5c463b', '#7f6351', '#8a6b50', '#ab7756', '#cd9d62', '#9d716f'].map(rgb);
+export const GREY = rgb('#c9c0b8');
 
 const NAMES = [
   'Ada', 'Bram', 'Cora', 'Dunstan', 'Edda', 'Falk', 'Greta', 'Hale', 'Ines', 'Joren', 'Kára', 'Leif', 'Mabel', 'Nils', 'Orla',
@@ -22,36 +23,44 @@ const mixBits = (id, salt) => {
 };
 
 export const DIRTY_TRADES = new Set(['miner', 'smelter', 'toolsmith', 'weaponsmith', 'stonecutter']);
-const cache = new Map();
+const cache = new Map(); // role -> id -> looks
+
+// Each trade has a small cast of faces to draw from, so their pictures can be shared.
+const castSize = (role) => (role === 'carrier' ? 24 : role === 'soldier' || role === 'archer' ? 12 : 8);
+const SEED = 109; // picked so the carriers' cast has a few children and about as many women as men
 
 /** Everything fixed about one settler's looks. Cached: the same object comes back each frame. */
 export function looksOf(id, role = 'carrier') {
-  const key = id * 64 + (role === 'carrier' ? 1 : role === 'soldier' || role === 'archer' ? 2 : 0);
-  let l = cache.get(key);
+  let byId = cache.get(role);
+  if (!byId) cache.set(role, (byId = new Map()));
+  let l = byId.get(id);
   if (l) return l;
-  const h = mixBits(id, 1);
-  const g = mixBits(id, 2);
+  const cast = mixBits(id, 4) % castSize(role);
+  const h = mixBits(cast + SEED, 1);
+  const g = mixBits(cast + SEED, 2);
   const military = role === 'soldier' || role === 'archer';
   const woman = ((h >>> 12) & 1) === 1;
   const ageRoll = (g >>> 4) % 100;
   const age = military ? 1 : role === 'carrier' && ageRoll < 12 ? 0 : ageRoll >= 88 ? 2 : 1; // 0 kid, 1 adult, 2 elder
   const style = (h >>> 16) % 4;
+  const roll = (mixBits(id, 1) >>> 5) % 100; // rank is each soldier's own
   l = {
+    cast,
     woman,
     age,
     skin: SKINS[(g >>> 12) % SKINS.length],
     hair: age === 2 ? GREY : HAIRS[(h >>> 20) % HAIRS.length],
-    style, // men: 0 short, 1 shaggy, 2 bald; women: 0 long, 1 bun, 2 plait, 3 bob
+    style, // men: 0 crop, 1 shaggy, 2 bald, 3 side part; women: 0 long, 1 bun, 2 plait, 3 bob
     beard: !woman && age !== 0 && ((h >>> 24) % 5) < 2,
     build: ((g >>> 20) & 3) === 0 ? 0 : ((g >>> 20) & 3) === 1 ? 2 : 1, // 0 slim, 1 average, 2 stocky
     mood: ((g >>> 24) % 4) === 0 ? 'tired' : ((g >>> 24) % 4) === 1 ? 'cheerful' : 'calm',
     trim: [0.3 + ((h >>> 8) & 7) * 0.06, 0.2 + ((h >>> 11) & 7) * 0.05, 0.12 + ((g >>> 8) & 7) * 0.04], // belt and cuffs
     shade: (((h >>> 2) & 7) - 3.5) * 0.025, // each tunic a touch lighter or darker than its trade's colour
     outfit: (g >>> 16) % 4, // 0 plain, 1 vest, 2 stripe, 3 patch
-    rank: military ? ((h >>> 5) % 100 < 55 ? 0 : (h >>> 5) % 100 < 85 ? 1 : (h >>> 5) % 100 < 96 ? 2 : 3) : 0,
+    rank: military ? (roll < 55 ? 0 : roll < 85 ? 1 : roll < 96 ? 2 : 3) : 0,
     size: age === 0 ? 0.68 : age === 2 ? 0.93 : 1,
   };
-  cache.set(key, l);
+  byId.set(id, l);
   return l;
 }
 
