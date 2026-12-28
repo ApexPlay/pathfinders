@@ -1,6 +1,11 @@
 // Sizes and colours of the buildings, and where their moving parts attach.
 
 // --- Buildings --------------------------------------------------------------------
+import * as wood from './bodies/wood.js';
+import * as food from './bodies/food.js';
+import * as work from './bodies/work.js';
+import * as army from './bodies/army.js';
+
 export const LIFT = 3; // height of the stone plinth the walls stand on
 export const STYLES = {
   headquarters: { hw: 30, h: 26, roof: 22, wall: [0.94, 0.89, 0.78], roofCol: [0.76, 0.3, 0.22], tex: 'plaster' },
@@ -62,6 +67,13 @@ export const STYLES = {
 const WIDER = 1.15;
 const TALLER = 1.6;
 const ROOFIER = 1.35;
+const BODY_FILES = [wood, food, work, army];
+/** Where each body's moving parts, flag and smoke sit. */
+const ANCHORS = Object.assign({}, ...BODY_FILES.map((f) => f.ANCHORS));
+for (const f of BODY_FILES) {
+  for (const [typeId, fix] of Object.entries(f.STYLE_FIX)) Object.assign(STYLES[typeId], fix);
+}
+
 const TOWER_TALLER = 1.3; // towers are tall already
 for (const [typeId, st] of Object.entries(STYLES)) {
   const tower = typeId === 'watchtower' || typeId === 'guard_tower';
@@ -72,15 +84,10 @@ for (const [typeId, st] of Object.entries(STYLES)) {
 const DEFAULT_STYLE = { hw: 22, h: 16, roof: 14, wall: [0.7, 0.6, 0.5], roofCol: [0.5, 0.3, 0.3], tex: 'plank' };
 export const styleOf = (typeId) => STYLES[typeId] || DEFAULT_STYLE;
 
-/** Where the moving parts attach, relative to the building's ground point. */
+/** Where the flag and the moving parts attach, relative to the building's ground point. */
 export function anchorsOf(typeId) {
   const st = styleOf(typeId);
-  const hh = st.hw / 2;
-  const topY = -LIFT - st.h - st.roof;
-  return {
-    flag: st.roof > 0 ? [0, topY - st.roof * 0.05] : [0, -LIFT - st.h - hh * 0.2],
-    chimney: [st.hw * 0.34, -LIFT - st.h - st.roof * 0.58 - 9],
-    saw: [-st.hw * 0.5, -LIFT - st.h * 0.55 + hh * 0.5],
-    sails: [st.hw * 0.5, -LIFT + hh * 0.5 - st.h * 0.72],
-  };
+  const flag = [0, -LIFT - st.h - st.roof - st.roof * 0.05];
+  const own = ANCHORS[typeId];
+  return { flag, ...(typeof own === 'function' ? own(st) : own) };
 }

@@ -8,6 +8,8 @@
 // ANCHORS[typeId](st)     { flag: foot of the flag pole, smoke: mouth of the chimney }.
 // STYLE_FIX[typeId]       raw STYLES values (before WIDER / TALLER / ROOFIER) that these pictures need.
 
+import { lit } from './lights.js';
+
 export const STYLE_FIX = {
   headquarters: { hw: 40, h: 34, roof: 27 },
   stronghold: { hw: 28 },
@@ -178,6 +180,8 @@ function door(c, p0, p1, u0, u1, h) {
 
 function windowQ(c, p0, p1, u0, u1, v0, v1) {
   shape(c, quad(p0, p1, u0, u1, v0, v1), 'rgb(250,210,110)', 1.3);
+  const mid = onWall(p0, p1, (u0 + u1) / 2, (v0 + v1) / 2);
+  lit(mid[0], mid[1]);
   const a = onWall(p0, p1, (u0 + u1) / 2, v0), b = onWall(p0, p1, (u0 + u1) / 2, v1);
   line(c, a[0], a[1], b[0], b[1], 'rgba(60,35,15,0.75)', 0.9);
 }

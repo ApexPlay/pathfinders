@@ -1,12 +1,20 @@
 // Code-drawn buildings: bodies, moving parts and building sites.
+import * as wood from './bodies/wood.js';
+import * as food from './bodies/food.js';
+import * as work from './bodies/work.js';
+import * as army from './bodies/army.js';
+import { collectLit } from './bodies/lights.js';
+import { stateOf } from './bstate.js';
+import { clock } from './badges.js';
+import { nightAt } from './daylight.js';
 import { gustAt } from './wind.js';
 import { diamond } from './iso.js';
 import { sprite, stamp } from './sprites.js';
-import { line, poly, outline, polyGrad, circle, rect, ellipse, darken, css, lighten, INK, lerpPt, softShadow, up, blob, ILLUST, party, viewer, townFlag, FLAG_COLORS, TAU, SHADE, hash01 } from './shapes.js';
-import { anchorsOf, styleOf, LIFT, STYLES } from './styles.js';
-import { drawDeer } from './nature.js';
+import { line, poly, outline, polyGrad, circle, rect, ellipse, darken, css, lighten, INK, lerpPt, softShadow, up, ILLUST, party, viewer, townFlag, FLAG_COLORS, SHADE, hash01 } from './shapes.js';
+import { anchorsOf, styleOf, LIFT } from './styles.js';
+
 import { swingPhase } from './people.js';
-import { drawGood, drawHorse, drawCamel, drawCart, drawBoat, drawCow, drawGoat, drawChicken } from './art.js';
+import { drawGood } from './art.js';
 
 // A wall pattern drawn inside a clipped face. p0 -> p1 is the bottom edge.
 function texture(c, kind, p0, p1, height) {
@@ -120,85 +128,11 @@ function doorOn(c, p0, p1, u0, u1, h) {
   line(c, s0[0], s0[1] + 2.2, s1[0], s1[1] + 2.2, 'rgba(24,16,10,0.6)', 0.8);
 }
 
-/** Four posts and a floor, with a log on trestles under the roof. */
-function openShed(c, hw, hh, base, h) {
-  const post = (x, y) => {
-    rect(c, x - 2, y - h, 4, h, 'rgb(112,76,40)');
-    rect(c, x - 2, y - h, 1.4, h, 'rgb(160,116,66)');
-  };
-  poly(c, [[-hw, base], [0, base - hh], [hw, base], [0, base + hh]], 'rgb(196,162,112)');
-  post(0, base - hh);
-  // trestles and the log being sawn
-  for (const x of [-7, 9]) {
-    line(c, x - 4, base + 5, x, base - 4, 'rgb(86,56,30)', 1.8);
-    line(c, x + 4, base + 5, x, base - 4, 'rgb(86,56,30)', 1.8);
-  }
-  line(c, -12, base - 6, 13, base - 3, 'rgb(128,86,46)', 7);
-  ellipse(c, 13, base - 3, 2.6, 3.5, 'rgb(226,188,130)');
-  for (let k = 0; k < 3; k++) drawGood(c, hw * 0.45, base + 3 - k * 3, 'plank');
-  post(-hw, base);
-  post(hw, base);
-  post(0, base + hh);
-  line(c, -hw, base - h + 7, -hw + 8, base - h, 'rgb(112,76,40)', 2);
-  line(c, hw, base - h + 7, hw - 8, base - h, 'rgb(112,76,40)', 2);
-}
-
-/** A forge mouth glowing in the right-hand wall. */
-function forgeAt(c, p0, p1, h) {
-  const at = (u, v) => [p0[0] + (p1[0] - p0[0]) * u, p0[1] + (p1[1] - p0[1]) * u - v];
-  const mouth = [at(0.52, 0), at(0.9, 0), at(0.9, h * 0.5), at(0.71, h * 0.72), at(0.52, h * 0.5)];
-  poly(c, mouth, 'rgb(48,20,12)');
-  const m = at(0.71, h * 0.22);
-  softGlow(c, m[0], m[1], 15, 0.75);
-  ellipse(c, m[0], m[1] + 1, 5, 3, 'rgb(255,150,40)');
-  ellipse(c, m[0], m[1] + 1.4, 2.6, 1.6, 'rgb(255,234,150)');
-  outline(c, mouth, 'rgb(62,44,36)', 1.8);
-}
-
 function softGlow(c, x, y, r, a) {
   const g = c.createRadialGradient(x, y, 0, x, y, r);
   g.addColorStop(0, `rgba(255,170,60,${a})`);
   g.addColorStop(1, 'rgba(255,120,30,0)');
   circle(c, x, y, r, g);
-}
-
-/** A round grain silo with a domed cap. */
-function siloAt(c, x, y) {
-  c.save();
-  c.translate(x, y);
-  c.scale(1.1, 1.4); // as much taller as the barn beside it
-  c.translate(-x, -y);
-  ellipse(c, x + 3, y + 1, 12, 5, 'rgba(10,25,8,0.35)');
-  const g = c.createLinearGradient(x - 9, 0, x + 9, 0);
-  g.addColorStop(0, 'rgb(138,128,112)');
-  g.addColorStop(0.6, 'rgb(226,216,192)');
-  g.addColorStop(1, 'rgb(168,156,136)');
-  rect(c, x - 9, y - 36, 18, 36, g);
-  ellipse(c, x, y, 9, 3.6, g);
-  for (const at of [9, 21, 31]) line(c, x - 9, y - at, x + 9, y - at, 'rgba(90,70,48,0.55)', 1.2);
-  ellipse(c, x, y - 36, 10, 4, 'rgb(120,44,34)');
-  c.fillStyle = 'rgb(172,62,46)';
-  c.beginPath();
-  c.ellipse(x, y - 36, 10, 10, 0, Math.PI, 0);
-  c.fill();
-  circle(c, x, y - 47, 1.6, 'rgb(230,196,90)');
-  c.restore();
-}
-
-function chimneyAt(c, x, y) {
-  poly(c, [[x - 3.5, y], [x, y + 1.8], [x, y - 9], [x - 3.5, y - 10.8]], 'rgb(112,92,84)');
-  poly(c, [[x, y + 1.8], [x + 3.5, y], [x + 3.5, y - 10.8], [x, y - 9]], 'rgb(150,126,114)');
-  // brick mortar courses
-  for (const dy of [-3, -6]) {
-    line(c, x - 3.5, y + dy, x, y + 1.8 + dy, 'rgba(60,40,34,0.45)', 0.7);
-    line(c, x, y + 1.8 + dy, x + 3.5, y + dy, 'rgba(60,40,34,0.35)', 0.7);
-  }
-  // projecting stone cap + terracotta pot
-  poly(c, [[x - 4.4, y - 10.6], [x, y - 8.6], [x + 4.4, y - 10.6], [x, y - 12.6]], 'rgb(164,154,142)');
-  outline(c, [[x - 4.4, y - 10.6], [x, y - 8.6], [x + 4.4, y - 10.6], [x, y - 12.6]], 'rgba(28,18,12,0.75)', 0.8);
-  ellipse(c, x, y - 12.4, 2.0, 0.9, 'rgb(172,96,68)');
-  rect(c, x - 1.6, y - 15.2, 3.2, 2.8, 'rgb(164,86,58)');
-  ellipse(c, x, y - 15.2, 1.6, 0.7, 'rgb(52,38,34)');
 }
 
 function hipRoof(c, hw, hh, base, roofH, color, tiles) {
@@ -245,80 +179,6 @@ function hipRoof(c, hw, hh, base, roofH, color, tiles) {
   c.moveTo(L[0], L[1]); c.lineTo(B[0], B[1]); c.lineTo(R[0], R[1]);
   c.moveTo(B[0], B[1]); c.lineTo(P[0], P[1]);
   c.stroke();
-}
-
-function gableRoof(c, hw, hh, base, roofH, color, wall, tiles) {
-  const k = 1.13;
-  const cy = base;
-  const L = [-hw * k, cy + 1];
-  const T = [0, cy - hh * k + 1];
-  const R = [hw * k, cy + 1];
-  const B = [0, cy + hh * k + 1];
-  const Pf = [(L[0] + B[0]) / 2, (L[1] + B[1]) / 2 - roofH];
-  const Pb = [(T[0] + R[0]) / 2, (T[1] + R[1]) / 2 - roofH];
-  // back-left slope (slightly visible at the top-left)
-  polyGrad(c, [L, Pf, Pb, T], css(lighten(color, 0.06)), css(darken(color, 0.14)));
-  // front-left half-timbered gable wall triangle
-  const gL = [-hw, cy];
-  const gB = [0, cy + hh];
-  const gP = [(gL[0] + gB[0]) / 2, (gL[1] + gB[1]) / 2 - roofH * 0.88];
-  polyGrad(c, [gL, gB, gP], css(darken(wall, 0.18)), css(darken(wall, 0.28)));
-  const beam = 'rgba(78,50,28,0.92)';
-  const mColL = lerpPt(gL, gP, 0.45);
-  const mColR = lerpPt(gB, gP, 0.45);
-  line(c, mColL[0], mColL[1], mColR[0], mColR[1], beam, 1.8);
-  line(c, (gL[0] + gB[0]) / 2, (gL[1] + gB[1]) / 2, gP[0], gP[1], beam, 1.8);
-  // cute lit attic window in the gable
-  const wx = (gL[0] + gB[0]) / 2;
-  const wy = (gL[1] + gB[1]) / 2 - roofH * 0.36;
-  rect(c, wx - 2.6, wy - 3.2, 5.2, 5.2, 'rgb(252,226,136)');
-  outline(c, [[wx - 2.6, wy - 3.2], [wx + 2.6, wy - 3.2], [wx + 2.6, wy + 2], [wx - 2.6, wy + 2]], 'rgba(54,30,14,0.92)', 1.1);
-  // main front-right shingled roof slope
-  polyGrad(c, [B, R, Pb, Pf], css(lighten(color, 0.06)), css(darken(color, 0.22)));
-  // eave thickness along B -> R
-  poly(c, [B, R, [R[0], R[1] + 2.6], [B[0], B[1] + 2.6]], css(darken(color, 0.55)));
-  line(c, B[0], B[1] + 2.6, R[0], R[1] + 2.6, INK, 1.0);
-  // shingle courses on the front-right slope
-  c.lineCap = 'butt';
-  for (let r = 1; r < tiles; r++) {
-    const u = r / tiles;
-    const a = lerpPt(B, Pf, u);
-    const b = lerpPt(R, Pb, u);
-    line(c, a[0], a[1] - 0.8, b[0], b[1] - 0.8, css(lighten(color, 0.22), 0.35), 0.8);
-    line(c, a[0], a[1], b[0], b[1], css(darken(color, 0.45), 0.6), 1.0);
-  }
-  // overhanging wooden bargeboards on the gable end + ridge cap
-  line(c, L[0], L[1], Pf[0], Pf[1], 'rgb(98,64,34)', 2.8);
-  line(c, Pf[0], Pf[1], B[0], B[1], 'rgb(98,64,34)', 2.8);
-  line(c, Pf[0], Pf[1], Pb[0], Pb[1], css(lighten(color, 0.32)), 2.6);
-  c.strokeStyle = INK;
-  c.lineWidth = 1.4;
-  c.lineJoin = 'round';
-  c.beginPath();
-  c.moveTo(L[0], L[1]); c.lineTo(Pf[0], Pf[1]); c.lineTo(B[0], B[1]); c.lineTo(R[0], R[1]);
-  c.lineTo(Pb[0], Pb[1]); c.lineTo(Pf[0], Pf[1]);
-  c.stroke();
-}
-
-function battlements(c, hw, hh, top, wall) {
-  const L = [-hw, top];
-  const T = [0, top - hh];
-  const R = [hw, top];
-  const B = [0, top + hh];
-  const merlon = (p, light) => {
-    poly(c, [[p[0] - 2.4, p[1]], [p[0] + 2.4, p[1]], [p[0] + 2.4, p[1] - 6], [p[0] - 2.4, p[1] - 6]],
-      css(light ? lighten(wall, 0.05) : darken(wall, 0.2)));
-    poly(c, [[p[0] - 2.4, p[1] - 6], [p[0] + 2.4, p[1] - 6], [p[0] + 3.2, p[1] - 7.4], [p[0] - 1.6, p[1] - 7.4]],
-      css(lighten(wall, 0.3)));
-  };
-  for (let i = 0; i < 4; i++) {
-    merlon(lerpPt(L, T, 0.1 + i * 0.27), false);
-    merlon(lerpPt(T, R, 0.1 + i * 0.27), true);
-  }
-  for (let i = 0; i < 4; i++) {
-    merlon(lerpPt(L, B, 0.08 + i * 0.28), false);
-    merlon(lerpPt(B, R, 0.08 + i * 0.28), true);
-  }
 }
 
 /** The small pretty things you can put in a town. They have no walls, so they are drawn by hand. */
@@ -380,37 +240,11 @@ function drawBunting(ctx, x, y, t, st) {
   }
 }
 
-function buildingBody(c, typeId, cast) {
-  const st = styleOf(typeId);
-  if (st.deco) { decoBody(c, st.deco); return; }
+function monumentBody(c, st) {
   const hw = st.hw;
   const hh = hw / 2;
   const wall = st.wall;
   const base = -LIFT;
-  if (cast) softShadow(c, hw * 0.45, hh * 0.35, hw * 1.35, hh * 1.15, 0.24);
-  softShadow(c, 1, 2, hw * 1.25, hh * 1.2, 0.26);
-
-  // props that sit behind or beside the building
-  if (typeId === 'woodcutter') {
-    for (let k = 0; k < 3; k++) drawGood(c, -hw - 6, 5 - k * 3.2, 'log');
-    drawGood(c, -hw - 3, 8, 'log');
-  } else if (typeId === 'stonecutter') {
-    for (let k = 0; k < 4; k++) drawGood(c, -hw - 5 + k * 4.5, 5 - (k % 2) * 3.5, 'stone');
-  } else if (typeId === 'farm') {
-    siloAt(c, -hw - 8, 4);
-  } else if (typeId === 'sawmill') {
-    for (let k = 0; k < 3; k++) drawGood(c, -hw - 6, 7 - k * 3.2, 'log');
-    drawGood(c, hw + 4, 4, 'plank');
-    drawGood(c, hw + 4, 1.5, 'plank');
-  } else if (typeId === 'headquarters' || typeId === 'bakery' || typeId === 'trading_post' || typeId === 'workshop') {
-    // stacked wooden barrel & crate by the wall
-    rect(c, hw + 2, 1.5, 5.5, 4.5, 'rgb(164,116,66)');
-    outline(c, [[hw + 2, 1.5], [hw + 7.5, 1.5], [hw + 7.5, 6], [hw + 2, 6]], INK, 0.85);
-    ellipse(c, hw + 10, 5.5, 2.6, 3.2, 'rgb(142,96,52)');
-    line(c, hw + 7.6, 4.6, hw + 12.4, 4.6, 'rgb(64,60,64)', 0.9);
-    line(c, hw + 7.6, 6.4, hw + 12.4, 6.4, 'rgb(64,60,64)', 0.9);
-  }
-
   // plinth with stone block joints and crisp base outline
   const pk = 1.07;
   const pl = [-hw * pk, 0];
@@ -433,9 +267,6 @@ function buildingBody(c, typeId, cast) {
   const L = [-hw, base];
   const B = [0, base + hh];
   const R = [hw, base];
-  const open = typeId === 'sawmill'; // a timber shed with no walls
-  if (open) openShed(c, hw, hh, base, st.h);
-  else {
   const lc = darken(wall, 0.26);
   polyGrad(c, [L, B, up(B, st.h), up(L, st.h)], css(lighten(lc, 0.05)), css(darken(lc, 0.12)));
   polyGrad(c, [B, R, up(R, st.h), up(B, st.h)], css(lighten(wall, 0.04)), css(darken(wall, 0.1)));
@@ -465,361 +296,42 @@ function buildingBody(c, typeId, cast) {
   // corner edge highlight and crisp storybook INK base line
   line(c, B[0], B[1], B[0], B[1] - st.h, css(lighten(wall, 0.35), 0.55), 1);
   outline(c, [L, B, R], INK, 1.2);
-
-  }
-
-  // doors and windows
-  if (open) {
-    // nothing to hang a door on
-  } else if (typeId === 'guard_tower' || typeId === 'watchtower') {
-    doorOn(c, B, R, 0.18, 0.48, 19);
-    for (const [p0, p1, u] of [[L, B, 0.5], [B, R, 0.68]]) {
-      const at = (uu, v) => [p0[0] + (p1[0] - p0[0]) * uu, p0[1] + (p1[1] - p0[1]) * uu - v];
-      poly(c, [at(u - 0.05, st.h * 0.55), at(u + 0.05, st.h * 0.55), at(u + 0.05, st.h * 0.55 + 11), at(u - 0.05, st.h * 0.55 + 11)], 'rgb(24,18,16)');
-    }
-  } else if (typeId === 'headquarters' || typeId === 'stronghold') {
-    doorOn(c, B, R, 0.2, 0.42, 23);
-    windowOn(c, B, R, 0.58, 0.72, st.h * 0.36, st.h * 0.36 + 11);
-    windowOn(c, B, R, 0.78, 0.92, st.h * 0.36, st.h * 0.36 + 11);
-    windowOn(c, L, B, 0.18, 0.32, st.h * 0.36, st.h * 0.36 + 11);
-    windowOn(c, L, B, 0.42, 0.56, st.h * 0.36, st.h * 0.36 + 11);
-    windowOn(c, L, B, 0.66, 0.8, st.h * 0.36, st.h * 0.36 + 11);
-  } else {
-    doorOn(c, B, R, 0.16, 0.44, Math.min(20, st.h * 0.72));
-    windowOn(c, L, B, 0.38, 0.62, st.h * 0.42, st.h * 0.42 + 9);
-    if (typeId === 'house' || typeId === 'bakery' || typeId === 'cheesery' || typeId === 'dairy' || typeId === 'workshop' || typeId === 'library') {
-      const fx = L[0] + (B[0] - L[0]) * 0.5;
-      const fy = L[1] + (B[1] - L[1]) * 0.5 - st.h * 0.42 + 1.8;
-      rect(c, fx - 4.2, fy, 8.4, 2.2, 'rgb(112,72,38)');
-      for (const [dx, col] of [[-2.4, 'rgb(232,74,92)'], [0, 'rgb(248,208,72)'], [2.4, 'rgb(220,96,158)']]) {
-        circle(c, fx + dx, fy - 0.6, 1.3, 'rgb(64,132,52)');
-        circle(c, fx + dx, fy - 1.2, 0.9, col);
-      }
-    }
-    if (typeId === 'bakery' || typeId === 'trading_post') {
-      // striped storybook shop awning on the front-right wall
-      const at = (u, v) => [B[0] + (R[0] - B[0]) * u, B[1] + (R[1] - B[1]) * u - v];
-      const topY = Math.min(20, st.h * 0.72) + 2;
-      const stripeCol = typeId === 'bakery' ? 'rgb(58,96,158)' : 'rgb(186,52,44)';
-      for (let k = 0; k < 5; k++) {
-        const u0 = 0.44 + k * 0.095, u1 = u0 + 0.095;
-        const a0 = at(u0, topY), a1 = at(u1, topY);
-        const b0 = [a0[0] + 4, a0[1] + 4.5], b1 = [a1[0] + 4, a1[1] + 4.5];
-        poly(c, [a0, a1, b1, b0], k % 2 === 0 ? stripeCol : 'rgb(248,244,232)');
-      }
-      const pL = at(0.44, topY), pR = at(0.915, topY);
-      outline(c, [pL, pR, [pR[0] + 4, pR[1] + 4.5], [pL[0] + 4, pL[1] + 4.5]], INK, 0.9);
-    }
-    if (typeId === 'bakery' || typeId === 'toolsmith' || typeId === 'weaponsmith' || typeId === 'cheesery' || typeId === 'butcher' || typeId === 'barracks') {
-      const sx = B[0] + (R[0] - B[0]) * 0.68;
-      const sy = B[1] + (R[1] - B[1]) * 0.68 - st.h * 0.55;
-      line(c, sx - 2, sy - 3, sx + 3.5, sy - 3, 'rgb(52,38,28)', 1.2);
-      rect(c, sx + 0.5, sy - 2.6, 5.2, 4.4, 'rgb(218,196,152)');
-      outline(c, [[sx + 0.5, sy - 2.6], [sx + 5.7, sy - 2.6], [sx + 5.7, sy + 1.8], [sx + 0.5, sy + 1.8]], 'rgba(42,26,14,0.8)', 0.8);
-      const badge = typeId === 'bakery' ? 'rgb(196,126,52)' : typeId === 'cheesery' ? 'rgb(238,194,54)'
-        : typeId === 'butcher' || typeId === 'barracks' ? 'rgb(186,46,42)' : 'rgb(76,84,94)';
-      circle(c, sx + 3.1, sy - 0.4, 1.3, badge);
-    }
-    if (typeId === 'toolsmith') forgeAt(c, B, R, st.h);
-  }
-
-  if (st.roof > 0) {
-    const gable = st.tex === 'plaster';
-    if (gable) gableRoof(c, hw, hh, base - st.h, st.roof, st.roofCol, wall, typeId === 'woodcutter' ? 6 : 5);
-    else hipRoof(c, hw, hh, base - st.h, st.roof, st.roofCol, typeId === 'woodcutter' ? 6 : 5);
-    if (typeId === 'house' || typeId === 'bakery' || typeId === 'library' || typeId === 'workshop' || typeId === 'trading_post' || typeId === 'headquarters') {
-      // gabled roof dormer jutting out of the shingled roof slope
-      const dx = gable ? hw * 0.14 : -hw * 0.34;
-      const dy = base - st.h - st.roof * 0.24;
-      poly(c, [[dx - 4.5, dy + 2], [dx + 4.5, dy + 4], [dx + 4.5, dy - 3], [dx, dy - 7.5], [dx - 4.5, dy - 3]], 'rgb(240,230,206)');
-      outline(c, [[dx - 4.5, dy + 2], [dx + 4.5, dy + 4], [dx + 4.5, dy - 3], [dx, dy - 7.5], [dx - 4.5, dy - 3]], INK, 1.0);
-      rect(c, dx - 2.2, dy - 3.5, 4.4, 4.2, 'rgb(252,224,132)');
-      line(c, dx - 5.5, dy - 2.5, dx, dy - 8.2, css(darken(st.roofCol, 0.25)), 2.2);
-      line(c, dx, dy - 8.2, dx + 5.5, dy - 2, css(darken(st.roofCol, 0.35)), 2.2);
-    }
-    if (typeId === 'headquarters' || typeId === 'stronghold' || typeId === 'weaponsmith' || typeId === 'stonecutter' || typeId === 'bakery' || typeId === 'smelter' || typeId === 'toolsmith') {
-      const a = anchorsOf(typeId).chimney;
-      chimneyAt(c, a[0], a[1] + 9 + 3);
-    }
-  } else {
-    // flat top with battlements
-    const top = base - st.h;
-    poly(c, [[-hw, top], [0, top - hh], [hw, top], [0, top + hh]], css(lighten(wall, 0.12)));
-    battlements(c, hw * 0.9, hh * 0.9, top, wall);
-  }
-
-  // little extras by type
-  if (typeId === 'archery_range') {
-    // straw targets in the yard
-    for (const [x, y] of [[hw + 7, 4], [-hw - 5, 6]]) {
-      line(c, x - 3, y + 4, x, y - 4, 'rgb(96,64,36)', 1.4);
-      line(c, x + 3, y + 4, x, y - 4, 'rgb(96,64,36)', 1.4);
-      circle(c, x, y - 5, 5.6, 'rgb(236,206,110)');
-      circle(c, x, y - 5, 3.6, 'rgb(244,240,226)');
-      circle(c, x, y - 5, 1.8, 'rgb(196,50,40)');
-    }
-  }
-  if (typeId === 'storage') {
-    // wide double doors, with stacked goods outside
-    doorOn(c, B, R, 0.48, 0.74, Math.min(20, st.h * 0.72));
-    for (let k = 0; k < 3; k++) drawGood(c, -hw - 5, 7 - k * 3.2, 'plank');
-    drawGood(c, hw + 5, 5, 'stone');
-    drawGood(c, hw + 9, 3, 'stone');
-    drawGood(c, hw + 6, 1, 'log');
-  }
-  if (typeId === 'forester') {
-    for (const [x, y] of [[-hw - 3, 5], [-hw + 4, 9]]) {
-      poly(c, [[x - 2.5, y - 3], [x + 2.5, y - 3], [x + 1.8, y + 1], [x - 1.8, y + 1]], 'rgb(150,90,50)');
-      blob(c, x, y - 6.5, 4, [0.45, 0.78, 0.35], [0.16, 0.45, 0.2]);
-    }
-  }
-  if (typeId === 'beekeeper') {
-    // three straw hives, and a bee or two
-    for (const [x, y] of [[-hw - 5, 6], [hw + 6, 7], [hw + 13, 3]]) {
-      ellipse(c, x, y + 1, 5.2, 2.4, 'rgba(0,0,0,0.22)');
-      poly(c, [[x - 4, y], [x - 3.2, y - 5], [x + 3.2, y - 5], [x + 4, y]], 'rgb(224,176,60)');
-      poly(c, [[x - 3.4, y - 5], [x, y - 9], [x + 3.4, y - 5]], 'rgb(200,146,40)');
-      line(c, x - 3.6, y - 2.4, x + 3.6, y - 2.4, 'rgb(140,90,20)', 0.9);
-      circle(c, x, y - 1.2, 1, 'rgb(40,28,16)');
-    }
-  }
-  if (typeId === 'olive_grove') {
-    line(c, -hw - 5, 6, -hw - 5, -5, 'rgb(104,76,48)', 2.4);
-    ellipse(c, -hw - 5, -8, 7, 5, 'rgb(106,136,72)');
-    ellipse(c, -hw - 6.5, -9.5, 4.5, 3, 'rgb(134,164,92)');
-    drawGood(c, hw + 5, 5, 'olive');
-  }
-  if (typeId === 'oil_press') {
-    drawGood(c, -hw - 4, 6, 'olive');
-    drawGood(c, hw + 6, 5, 'olive_oil');
-  }
-  if (typeId === 'mage_hut') {
-    circle(c, 0, -LIFT - st.h - st.roof - 3, 2.4, 'rgb(255,232,110)');
-    drawGood(c, hw + 7, 6, 'spell');
-  }
-  if (typeId === 'library') {
-    // a lectern with an open book by the door, and a lamp over it
-    rect(c, hw + 2, 0, 7, 2, 'rgb(110,76,44)');
-    poly(c, [[hw + 1, -3], [hw + 5.5, -5], [hw + 10, -3], [hw + 10, -1], [hw + 5.5, -3], [hw + 1, -1]], 'rgb(246,240,222)');
-    circle(c, -hw * 0.55, -LIFT - st.h * 0.62, 2, 'rgb(255,226,120)');
-  }
-  if (typeId === 'healer') {
-    // a green cross by the door and a bench of herbs
-    rect(c, hw * 0.55, -LIFT - st.h * 0.72, 9, 3, 'rgb(46,150,80)');
-    rect(c, hw * 0.55 + 3, -LIFT - st.h * 0.72 - 3, 3, 9, 'rgb(46,150,80)');
-    for (const x of [-hw - 4, -hw + 3]) blob(c, x, 4, 3.2, [0.5, 0.82, 0.4], [0.2, 0.5, 0.26]);
-  }
-  if (typeId === 'forager') {
-    // two baskets of the day's picking
-    for (const [x, y] of [[-hw - 4, 6], [hw + 7, 5]]) {
-      for (const dx of [-3, 2, 0]) drawGood(c, x + dx, y - 5, 'fruit');
-      poly(c, [[x - 6, y - 4], [x + 6, y - 4], [x + 4, y + 2], [x - 4, y + 2]], 'rgb(160,112,58)');
-      line(c, x - 6, y - 4, x + 6, y - 4, 'rgb(96,64,36)', 1.4);
-    }
-  }
-  if (typeId === 'fisher') {
-    // drying rack with fish, and a net
-    line(c, -hw - 8, 7, -hw - 8, -4, 'rgb(96,64,36)', 1.4);
-    line(c, -hw + 2, 9, -hw + 2, -2, 'rgb(96,64,36)', 1.4);
-    line(c, -hw - 8, -3, -hw + 2, -1, 'rgb(96,64,36)', 1.2);
-    for (let k = 0; k < 3; k++) drawGood(c, -hw - 6 + k * 3.2, 3 + k * 0.6, 'fish');
-  }
-  if (typeId === 'farm') {
-    for (const [x, y] of [[hw + 6, 6], [hw + 12, 3]]) {
-      ellipse(c, x, y, 5, 3.4, 'rgb(200,160,64)');
-      poly(c, [[x - 5, y], [x + 5, y], [x + 5, y - 5], [x - 5, y - 5]], 'rgb(222,184,84)');
-      ellipse(c, x, y - 5, 5, 3, 'rgb(236,204,100)');
-    }
-  }
-  if (typeId === 'hunter') drawDeer(c, hw + 9, 8, 1);
-  if (typeId === 'quarry' || typeId === 'coal_mine' || typeId === 'iron_mine' || typeId === 'copper_mine' || typeId === 'gold_mine') {
-    const g = { quarry: 'stone', coal_mine: 'coal', iron_mine: 'ore', copper_mine: 'copper', gold_mine: 'gold' }[typeId];
-    drawGood(c, -hw - 4, 6, g);
-    drawGood(c, -hw + 4, 9, g);
-    // arched dark tunnel mouth with timber pithead frame and ore-cart rails
-    const mx = hw * 0.28, my = hh * 0.72;
-    poly(c, [[mx - 6, my + 2], [mx + 6, my - 2], [mx + 6, my - 18], [mx - 6, my - 14]], 'rgb(20,16,16)');
-    line(c, mx - 6, my + 2, mx - 6, my - 15, 'rgb(112,74,40)', 2.0);
-    line(c, mx + 6, my - 2, mx + 6, my - 19, 'rgb(112,74,40)', 2.0);
-    line(c, mx - 7, my - 15, mx + 7, my - 19, 'rgb(126,84,46)', 2.2);
-    // wooden rail ties & steel rails leading out to the cart
-    for (let t = 0; t < 4; t++) {
-      const rx = mx + 3 + t * 3.6, ry = my + t * 2.2;
-      line(c, rx - 2.4, ry + 1.2, rx + 2.4, ry - 1.2, 'rgb(96,64,36)', 1.3);
-    }
-    line(c, mx + 1, my - 1, hw + 13, 8, 'rgb(156,162,174)', 1.0);
-    line(c, mx + 4, my + 1, hw + 15, 6, 'rgb(156,162,174)', 1.0);
-    // ore cart
-    ellipse(c, hw + 6, 6, 5.6, 3.2, 'rgb(70,58,50)');
-    poly(c, [[hw + 1, 6], [hw + 11, 6], [hw + 10, 1.4], [hw + 2, 1.4]], 'rgb(112,92,80)');
-    outline(c, [[hw + 1, 6], [hw + 11, 6], [hw + 10, 1.4], [hw + 2, 1.4]], INK, 0.9);
-    circle(c, hw + 3, 7.4, 1.5, 'rgb(40,36,36)');
-    circle(c, hw + 9, 7.4, 1.5, 'rgb(40,36,36)');
-  }
-  if (typeId === 'house' || typeId === 'library' || typeId === 'healer') {
-    // neat storybook wooden fence & flowers along the left yard
-    for (let k = 0; k < 3; k++) {
-      const fx = -hw - 10 + k * 4.5, fy = 5 + k * 2.2;
-      line(c, fx, fy, fx, fy - 5.2, 'rgb(104,70,38)', 1.3);
-    }
-    line(c, -hw - 10, 1.5, -hw - 1, 6, 'rgb(152,110,64)', 1.2);
-    line(c, -hw - 10, 3.5, -hw - 1, 8, 'rgb(152,110,64)', 1.1);
-    circle(c, -hw - 6, 6, 2.2, 'rgb(76,142,54)');
-    circle(c, -hw - 7, 5.4, 1.0, 'rgb(240,92,112)');
-    circle(c, -hw - 5, 6.2, 0.9, 'rgb(250,214,76)');
-  }
-  if (typeId === 'smelter') {
-    windowOn(c, B, R, 0.56, 0.8, 7, 18);
-    poly(c, [[-3, -LIFT - 5], [3, -LIFT - 5], [3, -LIFT - 10], [-3, -LIFT - 10]], 'rgba(255,140,40,0.0)');
-    drawGood(c, -hw - 4, 6, 'ore');
-    drawGood(c, hw + 5, 5, 'iron');
-  }
-  if (typeId === 'toolsmith') {
-    // anvil on a stump
-    poly(c, [[hw + 1, 8], [hw + 9, 8], [hw + 8, 3], [hw + 2, 3]], 'rgb(110,78,48)');
-    poly(c, [[hw - 1, 3], [hw + 11, 3], [hw + 8, -0.6], [hw + 2, -0.6]], 'rgb(66,70,80)');
-    poly(c, [[hw + 11, 3], [hw + 14, 1], [hw + 11, 0]], 'rgb(66,70,80)');
-    drawGood(c, -hw - 4, 6, 'iron_tool');
-  }
-  const drawPen = (cx, cy, rx, ry, groundCol, drawInside, railCol = 'rgb(144,102,62)', postCol = 'rgb(96,64,36)') => {
-    const top = [cx, cy - ry], right = [cx + rx, cy], bot = [cx, cy + ry], left = [cx - rx, cy];
-    poly(c, [top, right, bot, left], groundCol);
-    const fence = (a, b) => {
-      for (const t of [0, 0.5, 1]) {
-        const px = a[0] + (b[0] - a[0]) * t;
-        const py = a[1] + (b[1] - a[1]) * t;
-        line(c, px, py, px, py - 5, postCol, 1.3);
-      }
-      line(c, a[0], a[1] - 4, b[0], b[1] - 4, railCol, 1.2);
-      line(c, a[0], a[1] - 2, b[0], b[1] - 2, railCol, 1.0);
-    };
-    fence(left, top);
-    fence(top, right);
-    drawInside();
-    fence(left, bot);
-    fence(bot, right);
-  };
-  if (typeId === 'pig_farm') {
-    // muddy rearing pen with trough and pigs
-    drawGood(c, -hw - 4, 6, 'pig');
-    drawPen(hw + 8, 8, 16, 8, 'rgba(136,100,64,0.72)', () => {
-      rect(c, hw + 1, 5, 7, 2.5, 'rgb(104,70,40)');
-      drawGood(c, hw + 10, 8, 'pig');
-    });
-  }
-  if (typeId === 'horse_stable' || typeId === 'camel_stable') {
-    // a bale of hay, and an enclosed paddock with the animal
-    ellipse(c, -hw - 5, 6, 5.4, 3.4, 'rgb(222,184,84)');
-    ellipse(c, -hw - 5, 4, 5, 2.6, 'rgb(236,204,100)');
-    drawPen(hw + 8, 8, 16, 8, typeId === 'camel_stable' ? 'rgba(196,166,108,0.55)' : 'rgba(122,148,74,0.55)', () => {
-      (typeId === 'horse_stable' ? drawHorse : drawCamel)(c, hw + 7, 10, -1);
-    });
-  }
-  if (typeId === 'carriage_works') {
-    // a spare wheel, and a finished cart in the yard
-    circle(c, -hw - 4, 3, 5.4, 'rgb(70,44,24)');
-    circle(c, -hw - 4, 3, 3.6, 'rgb(176,124,70)');
-    line(c, -hw - 8, 3, -hw, 3, 'rgb(70,44,24)', 1);
-    line(c, -hw - 4, -1, -hw - 4, 7, 'rgb(70,44,24)', 1);
-    drawCart(c, hw + 6, 10, -1);
-  }
-  if (typeId === 'shipyard') {
-    // a boat on the stocks, a coil of rope and a few planks
-    drawBoat(c, hw + 9, 11, 0, { still: true });
-    line(c, hw - 1, 14, hw + 19, 14, 'rgb(96,64,36)', 1.6);
-    line(c, hw + 1, 16, hw + 21, 16, 'rgb(96,64,36)', 1.6);
-    ellipse(c, -hw - 5, 6, 4.6, 2.6, 'rgb(190,160,100)');
-    ellipse(c, -hw - 5, 4.6, 4, 2, 'rgb(214,184,120)');
-    for (let k = 0; k < 3; k++) rect(c, -hw - 12, 8 + k * 2.2, 11, 1.8, 'rgb(188,150,96)');
-  }
-  if (typeId === 'cattle_farm') {
-    // pasture pen with trough and cows
-    drawCow(c, -hw - 6, 8, 1);
-    drawPen(hw + 8, 8, 16, 8, 'rgba(104,148,74,0.58)', () => {
-      rect(c, hw + 1, 5, 7, 2.5, 'rgb(112,76,42)');
-      drawCow(c, hw + 10, 9, -1);
-    });
-  }
-  if (typeId === 'goat_farm') {
-    // grassy hillside pen with goats
-    drawGoat(c, -hw - 5, 8, 1);
-    drawPen(hw + 8, 8, 15, 7.5, 'rgba(126,154,78,0.55)', () => {
-      drawGoat(c, hw + 8, 9, -1);
-    });
-  }
-  if (typeId === 'chicken_coop') {
-    // straw-lined chicken run with nesting eggs and hens
-    drawChicken(c, -hw - 4, 7, 1);
-    drawPen(hw + 7, 8, 14, 7, 'rgba(176,148,84,0.58)', () => {
-      drawChicken(c, hw + 5, 8, -1);
-      drawGood(c, hw + 10, 10, 'egg');
-    }, 'rgb(154,112,66)', 'rgb(112,76,42)');
-  }
-  if (typeId === 'dairy') {
-    drawGood(c, -hw - 4, 6, 'milk');
-    drawGood(c, -hw + 3, 9, 'milk');
-    drawGood(c, hw + 6, 5, 'butter');
-  }
-  if (typeId === 'cheesery') {
-    drawGood(c, -hw - 4, 6, 'milk');
-    drawGood(c, hw + 6, 5, 'cheese');
-    drawGood(c, hw + 12, 8, 'cheese');
-  }
-  if (typeId === 'butcher') {
-    drawGood(c, -hw - 4, 6, 'meat');
-    drawGood(c, hw + 6, 5, 'meat');
-  }
-  if (typeId === 'bakery') {
-    drawGood(c, hw + 5, 5, 'bread');
-    drawGood(c, hw + 5, 1.5, 'bread');
-  }
-  if (typeId === 'woodcutter') {
-    // chopping block with an axe
-    ellipse(c, hw + 4, 6, 4.4, 2, 'rgb(96,64,36)');
-    poly(c, [[hw, 6], [hw + 8.8, 6], [hw + 8.8, 2.4], [hw, 2.4]], 'rgb(136,96,58)');
-    ellipse(c, hw + 4.4, 2.4, 4.4, 2, 'rgb(190,150,100)');
-    line(c, hw + 3, 1.5, hw + 8, -4, css([0.4, 0.26, 0.12]), 1.4);
-    poly(c, [[hw + 6.6, -5.4], [hw + 10, -3.6], [hw + 8.6, -1.6]], 'rgb(190,194,202)');
-  }
-  if (typeId === 'explorer_post') {
-    // signpost with compass map board, herbs, and spices by the door
-    line(c, -hw - 5, 6, -hw - 5, -7, 'rgb(104,76,44)', 1.8);
-    poly(c, [[-hw - 10, -5], [-hw - 1, -6.5], [-hw - 1, -2], [-hw - 10, -0.5]], 'rgb(232,216,178)');
-    circle(c, -hw - 5.5, -3.5, 1.5, 'rgb(186,62,48)');
-    drawGood(c, hw + 5, 5, 'herbs');
-    drawGood(c, hw + 11, 7, 'spices');
-  }
-  if (typeId === 'workshop') {
-    // outdoor craft bench with rations and healing salve
-    rect(c, -hw - 10, 1, 10, 2.2, 'rgb(132,92,52)');
-    line(c, -hw - 9, 3.2, -hw - 9, 6.5, 'rgb(96,64,36)', 1.4);
-    line(c, -hw - 1, 3.2, -hw - 1, 6.5, 'rgb(96,64,36)', 1.4);
-    drawGood(c, -hw - 5, -0.5, 'salve');
-    drawGood(c, hw + 6, 5, 'rations');
-    drawGood(c, hw + 12, 7.5, 'salve');
-  }
-  if (typeId === 'thief_den') {
-    // shadowy lantern, dagger emblem on the wall, and hidden loot by the side
-    circle(c, hw * 0.55, -LIFT - st.h * 0.65, 2.1, 'rgb(142,102,196)');
-    line(c, -hw * 0.55, -LIFT - st.h * 0.5, -hw * 0.55 + 4, -LIFT - st.h * 0.72, 'rgb(196,204,218)', 1.4);
-    drawGood(c, -hw - 5, 5.5, 'gold');
-    drawGood(c, hw + 6, 5.5, 'spices');
-  }
-  if (typeId === 'mill' || typeId === 'water_mill') {
-    drawGood(c, -hw - 5, 5.5, 'grain');
-    drawGood(c, hw + 6, 5, 'flour');
-  }
-  if (typeId === 'monument') {
-    rect(c, -hw - 2, 2.5, hw * 2 + 4, 3, 'rgb(234,230,218)');
-    circle(c, 0, -LIFT - st.h - st.roof - 3, 2.8, 'rgb(255,224,96)');
-  }
+  doorOn(c, B, R, 0.16, 0.44, Math.min(20, st.h * 0.72));
+  windowOn(c, L, B, 0.38, 0.62, st.h * 0.42, st.h * 0.42 + 9);
+  hipRoof(c, hw, hh, base - st.h, st.roof, st.roofCol, 5);
+  rect(c, -hw - 2, 2.5, hw * 2 + 4, 3, 'rgb(234,230,218)');
+  circle(c, 0, -LIFT - st.h - st.roof - 3, 2.8, 'rgb(255,224,96)');
 }
 
-export function buildingSprite(typeId, cast = true) {
+/** Where each type has its windows, noted while its sprite is painted. */
+const LIGHTS = {};
+
+function buildingBody(c, typeId, cast) {
+  const st = styleOf(typeId);
+  if (st.deco) { decoBody(c, st.deco); return; }
+  const hw = st.hw;
+  const hh = hw / 2;
+  if (cast) softShadow(c, hw * 0.45, hh * 0.35, hw * 1.35, hh * 1.15, 0.24);
+  softShadow(c, 1, 2, hw * 1.25, hh * 1.2, 0.26);
+  const body = BODIES[typeId];
+  if (body) LIGHTS[typeId] = collectLit(() => body(c, st, cast));
+  else monumentBody(c, st);
+}
+
+/** dark: the same picture with the windows out, for a building at a standstill. */
+export function buildingSprite(typeId, cast = true, dark = false) {
   const st = styleOf(typeId);
   const reach = st.h + st.roof; // how far the shadow can stretch past the walls
-  return sprite(`b:${typeId}:${cast}`, st.hw + 30 + (cast ? reach : 0), st.h + st.roof + 40, st.hw * 0.5 + 22 + (cast ? reach * 0.4 : 0),
-    (c) => buildingBody(c, typeId, cast));
+  const top = typeId === 'headquarters' ? 60 : 40; // the hall's clock tower
+  return sprite(`b:${typeId}:${cast}${dark ? ':dark' : ''}`, st.hw + 30 + (cast ? reach : 0), st.h + st.roof + top, st.hw * 0.5 + 22 + (cast ? reach * 0.4 : 0),
+    (c) => {
+      buildingBody(c, typeId, cast);
+      if (!dark) return;
+      c.globalCompositeOperation = 'source-atop';
+      c.fillStyle = 'rgba(26,30,52,0.26)';
+      c.fillRect(-500, -500, 1000, 1000);
+      c.globalCompositeOperation = 'source-over';
+    });
 }
 
 function stampIllustBuilding(ctx, typeId, x, y, st, cast) {
@@ -833,15 +345,83 @@ function stampIllustBuilding(ctx, typeId, x, y, st, cast) {
   return dh;
 }
 
-/** A finished building with its sails or saw at rest, for pictures outside the map. */
+export const BODIES = { ...wood.BODIES, ...food.BODIES, ...work.BODIES, ...army.BODIES };
+const MOVING = { ...wood.MOVING, ...food.MOVING, ...work.MOVING, ...army.MOVING };
+/** Moving parts that are only light or steam, so a standstill shows none. */
+const LIGHT_ONLY = new Set(['watchtower', 'library', 'thief_den', 'healer']);
+
+/** The live parts. still: at rest, as for a standstill or a picture off the map. */
+function drawMoving(ctx, x, y, typeId, st, time, still, seed = 0, gust = 0, mirror = false, banner) {
+  const move = MOVING[typeId];
+  if (!move || (still && LIGHT_ONLY.has(typeId))) return;
+  ctx.save();
+  ctx.translate(x, y);
+  if (mirror) ctx.scale(-1, 1);
+  if (typeId === 'headquarters') move(ctx, st, time, banner);
+  else move(ctx, st, still ? 0 : time, !still, seed, gust);
+  ctx.restore();
+}
+
+/** A finished building at rest, for pictures outside the map. */
 export function drawBuildingStill(ctx, typeId) {
   const st = styleOf(typeId);
   if (stampIllustBuilding(ctx, typeId, 0, 0, st, false)) return;
   stamp(ctx, buildingSprite(typeId, false), 0, 0);
-  const a = anchorsOf(typeId);
-  if (typeId === 'mill') drawSails(ctx, a.sails[0], a.sails[1], false, Math.PI / 4 / 0.35);
-  if (typeId === 'water_mill') drawWheel(ctx, STYLES.water_mill.hw, 0, false, 0);
-  if (typeId === 'sawmill') drawSaw(ctx, a.saw[0], a.saw[1], false, 0);
+  drawMoving(ctx, 0, 0, typeId, st, 0, true);
+}
+
+const GRACE = 3; // seconds the working look outlasts the work, so it does not flicker
+const lastWork = new WeakMap();
+const TROOPS = new Set(['military', 'watch', 'post']);
+
+/** working, calm, idle, stopped or paused. */
+function lookOf(b, t) {
+  const { mode } = stateOf(b, clock.tick);
+  if (mode === 'working') lastWork.set(b, t);
+  else if (mode === 'idle' || mode === 'stopped') {
+    if (t - lastWork.get(b) < GRACE) return 'working';
+    // a manned tower with nothing to do is as it should be
+    if (mode === 'idle' && TROOPS.has(b.kind)) return 'calm';
+  }
+  return mode;
+}
+
+function lights(c, typeId) {
+  for (const [x, y] of LIGHTS[typeId]) softGlow(c, x, y, 9, 0.8);
+}
+
+function drawLights(ctx, x, y, typeId, st, alpha) {
+  if (alpha <= 0 || !LIGHTS[typeId] || !LIGHTS[typeId].length) return;
+  const spr = sprite(`b:${typeId}:lit`, st.hw + 30, st.h + st.roof + 60, st.hw * 0.5 + 22, (c) => lights(c, typeId));
+  const was = ctx.globalAlpha;
+  ctx.globalAlpha = was * Math.min(1, alpha);
+  stamp(ctx, spr, x, y);
+  ctx.globalAlpha = was;
+}
+
+/** Up to two goods lying outside: which, how many, and where each pile starts. */
+export function pileLayout(stock) {
+  const goods = Object.keys(stock).filter((g) => stock[g] > 0).slice(0, 2);
+  const rows = goods.length > 1 ? [3, 2] : [4, 3, 1];
+  const room = rows.reduce((n, r) => n + r, 0);
+  return goods.map((good, i) => ({ good, count: Math.min(stock[good], room), x: i * 30, rows }));
+}
+
+/** Where each item of a pile lies, filling the bottom row first. */
+export function pileSpots(count, rows) {
+  const spots = [];
+  for (let r = 0; r < rows.length; r++) {
+    for (let k = 0; k < rows[r] && spots.length < count; k++) spots.push([k * 9 + r * 4.5, -r * 7]);
+  }
+  return spots;
+}
+
+function drawPiles(ctx, x, y, b) {
+  for (const p of pileLayout(b.stockOut)) {
+    const spr = sprite(`pile:${p.good}:${p.count}:${p.rows.length}`, 42, 28, 12,
+      (c) => { for (const [dx, dy] of pileSpots(p.count, p.rows)) drawGood(c, dx, dy, p.good); });
+    stamp(ctx, spr, x + p.x, y);
+  }
 }
 
 export function drawBuilding(ctx, x, y, b, t, selected) {
@@ -853,18 +433,23 @@ export function drawBuilding(ctx, x, y, b, t, selected) {
     drawSite(ctx, x, y, b, st, t);
     return;
   }
+  const look = lookOf(b, t);
+  const dark = look === 'idle' || look === 'stopped' || look === 'paused';
+  const night = look === 'calm' ? nightAt(clock.tick) : 0;
   const hasIllust = stampIllustBuilding(ctx, b.typeId, x, y, st, true);
-  if (!hasIllust) stamp(ctx, buildingSprite(b.typeId), x, y);
+  if (!hasIllust) stamp(ctx, buildingSprite(b.typeId, true, dark), x, y);
   const a = anchorsOf(b.typeId);
   const gust = gustAt(t, x);
   if (b.level > 0) drawUpgrade(ctx, x, y, st, b.level, t);
-  const working = b.working || b.workTimer > 0;
-  // subtle warm window glow on constructed buildings with lit windows
-  if (!hasIllust && st.roof > 0 && b.typeId !== 'sawmill') {
-    const pulse = 0.22 + (working ? 0.14 : 0) + Math.sin(t * 2.4 + b.id) * 0.04;
-    softGlow(ctx, x - hw * 0.48, y - LIFT + hh * 0.48 - st.h * 0.48, 12, pulse);
+  if (!hasIllust) {
+    drawLights(ctx, x, y, b.typeId, st, look === 'working' ? 0.85 + Math.sin(t * 2.4 + b.id) * 0.15 : night);
+    const mirror = b.typeId === 'water_mill' && b.wheelSide === -1;
+    const banner = (b.player === viewer && townFlag?.rgb) || FLAG_COLORS[b.player];
+    // a house smokes of an evening only
+    const still = dark || (b.typeId === 'house' && night <= 0);
+    drawMoving(ctx, x, y, b.typeId, st, t, still, b.id, gust, mirror, banner);
   }
-  if (hasIllust && b.typeId === 'mill') return;
+  let flies = false; // whether it already shows its owner's flag
   switch (b.typeId) {
     case 'monument':
       drawFlag(ctx, x + a.flag[0], y + a.flag[1] - 8, t, b.player, gust);
@@ -875,79 +460,31 @@ export function drawBuilding(ctx, x, y, b, t, selected) {
       break;
     case 'stronghold':
       drawFlag(ctx, x + a.flag[0], y + a.flag[1], t, b.player, gust);
-      drawSmoke(ctx, x + a.chimney[0], y + a.chimney[1], t, 0, gust);
+      if (!dark) drawSmoke(ctx, x + a.smoke[0], y + a.smoke[1], t, 0, gust);
+      flies = true;
       break;
-    case 'weaponsmith':
-      if (working) {
-        softGlow(ctx, x + hw * 0.29, y - LIFT + hh * 0.29 - st.h * 0.22, 14 + Math.sin(t * 9 + b.id) * 2.5, 0.42);
-        drawSmoke(ctx, x + a.chimney[0], y + a.chimney[1], t, b.id, gust);
-        drawSparks(ctx, x + a.chimney[0], y + a.chimney[1], t, b.id, gust);
-      }
-      break;
-    case 'headquarters': {
-      const fx = hasIllust ? -hw * 0.1 : a.flag[0];
-      const fy = hasIllust ? hw * 0.45 - hasIllust * 0.68 : a.flag[1];
-      const cx = hasIllust ? hw * 0.28 : a.chimney[0];
-      const cy = hasIllust ? hw * 0.45 - hasIllust * 0.88 : a.chimney[1];
+    case 'headquarters':
       if (party && b.player === viewer) drawBunting(ctx, x, y, t, st);
-      drawFlag(ctx, x + fx, y + fy, t, b.player, gust);
-      if (b.player === viewer && townFlag && townFlag.name) drawTownName(ctx, x + fx + 9, y + fy - 26, townFlag.name);
-      drawSmoke(ctx, x + cx, y + cy, t, 0, gust);
+      drawFlag(ctx, x + a.flag[0], y + a.flag[1], t, b.player, gust);
+      if (b.player === viewer && townFlag && townFlag.name) drawTownName(ctx, x + a.flag[0] + 9, y + a.flag[1] - 26, townFlag.name);
+      if (!dark) drawSmoke(ctx, x + a.smoke[0], y + a.smoke[1], t, 0, gust);
+      flies = true;
       break;
-    }
-    case 'sawmill':
-      drawSaw(ctx, x + a.saw[0], y + a.saw[1], working, t);
-      break;
-    case 'water_mill':
-      drawWheel(ctx, x + (b.wheelSide || 1) * hw * 1.05, y, working, t);
-      break;
-    case 'mill':
-      drawSails(ctx, x + a.sails[0], y + a.sails[1], working, t);
-      break;
-    case 'smelter':
-      if (working) {
-        softGlow(ctx, x + hw * 0.65, y - LIFT + hh * 0.35 - 12, 15 + Math.sin(t * 8 + b.id) * 2.5, 0.48);
-        drawSmoke(ctx, x + a.chimney[0], y + a.chimney[1], t, b.id, gust);
-        drawSparks(ctx, x + a.chimney[0], y + a.chimney[1], t, b.id, gust);
-      }
-      break;
-    case 'toolsmith':
-      if (working) {
-        // the fire flares while the smith is at work
-        softGlow(ctx, x + hw * 0.29, y - LIFT + hh * 0.29 - st.h * 0.22, 17 + Math.sin(t * 11 + b.id) * 3, 0.55);
-        drawSmoke(ctx, x + a.chimney[0], y + a.chimney[1], t, b.id, gust);
-        drawSparks(ctx, x + a.chimney[0], y + a.chimney[1], t, b.id, gust);
-      }
-      break;
-    case 'bakery':
-      if (working) {
-        drawSmoke(ctx, x + a.chimney[0], y + a.chimney[1], t, b.id, gust);
-        drawSteam(ctx, x + a.chimney[0], y + a.chimney[1], t, b.id, gust);
-      }
-      break;
-    case 'stonecutter':
-      if (working) drawSmoke(ctx, x + a.chimney[0], y + a.chimney[1], t, b.id, gust);
-      break;
+    case 'barracks':
     case 'watchtower':
     case 'guard_tower':
-      if (b.claimed) drawFlag(ctx, x + a.flag[0], y + a.flag[1] - 4, t, b.player, gust);
+      if (b.claimed || b.typeId === 'barracks') {
+        drawFlag(ctx, x + a.flag[0], y + a.flag[1], t, b.player, gust);
+        flies = true;
+      }
       break;
     default:
       break;
   }
   // the enemy's (and an ally's) ordinary buildings fly their colour, so you can tell them from yours
-  if (b.player !== viewer && b.typeId !== 'stronghold' && b.typeId !== 'guard_tower') {
-    drawFlag(ctx, x - hw * 0.7, y - st.h - 4, t, b.player, gust);
-  }
-  if (!b.isStorage) {
-    let i = 0;
-    for (const good in b.stockOut) {
-      for (let k = 0; k < Math.min(b.stockOut[good], 4); k++) {
-        drawGood(ctx, x + hw * 0.55 + 4, y + hh + 2 - i * 4, good);
-        i++;
-      }
-    }
-  }
+  if (b.player !== viewer && !flies) drawFlag(ctx, x - hw * 0.7, y - st.h - 4, t, b.player, gust);
+  // the stock waiting to be fetched, right of the door
+  if (!b.isStorage) drawPiles(ctx, x + Math.max(hw * 0.55 + 4, 24), y + hh + 2, b);
 }
 
 /** What an upgrade adds: a gold band round the walls, then a gold-capped banner pole for level 2. */
@@ -1024,84 +561,12 @@ function drawFlag(ctx, px, py, t, owner = 1, gust = 0) {
   circle(ctx, px, top - 1, 1.8, css([0.9, 0.78, 0.3]));
 }
 
-function drawSaw(ctx, x, y, spinning, t) {
-  circle(ctx, x, y, 6.4, css([0.5, 0.52, 0.56]));
-  circle(ctx, x, y, 5.6, css([0.76, 0.78, 0.82]));
-  const a0 = spinning ? t * 12 : 0;
-  for (let k = 0; k < 8; k++) {
-    const a = a0 + (TAU * k) / 8;
-    line(ctx, x + Math.cos(a) * 5, y + Math.sin(a) * 5, x + Math.cos(a + 0.3) * 8, y + Math.sin(a + 0.3) * 8,
-      css([0.55, 0.57, 0.6]), 1.5);
-  }
-  circle(ctx, x, y, 1.8, css([0.3, 0.3, 0.3]));
-}
-
-function drawSails(ctx, x, y, working, t) {
-  const a0 = t * (working ? 1.6 : 0.35);
-  for (let k = 0; k < 4; k++) {
-    const a = a0 + k * Math.PI / 2;
-    const ex = x + Math.cos(a) * 35;
-    const ey = y + Math.sin(a) * 23; // squashed to sit on the slanted wall // squashed to sit on the slanted wall
-    line(ctx, x, y, ex, ey, css([0.4, 0.27, 0.14]), 2.4);
-    const nx = -Math.sin(a) * 7;
-    const ny = Math.cos(a) * 4.2;
-    poly(ctx, [[x + Math.cos(a) * 5, y + Math.sin(a) * 2.5], [ex, ey], [ex + nx, ey + ny],
-      [x + Math.cos(a) * 7 + nx, y + Math.sin(a) * 4 + ny]], 'rgba(244,240,226,0.92)');
-  }
-  circle(ctx, x, y, 2.4, css([0.35, 0.24, 0.12]));
-}
-
-/** A wooden wheel in a mill race beside the wall; it turns while the miller works. */
-function drawWheel(ctx, x, y, working, t) {
-  ellipse(ctx, x, y + 9, 13, 5.5, 'rgb(72,138,166)');
-  const turn = working ? t * 1.8 : 0;
-  const rim = (r, color, width) => {
-    ctx.strokeStyle = color;
-    ctx.lineWidth = width;
-    ctx.beginPath();
-    ctx.ellipse(x, y - 3, r * 0.68, r, 0, 0, Math.PI * 2);
-    ctx.stroke();
-  };
-  for (let k = 0; k < 8; k++) {
-    const a = turn + k * Math.PI / 4;
-    const ex = x + Math.cos(a) * 9.5;
-    const ey = y - 3 + Math.sin(a) * 14;
-    line(ctx, x, y - 3, ex, ey, 'rgb(122,82,44)', 1.6);
-    line(ctx, ex - 2.5, ey, ex + 2.5, ey, 'rgb(150,104,58)', 3);
-  }
-  rim(14, 'rgb(96,62,32)', 2.6);
-  rim(9, 'rgb(96,62,32)', 1.4);
-  circle(ctx, x, y - 3, 2.2, 'rgb(60,40,22)');
-  // water over the foot of the wheel
-  ellipse(ctx, x, y + 11, 11, 3.6, 'rgba(96,170,196,0.85)');
-  if (working) for (let k = 0; k < 3; k++) circle(ctx, x - 7 + k * 7, y + 8 + Math.sin(t * 9 + k * 2) * 1.6, 1.3, 'rgba(255,255,255,0.8)');
-}
-
 function drawSmoke(ctx, x, y, t, seed, gust = 0) {
   for (let k = 0; k < 3; k++) {
     const p = (t * 0.32 + k / 3 + seed * 0.13) % 1;
     const px = x + Math.sin(p * 5 + k + seed) * 2.5 + p * 7 + p * p * gust * 26;
     const py = y - p * 26 + p * p * gust * 10;
     circle(ctx, px, py, 2 + p * 4.5, `rgba(236,236,240,${(1 - p) * 0.4})`);
-  }
-}
-
-function drawSparks(ctx, x, y, t, seed, gust = 0) {
-  for (let k = 0; k < 4; k++) {
-    const p = (t * 0.72 + k * 0.25 + seed * 0.19) % 1;
-    const px = x + Math.sin(p * 9 + k * 2.3 + seed) * 3.5 + p * 5 + p * p * gust * 18;
-    const py = y - p * 19 + p * p * gust * 6;
-    const a = Math.sin(p * Math.PI) * 0.85;
-    circle(ctx, px, py, 1.15 - p * 0.4, k % 2 ? `rgba(255,205,85,${a.toFixed(2)})` : `rgba(255,125,40,${a.toFixed(2)})`);
-  }
-}
-
-function drawSteam(ctx, x, y, t, seed, gust = 0) {
-  for (let k = 0; k < 3; k++) {
-    const p = (t * 0.44 + k / 3 + seed * 0.17) % 1;
-    const px = x - 1.5 + Math.cos(p * 6 + k + seed) * 2 + p * 5 + p * p * gust * 20;
-    const py = y - 2 - p * 17 + p * p * gust * 7;
-    circle(ctx, px, py, 1.8 + p * 2.6, `rgba(255,248,236,${((1 - p) * 0.32).toFixed(2)})`);
   }
 }
 
