@@ -45,13 +45,6 @@ function markForDemolition(c, x, y) {
   art.outline(c, diamond(x, y, 1.15), 'rgba(255,60,50,1)', 2.5);
 }
 
-/** A pulsing amber ring under a building that is waiting for something. */
-function markWaiting(c, x, y, time) {
-  const a = 0.55 + 0.35 * Math.sin(time * 5);
-  art.poly(c, diamond(x, y, 1.1), `rgba(255,176,32,${0.16 * a})`);
-  art.outline(c, diamond(x, y, 1.1), `rgba(255,176,32,${a})`, 3);
-}
-
 export class Renderer {
   constructor(canvas) {
     this.canvas = canvas;
@@ -97,6 +90,7 @@ export class Renderer {
     this.border.reset();
     this.fog.reset();
     this.paths.setWorld(this.world);
+    this.yards.reset();
   }
 
   /** The map has been turned: call after `setView`. */
@@ -152,7 +146,7 @@ export class Renderer {
     this.ground.draw(ctx, view, time);
     this.yards.draw(ctx, view, this.world);
     this.paths.draw(ctx);
-    this.border.draw(ctx, this.world, view, far);
+    this.border.draw(ctx, this.world, view, far, !!BUILDINGS[ui.buildMode], time);
     const map = world.map;
     const W = map.width;
     this._drawFields(ctx, view, time);
@@ -344,7 +338,6 @@ export class Renderer {
         case BUILDING: {
           art.drawBuilding(ctx, it[3], it[4], it[2], time, it[2].id === ui.selectedId);
           if (ui.marked.has(it[2].id)) markForDemolition(ctx, it[3], it[4]);
-          else if (ui.waiting && ui.waiting.has(it[2].id)) markWaiting(ctx, it[3], it[4], time);
           const bs = art.styleOf(it[2].typeId);
           const bh = bs.h + bs.roof + 4;
           for (const ds of drawnSettlers) {

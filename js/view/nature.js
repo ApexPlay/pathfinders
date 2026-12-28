@@ -2,9 +2,18 @@
 import { gustAt } from './wind.js';
 import { sprite, stamp } from './sprites.js';
 import { APPLE, BERRY, MELON, WHEAT, FLOWERS, MUSHROOMS, REEDS, LILY } from '../sim/map.js';
-import { hash01, castOval, ellipse, SHADE, css, line, circle, outline, INK, poly, lighten, ILLUST, softShadow, rect, polyGrad } from './shapes.js';
+import { hash01, castOval, ellipse, SHADE, css, line, circle, outline, INK, poly, ILLUST, softShadow, rect, polyGrad, mix } from './shapes.js';
 
 // --- Nature -----------------------------------------------------------------------
+// Scenery stays quiet, so buildings and people are what the eye finds first. Things
+// the player acts on (fruit, game, ore, fields) keep their full colour.
+const GRASS_TONE = [0.52, 0.64, 0.38];
+/** A colour mixed toward the grass by `k`. */
+export const quiet = (rgb, k) => mix(rgb, GRASS_TONE, k);
+const TREE_SIZE = 0.9;
+const CROWN = 0.3; // how far tree crowns are muted
+const WOOD = 0.2; // trunks and rocks
+
 /** The picture variants for a tree on a cell: kind, leaf tint and size. */
 function treeLook(cx, cy) {
   return {
@@ -19,15 +28,15 @@ export const setIslandLook = (id) => { island = id; };
 
 /** Trees that are not the green island's: palms and cacti, snowy pines, burnt snags. */
 function islandTree(c, kind, tint, size, logs) {
-  const s = 0.7 + 0.18 * logs + size * 0.12;
+  const s = (0.7 + 0.18 * logs + size * 0.12) * TREE_SIZE;
   castOval(c, 24 * s, 0.3);
   ellipse(c, 0.6, 0.8, 5.4 * s, 2.4 * s, `rgba(${SHADE},0.45)`);
   if (island === 'desert') {
     if (kind === 0) {
       // a saguaro: a ribbed green column with two arms
       const g = c.createLinearGradient(-4 * s, 0, 4 * s, 0);
-      g.addColorStop(0, css([0.16, 0.38, 0.2]));
-      g.addColorStop(1, css([0.4, 0.66, 0.34]));
+      g.addColorStop(0, css(quiet([0.2, 0.43, 0.23], CROWN)));
+      g.addColorStop(1, css(quiet([0.34, 0.6, 0.3], CROWN)));
       c.fillStyle = g;
       c.beginPath();
       c.moveTo(-3.6 * s, 0.5);
@@ -54,7 +63,7 @@ function islandTree(c, kind, tint, size, logs) {
     } else {
       // a palm: a curved trunk and a head of fronds
       const lean = (tint - 1) * 3.5 * s;
-      c.strokeStyle = css([0.5, 0.36, 0.2]);
+      c.strokeStyle = css(quiet([0.5, 0.36, 0.2], WOOD));
       c.lineWidth = 3.4 * s;
       c.lineCap = 'round';
       c.beginPath();
@@ -69,7 +78,7 @@ function islandTree(c, kind, tint, size, logs) {
         const a = -Math.PI * 0.95 + (k / 6) * Math.PI * 0.9;
         const ex = top[0] + Math.cos(a) * 15 * s;
         const ey = top[1] + Math.sin(a) * 6 * s + 7 * s;
-        c.strokeStyle = css(k % 2 ? [0.2, 0.5, 0.2] : [0.32, 0.62, 0.26]);
+        c.strokeStyle = css(quiet(k % 2 ? [0.23, 0.53, 0.22] : [0.29, 0.59, 0.25], CROWN));
         c.lineWidth = 3 * s;
         c.beginPath();
         c.moveTo(top[0], top[1]);
@@ -110,16 +119,18 @@ function islandTree(c, kind, tint, size, logs) {
 }
 
 function treeBody(c, kind, tint, size, logs, snowy = false) {
-  const s = 0.7 + 0.18 * logs + size * 0.12;
-  // deep pine, warm olive or bright spring
-  const [tr, tg0, tb] = [[-0.02, 0, 0.03], [0.11, 0.04, -0.04], [0.06, 0.12, -0.02]][tint];
-  const hue = ([r, g, b]) => [r + tr, g + tg0, b + tb];
+  const s = (0.7 + 0.18 * logs + size * 0.12) * TREE_SIZE;
+  // deep pine or warm olive
+  const [tr, tg0, tb] = [[-0.02, 0, 0.03], [0.11, 0.04, -0.04]][tint % 2];
+  const hue = ([r, g, b], k = CROWN) => quiet([r + tr, g + tg0, b + tb], k);
+  const edge = (rgb) => css(rgb.map((v) => v * 0.6), 0.35); // the crown's own dark, not ink
+  const snow = 'rgba(246,249,255,0.8)';
   castOval(c, 24 * s, 0.32);
   ellipse(c, 0.6, 0.8, 5.4 * s, 2.4 * s, `rgba(${SHADE},0.45)`);
   // trunk, dark on the shaded side
   const tg = c.createLinearGradient(-2.4 * s, 0, 2.4 * s, 0);
-  tg.addColorStop(0, css([0.26, 0.17, 0.09]));
-  tg.addColorStop(1, css([0.5, 0.34, 0.19]));
+  tg.addColorStop(0, css(quiet([0.3, 0.2, 0.11], WOOD)));
+  tg.addColorStop(1, css(quiet([0.46, 0.31, 0.17], WOOD)));
   c.fillStyle = tg;
   c.beginPath();
   c.moveTo(-2.6 * s, 0.5);
@@ -128,25 +139,15 @@ function treeBody(c, kind, tint, size, logs, snowy = false) {
   c.lineTo(2.6 * s, 0.5);
   c.closePath();
   c.fill();
-  // subtle bark/grain lines and crisp INK edge on the trunk
-  c.strokeStyle = 'rgba(32,18,8,0.38)';
-  c.lineWidth = 0.8;
-  c.lineCap = 'round';
-  c.beginPath();
-  c.moveTo(-0.9 * s, -1 * s);
-  c.lineTo(-0.5 * s, -10.5 * s);
-  c.moveTo(0.4 * s, -2.5 * s);
-  c.lineTo(0.2 * s, -12 * s);
-  c.stroke();
-  line(c, 1.4 * s, -1.5 * s, 0.9 * s, -11.5 * s, 'rgba(255,220,175,0.18)', 0.7);
-  outline(c, [[-2.6 * s, 0.5], [-1.3 * s, -14 * s], [1.3 * s, -14 * s], [2.6 * s, 0.5]], INK, 0.85);
   // small ground-contact grass tufts at the foot of the trunk
   if (!snowy) {
-    line(c, -2.4 * s, 0.8, -3.8 * s, -1.4 * s, 'rgba(72,116,44,0.85)', 0.9);
-    line(c, 2.2 * s, 0.8, 3.6 * s, -1.2 * s, 'rgba(92,138,54,0.85)', 0.9);
+    line(c, -2.4 * s, 0.8, -3.8 * s, -1.4 * s, 'rgba(96,132,66,0.7)', 0.9);
+    line(c, 2.2 * s, 0.8, 3.6 * s, -1.2 * s, 'rgba(110,146,72,0.7)', 0.9);
   }
   if (kind === 0) {
     // pine: four stacked tiers, each with a shaded and a lit half
+    const dark = hue([0.175, 0.385, 0.2]);
+    const light = hue([0.245, 0.475, 0.24]);
     for (let k = 0; k < 4; k++) {
       const w = (11.5 - k * 2.6) * s;
       const y0 = -(7 + k * 7.4) * s;
@@ -158,42 +159,25 @@ function treeBody(c, kind, tint, size, logs, snowy = false) {
       const ml = [-w * 0.5, y0 + 2.4 * s];
       const mm = [0, y0 + 0.7 * s];
       const mr = [w * 0.5, y0 + 2.4 * s];
-      const dark = hue([0.14, 0.34, 0.18]);
-      const light = hue([0.28, 0.52, 0.26]);
       poly(c, [l, tipL, tip, mm, ml], css(dark));
       poly(c, [mm, tip, tipR, r, mr], css(light));
-      // soft sunlit bough highlight
-      poly(c, [tip, [r[0] * 0.65, y0 - 4 * s], [r[0] * 0.18, y0 - 1.2 * s]], css(lighten(light, 0.18), 0.45));
-      // bold rounded INK rim along the tier silhouette + inner needle curls
-      c.strokeStyle = INK;
-      c.lineWidth = 1.2;
-      c.lineJoin = 'round';
+      // a soft rim along the foot of the tier
+      c.strokeStyle = edge(dark);
+      c.lineWidth = 1;
       c.lineCap = 'round';
       c.beginPath();
-      c.moveTo(l[0], l[1]);
-      c.lineTo(tipL[0], tipL[1]);
-      c.quadraticCurveTo(tip[0], tip[1] - 1.2 * s, tipR[0], tipR[1]);
-      c.lineTo(r[0], r[1]);
       c.moveTo(l[0], l[1]); c.quadraticCurveTo(ml[0], ml[1] + 0.8 * s, mm[0], mm[1]); c.quadraticCurveTo(mr[0], mr[1] + 0.8 * s, r[0], r[1]);
       c.stroke();
-      c.lineWidth = 0.75;
-      c.beginPath();
-      c.arc(-w * 0.28, y0 - 3.2 * s, 2.1 * s, 0.2, 2.1);
-      c.stroke();
-      c.beginPath();
-      c.arc(w * 0.26, y0 - 3.6 * s, 2.1 * s, 0.8, 2.7);
-      c.stroke();
       if (snowy) {
-        poly(c, [tip, [l[0] * 0.62, y0 - 4.6 * s], [-w * 0.2, y0 - 3 * s], [w * 0.1, y0 - 4.4 * s], [w * 0.62, y0 - 4.6 * s]], 'rgb(246,249,255)');
-        poly(c, [tip, [w * 0.1, y0 - 4.4 * s], [w * 0.62, y0 - 4.6 * s]], 'rgba(150,175,215,0.45)');
+        poly(c, [tip, [l[0] * 0.62, y0 - 4.6 * s], [-w * 0.2, y0 - 3 * s], [w * 0.1, y0 - 4.4 * s], [w * 0.62, y0 - 4.6 * s]], snow);
+        poly(c, [tip, [w * 0.1, y0 - 4.4 * s], [w * 0.62, y0 - 4.6 * s]], 'rgba(150,175,215,0.35)');
       }
     }
   } else {
-    // broadleaf: matte storybook foliage clusters (shaded underside, sage-olive body, sunlit crown)
+    // broadleaf: a shaded underside and a sunlit crown
     const ty = -22 * s;
-    const back = hue([0.2, 0.4, 0.18]);
-    const mid = hue([0.34, 0.56, 0.24]);
-    const top = hue([0.48, 0.68, 0.28]);
+    const dark = hue([0.27, 0.47, 0.205]);
+    const light = hue([0.41, 0.61, 0.255]);
     const lobes = [
       [-6.5 * s, ty + 4.5 * s, 6.8 * s],
       [6.5 * s, ty + 4.0 * s, 6.8 * s],
@@ -202,27 +186,13 @@ function treeBody(c, kind, tint, size, logs, snowy = false) {
       [5.2 * s, ty - 2.0 * s, 6.4 * s],
       [0, ty - 5.6 * s, 6.8 * s],
     ];
-    // outer ink silhouette first, then flat matte fill + sunlit upper-left patches
-    for (const [cx, cy, r] of lobes) circle(c, cx, cy, r + 1.25, INK);
-    for (let k = 0; k < 3; k++) circle(c, lobes[k][0], lobes[k][1], lobes[k][2], css(back));
-    for (let k = 0; k < 3; k++) circle(c, lobes[k][0], lobes[k][1] - 1.2 * s, lobes[k][2] * 0.92, css(mid));
-    for (let k = 3; k < 6; k++) circle(c, lobes[k][0], lobes[k][1], lobes[k][2], css(mid));
-    for (let k = 3; k < 6; k++) circle(c, lobes[k][0] - 0.8 * s, lobes[k][1] - 1.2 * s, lobes[k][2] * 0.86, css(top));
-    circle(c, -1.8 * s, ty - 6.8 * s, 4.4 * s, css(lighten(top, 0.18)));
-    // delicate hand-drawn inner leaf-cluster ink curls
-    c.strokeStyle = 'rgba(34,22,14,0.45)';
-    c.lineWidth = 0.85;
-    c.lineCap = 'round';
-    for (const [lx, ly, lr, a0, a1] of [
-      [-4.2 * s, ty - 2.2 * s, 3.6 * s, Math.PI * 0.9, Math.PI * 1.8],
-      [3.8 * s, ty - 2.6 * s, 3.4 * s, Math.PI * 1.2, Math.PI * 2.1],
-      [-0.6 * s, ty + 2.4 * s, 4.0 * s, Math.PI * 0.15, Math.PI * 0.85],
-    ]) {
-      c.beginPath(); c.arc(lx, ly, lr, a0, a1); c.stroke();
-    }
+    const rim = edge(dark);
+    for (const [cx, cy, r] of lobes) circle(c, cx, cy, r + 0.8, rim);
+    for (const [cx, cy, r] of lobes) circle(c, cx, cy, r, css(dark));
+    for (let k = 3; k < 6; k++) circle(c, lobes[k][0] - 0.8 * s, lobes[k][1] - 1.2 * s, lobes[k][2] * 0.86, css(light));
     if (snowy) {
       for (const [cx, cy, r] of [[-2.2 * s, ty - 8 * s, 5.2 * s], [4.4 * s, ty - 3.6 * s, 3.6 * s], [-7 * s, ty + 0.4 * s, 3.0 * s]]) {
-        circle(c, cx, cy, r, 'rgb(246,249,255)');
+        circle(c, cx, cy, r, snow);
       }
     }
   }
@@ -237,7 +207,7 @@ export function drawTree(ctx, px, py, logs, cx, cy, time = 0) {
   const lean = gust < 0.02 ? 0 : gust * (0.085 + 0.035 * Math.sin(time * 6 + hash01(cx, cy, 41) * 6.28));
   const img = (island === 'green' || island === 'chain') && ILLUST[kind === 0 ? 'tree_pine' : 'tree_broadleaf'];
   if (img) {
-    const s = 0.7 + 0.18 * l + size * 0.12;
+    const s = (0.7 + 0.18 * l + size * 0.12) * TREE_SIZE;
     const dh = 60 * s;
     const dw = dh * (img.width / img.height);
     softShadow(ctx, bx + 4, by + 1, dw * 0.42, 5.5 * s, 0.24);
@@ -371,24 +341,24 @@ function decorBody(c, kind, v) {
     for (let k = 0; k < 5; k++) {
       const [x, y] = at(k, 30, 13);
       for (const lean of [-3, 0, 3]) {
-        line(c, x, y, x + lean, y - 9, 'rgb(186,156,66)', 0.9);
-        ellipse(c, x + lean, y - 10, 1.1, 2.4, 'rgb(240,208,100)');
+        line(c, x, y, x + lean, y - 9, css(quiet([0.73, 0.61, 0.26], 0.35)), 0.9);
+        ellipse(c, x + lean, y - 10, 1.1, 2.4, css(quiet([0.94, 0.82, 0.39], 0.35)));
       }
     }
   } else if (kind === FLOWERS) {
-    const colors = ['#f06292', '#ffd54f', '#ffffff', '#9575cd'];
-    for (let k = 0; k < 6; k++) {
+    const colors = ['#d9a3b4', '#e3d29a', '#e9e6da', '#b3a6c8'];
+    for (let k = 0; k < 3; k++) {
       const [x, y] = at(k, 26, 12);
-      line(c, x, y, x, y - 4, 'rgb(64,120,44)', 0.9);
-      circle(c, x, y - 5, 2.1, colors[(v + (k % 2)) % 4]);
-      circle(c, x, y - 5, 0.8, '#c77d12');
+      line(c, x, y, x, y - 4, 'rgb(96,132,66)', 0.9);
+      circle(c, x, y - 5, 1.5, colors[(v + (k % 2)) % 4]);
+      circle(c, x, y - 5, 0.6, '#b08a4a');
     }
   } else if (kind === MUSHROOMS) {
     for (let k = 0; k < 3; k++) {
       const [x, y] = at(k, 22, 10);
       const s = 1 - k * 0.18;
       rect(c, x - 1.4 * s, y - 4 * s, 2.8 * s, 4 * s, 'rgb(238,228,206)');
-      ellipse(c, x, y - 4.6 * s, 4.4 * s, 2.6 * s, 'rgb(184,52,40)');
+      ellipse(c, x, y - 4.6 * s, 4.4 * s, 2.6 * s, 'rgb(146,82,62)');
       circle(c, x - 1.5 * s, y - 5.2 * s, 0.7 * s, '#fff');
       circle(c, x + 1.6 * s, y - 4.6 * s, 0.6 * s, '#fff');
     }
@@ -413,20 +383,22 @@ function decorBody(c, kind, v) {
 }
 
 export function drawDecor(ctx, px, py, kind, cx, cy) {
+  if (kind === FLOWERS && hash01(cx, cy, 45) < 0.5) return; // only about half the tufts show
   const v = Math.floor(hash01(cx, cy, 16) * 3);
   stamp(ctx, sprite(`decor${kind}${v}`, 20, 22, 10, (c) => decorBody(c, kind, v)), px, py);
 }
 
-export function stone(c, x, y, r, seed) {
+export function stone(c, x, y, r, seed, k = 0) {
+  const tone = (R, G, B) => css(quiet([R / 255, G / 255, B / 255], k));
   const j = (k) => 1 + (hash01(seed, k, 11) - 0.5) * 0.3;
   const pts = [[-r, 0.1 * r], [-r * 0.72 * j(1), -r * 0.85 * j(2)], [r * 0.1, -r * 1.08 * j(3)],
     [r * 0.82 * j(4), -r * 0.7 * j(5)], [r * 1.02, 0.1 * r], [r * 0.5, r * 0.6], [-r * 0.5, r * 0.55]]
     .map((p) => [p[0] + x, p[1] + y]);
-  polyGrad(c, pts, 'rgb(218,204,170)', 'rgb(148,130,102)');
+  polyGrad(c, pts, tone(218, 204, 170), tone(148, 130, 102));
   // lit top facet and shaded right facet
   poly(c, [pts[1], pts[2], pts[3], [x + r * 0.2, y - r * 0.35], [x - r * 0.5, y - r * 0.3]], 'rgba(255,250,232,0.65)');
   poly(c, [pts[3], pts[4], pts[5], [x + r * 0.15, y + r * 0.1]], 'rgba(78,58,34,0.32)');
-  outline(c, pts, INK, 1.25);
+  outline(c, pts, k ? 'rgba(70,62,48,0.35)' : INK, k ? 1 : 1.25);
 }
 
 function rockBody(c, amount, seed) {
@@ -437,21 +409,21 @@ function rockBody(c, amount, seed) {
     const px = hash01(seed, k, 12) * 30 - 15;
     const py = hash01(seed, k, 13) * 10 - 1;
     ellipse(c, px + 0.4, py + 0.5, 1.3, 0.7, 'rgba(52,38,24,0.35)');
-    ellipse(c, px, py, 1.2, 0.75, 'rgba(214,200,170,0.92)');
+    ellipse(c, px, py, 1.2, 0.75, 'rgba(194,188,156,0.92)');
   }
   const offsets = [[-8, 1], [7, 2], [-1, -6], [3, 5]];
   const order = [2, 0, 1, 3]; // back stones first
   for (const k of order) {
     if (k >= amount) continue;
     const r = 5.5 + hash01(seed, k, 5) * 3.5;
-    stone(c, offsets[k][0], offsets[k][1], r, seed * 7 + k);
+    stone(c, offsets[k][0], offsets[k][1], r, seed * 7 + k, WOOD);
   }
   // small ground-contact grass tufts and pebbles around the base
   for (let k = 0; k < 4; k++) {
     const gx = (hash01(seed, k, 17) - 0.5) * 24;
     const gy = 3 + hash01(seed, k, 18) * 5;
-    line(c, gx, gy, gx - 1.5, gy - 3, 'rgba(74,118,46,0.85)', 0.9);
-    line(c, gx + 0.5, gy, gx + 1.8, gy - 2.6, 'rgba(104,148,62,0.85)', 0.9);
+    line(c, gx, gy, gx - 1.5, gy - 3, 'rgba(96,132,66,0.7)', 0.9);
+    line(c, gx + 0.5, gy, gx + 1.8, gy - 2.6, 'rgba(114,150,76,0.7)', 0.9);
   }
 }
 

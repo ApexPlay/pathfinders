@@ -571,8 +571,15 @@ export class Ground {
     }
   }
 
-  /** An rgb() colour for the mountains, toned for this island. */
-  _rgb(r, g, b) { const T = this.look.tone; return `rgb(${r + T[0]},${g + T[1]},${b + T[2]})`; }
+  /**
+   * An rgb() colour for the mountains, toned for this island. Rock is scenery, so it
+   * is pulled toward grey-green and lifted a little: the ore showings then stand out.
+   */
+  _rgb(r, g, b) {
+    const T = this.look.tone;
+    const q = (v, mean, t) => Math.round((v + (mean - v) * 0.35) * 0.94 + 255 * 0.06) + t;
+    return `rgb(${q(r, 128, T[0])},${q(g, 136, T[1])},${q(b, 112, T[2])})`;
+  }
 
   _edges(px, py) {
     const top = [px, py - TILE_H / 2];
@@ -617,7 +624,7 @@ export class Ground {
   /** How big and where the peak on a mountain tile is. */
   _peak(x, y, map) {
     const w = 0.72 + art.hash01(x, y, 30) * 0.66;
-    let peakH = 16 + art.hash01(x, y, 7) ** 1.4 * 46;
+    let peakH = (16 + art.hash01(x, y, 7) ** 1.4 * 46) * 0.85;
     // stay low in front of ore and rivers, so they aren't hidden
     if (map && [[-1, 0], [0, -1], [-1, -1]].some(([dx, dy]) => map.inBounds(x + dx, y + dy) && (map.deposits[map.idx(x + dx, y + dy)] || map.river[map.idx(x + dx, y + dy)]))) peakH = Math.min(peakH, 24);
     const p = toWorld(x, y);
@@ -646,7 +653,7 @@ export class Ground {
         const o = this._peak(x + dx, y + dy, map);
         const low = (a, b) => [a.apex[0] + (b.apex[0] - a.apex[0]) * 0.18, a.y - a.peakH * 0.66];
         art.poly(c, [[o.x, o.y + 8], low(o, me), [(o.apex[0] + apex[0]) / 2, (o.y + py) / 2 - Math.min(o.peakH, peakH) * 0.4], low(me, o), [px, py + 8]],
-          dx ? this._rgb(142, 126, 106) : this._rgb(112, 98, 84));
+          dx ? this._rgb(137, 121, 102) : this._rgb(117, 103, 89));
       }
     }
     const left = [px - 31 * w, py + 4];
@@ -662,25 +669,24 @@ export class Ground {
     if (side < 0.5) {
       const sx = px + (side < 0.25 ? -15 : 15);
       const top = [sx, py - peakH * 0.72];
-      art.poly(c, [[sx - 19, py], top, [sx, py + 6]], this._rgb(112, 98, 86));
-      art.poly(c, [[sx, py + 6], top, [sx + 19, py]], this._rgb(164, 146, 126));
+      art.poly(c, [[sx - 19, py], top, [sx, py + 6]], this._rgb(121, 106, 93));
+      art.poly(c, [[sx, py + 6], top, [sx + 19, py]], this._rgb(155, 138, 119));
     }
     // shaded left face, lit right face, warm earthy cliff tones
     const tone = Math.round(art.hash01(x, y, 34) * 24 - 12);
-    const T = this.look.tone;
-    const rgb = (r, gg, b) => `rgb(${r + tone + T[0]},${gg + tone + T[1]},${b + Math.round(tone * 0.7) + T[2]})`;
+    const rgb = (r, gg, b) => this._rgb(r + tone, gg + tone, b + Math.round(tone * 0.7));
     const apexL = [apex[0] - 4.5 * w, apex[1] + 2.8];
     const apexR = [apex[0] + 4.5 * w, apex[1] + 2.8];
     const gl = c.createLinearGradient(0, apex[1], 0, py + 14);
-    gl.addColorStop(0, rgb(146, 128, 108));
-    gl.addColorStop(1, rgb(92, 78, 66));
+    gl.addColorStop(0, rgb(156, 138, 116));
+    gl.addColorStop(1, rgb(99, 83, 71));
     art.poly(c, [left, sl, apexL, apex, front], gl);
     const gr = c.createLinearGradient(0, apex[1], 0, py + 14);
-    gr.addColorStop(0, rgb(206, 186, 158));
-    gr.addColorStop(1, rgb(134, 116, 98));
+    gr.addColorStop(0, rgb(196, 176, 150));
+    gr.addColorStop(1, rgb(127, 111, 93));
     art.poly(c, [front, apex, apexR, sr, right], gr);
     // bold rounded storybook INK ridge & cliff cracks
-    c.strokeStyle = 'rgba(34,22,14,0.72)';
+    c.strokeStyle = 'rgba(34,22,14,0.48)';
     c.lineWidth = 1.25;
     c.lineJoin = 'round';
     c.lineCap = 'round';
@@ -695,7 +701,7 @@ export class Ground {
     c.moveTo(sr[0] - 2, sr[1] + 3);
     c.lineTo(px + 11, py + 7);
     c.stroke();
-    c.strokeStyle = 'rgba(255,248,232,0.4)';
+    c.strokeStyle = 'rgba(255,248,232,0.27)';
     c.beginPath();
     c.moveTo(apex[0], apex[1]);
     c.lineTo(apexR[0], apexR[1]);
@@ -717,7 +723,7 @@ export class Ground {
       art.line(c, f[0], f[1], r[0] - 2, r[1], 'rgba(255,244,226,0.32)', 1.6);
     }
     // snow cap with a ragged lower edge
-    if (peakH > this.look.capAt && this.look.cap) {
+    if (peakH > this.look.capAt * 0.85 && this.look.cap) {
       const at = (p, k) => [apex[0] + (p[0] - apex[0]) * k, apex[1] + (p[1] - apex[1]) * k];
       const l = at(sl, 0.52);
       const r = at(sr, 0.52);
@@ -728,7 +734,7 @@ export class Ground {
       art.poly(c, [apex, f, [(r[0] + f[0]) / 2 + 2, (r[1] + f[1]) / 2 + 3], r], 'rgba(150,170,205,0.35)');
     }
     // a volcano's tall peaks glow: lava at the crater and streaking down the face
-    if (this.look.lava && peakH > this.look.capAt) {
+    if (this.look.lava && peakH > this.look.capAt * 0.85) {
       const at = (p, k) => [apex[0] + (p[0] - apex[0]) * k, apex[1] + (p[1] - apex[1]) * k];
       const f = at(front, 0.34);
       const l = at(sl, 0.3);
