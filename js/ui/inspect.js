@@ -86,8 +86,14 @@ export class Inspect {
       }
     }
     if (!info) return;
-    const left = Math.max(6, Math.min(innerWidth - this.w - 6, this.x + 16));
+    let left = Math.max(6, Math.min(innerWidth - this.w - 6, this.x + 16));
     const top = this.y + 20 + this.h > innerHeight - 6 ? this.y - this.h - 12 : this.y + 20;
+    // never over the building card and its buttons: go left of the pointer, or say nothing
+    const card = document.getElementById('card');
+    const r = card && !card.hidden ? card.getBoundingClientRect() : null;
+    const covers = (l) => r && r.width > 0 && l < r.right && l + this.w > r.left && top < r.bottom && top + this.h > r.top;
+    if (covers(left)) left = Math.max(6, this.x - this.w - 16);
+    this.el.style.visibility = covers(left) ? 'hidden' : '';
     this.el.style.transform = `translate(${Math.round(left)}px, ${Math.round(top)}px)`;
   }
 }

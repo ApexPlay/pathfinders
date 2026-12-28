@@ -979,13 +979,13 @@ export class View3D {
         }
       } else if (this.onHover) {
         const c = this._pickCell(e.clientX, e.clientY);
-        this.onHover(c ? c.x : -1, c ? c.y : -1);
+        this.onHover(c);
       }
     });
     this.canvas.addEventListener('pointerup', (e) => {
       if (drag && !drag.moved && this.onTap) {
         const c = this._pickCell(e.clientX, e.clientY);
-        if (c) this.onTap(c.x, c.y);
+        if (c) this.onTap(c);
       }
       drag = null;
     });
