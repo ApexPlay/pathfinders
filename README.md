@@ -246,6 +246,7 @@ js/
     save.js             save = seed + the player's commands
   view/                 the view: cached ground chunks plus sprites
     renderer.js         ground (cached), then everything else, sorted by depth
+    idle.js             stands idle carriers in an arc before their headquarters
     paths.js            draws the worn dirt trails
     art.js              every picture in the game, drawn in code
     camera.js           pan, zoom, tap (touch, mouse and trackpad)
