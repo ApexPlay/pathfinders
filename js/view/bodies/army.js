@@ -232,8 +232,9 @@ function headquarters(c, st) {
   for (const x of [-(st.hw - wing * 0.72), st.hw - wing * 0.72]) {
     const k = diamond(wing * 0.72, x, 0);
     const f = walls(c, k, wh, st.wall, st.tex);
-    windowQ(c, f.L, f.B, 0.3, 0.7, wh * 0.3, wh * 0.68);
-    windowQ(c, f.B, f.R, 0.3, 0.7, wh * 0.3, wh * 0.68);
+    // only the outward face: the hall covers the inner one, whose night glow would sit on bare timber
+    const [p0, p1] = x < 0 ? [f.L, f.B] : [f.B, f.R];
+    windowQ(c, p0, p1, 0.3, 0.7, wh * 0.3, wh * 0.68);
     gable(c, k, BASE - wh, wr, st.roofCol, st.wall);
   }
   // the hall

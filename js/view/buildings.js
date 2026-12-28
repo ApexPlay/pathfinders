@@ -8,7 +8,7 @@ import { stateOf } from './bstate.js';
 import { clock } from './badges.js';
 import { nightAt } from './daylight.js';
 import { gustAt } from './wind.js';
-import { diamond } from './iso.js';
+import { diamond, toView } from './iso.js';
 import { sprite, stamp } from './sprites.js';
 import { line, poly, outline, polyGrad, circle, rect, ellipse, darken, css, lighten, INK, lerpPt, softShadow, up, ILLUST, party, viewer, townFlag, FLAG_COLORS, SHADE, hash01 } from './shapes.js';
 import { anchorsOf, styleOf, LIFT } from './styles.js';
@@ -424,7 +424,24 @@ function drawPiles(ctx, x, y, b) {
   }
 }
 
-export function drawBuilding(ctx, x, y, b, t, selected) {
+/** Whether the water mill's wheel hangs on the left: the side of the screen its river is on in this view. */
+function wheelLeft(b, map) {
+  if (!map) return b.wheelSide === -1;
+  const [ox, oy] = toView(b.x, b.y);
+  let side = 0;
+  for (let dy = -1; dy <= 2; dy++) {
+    for (let dx = -1; dx <= 2; dx++) {
+      if (!map.inBounds(b.x + dx, b.y + dy)) continue;
+      const i = map.idx(b.x + dx, b.y + dy);
+      if (!map.river[i] || map.ford[i]) continue;
+      const [rx, ry] = toView(b.x + dx, b.y + dy);
+      side += (rx - ox) - (ry - oy);
+    }
+  }
+  return side < 0;
+}
+
+export function drawBuilding(ctx, x, y, b, t, selected, map) {
   const st = styleOf(b.typeId);
   const hw = st.hw;
   const hh = hw / 2;
@@ -440,11 +457,11 @@ export function drawBuilding(ctx, x, y, b, t, selected) {
   if (!hasIllust) stamp(ctx, buildingSprite(b.typeId, true, dark), x, y);
   const a = anchorsOf(b.typeId);
   const gust = gustAt(t, x);
-  if (b.level > 0) drawUpgrade(ctx, x, y, st, b.level, t);
+  const banner = (b.player === viewer && townFlag?.rgb) || FLAG_COLORS[b.player];
+  if (b.level > 0) drawUpgrade(ctx, x, y, b.typeId, st, b.level, t, banner);
   if (!hasIllust) {
     drawLights(ctx, x, y, b.typeId, st, look === 'working' ? 0.85 + Math.sin(t * 2.4 + b.id) * 0.15 : night);
-    const mirror = b.typeId === 'water_mill' && b.wheelSide === -1;
-    const banner = (b.player === viewer && townFlag?.rgb) || FLAG_COLORS[b.player];
+    const mirror = b.typeId === 'water_mill' && wheelLeft(b, map);
     // a house smokes of an evening only
     const still = dark || (b.typeId === 'house' && night <= 0);
     drawMoving(ctx, x, y, b.typeId, st, t, still, b.id, gust, mirror, banner);
@@ -487,26 +504,64 @@ export function drawBuilding(ctx, x, y, b, t, selected) {
   if (!b.isStorage) drawPiles(ctx, x + Math.max(hw * 0.55 + 4, 24), y + hh + 2, b);
 }
 
+/** The front corners [left, front, right] of walls on an iso rectangle (as `corners` in bodies/army.js). */
+const front = (cx, cy, p, q) => [[cx - p - q, cy + (q - p) / 2 - LIFT], [cx + p - q, cy + (p + q) / 2 - LIFT], [cx + p + q, cy + (p - q) / 2 - LIFT]];
+/** The same for the open-fronted sheds of bodies/work.js: the front corner, then each wall's width. */
+const shed = (bx, by, a, b) => [[bx - a, by - a / 2], [bx, by], [bx + b, by - b / 2]];
+
+/**
+ * Where each plain-walled body's two front walls stand, as [corners, wall height], matching
+ * the shapes in bodies/. The rest (open yards, mines, porches in front) get no gold band.
+ */
+const BANDS = {
+  water_mill: ({ hw, h }) => [front(-3, 0, hw * 0.43, hw * 0.43), h],
+  cheesery: ({ hw, h }) => [front(0, 0, hw * 0.49, hw * 0.49), h],
+  // wood.js draws this one's left corner level with its centre
+  storage: ({ hw, h }) => {
+    const [, b, r] = front(-hw * 0.18, -hw * 0.04, hw * 0.68, hw * 0.4);
+    return [[[-hw * 1.26, -hw * 0.04 - LIFT], b, r], h];
+  },
+  forester: ({ hw, h }) => [front(hw * 0.14, -hw * 0.08, hw * 0.34, hw * 0.34), h],
+  explorer_post: ({ hw, h }) => [front(-2, -2, hw * 0.34, hw * 0.34), h],
+  guard_tower: ({ hw, h }) => [front(0, 0, hw * 0.43, hw * 0.43), h - 8],
+  barracks: ({ hw, h }) => [front(-2, -4, hw * 0.3, hw * 0.66), h],
+  workshop: () => [shed(6, 14, 34, 28), 22],
+  horse_stable: () => [shed(-12, 13, 22, 40), 21],
+  camel_stable: () => [shed(-10, 13, 22, 40), 28],
+};
+
 /** What an upgrade adds: a gold band round the walls, then a gold-capped banner pole for level 2. */
-function drawUpgrade(ctx, x, y, st, level, t) {
+function drawUpgrade(ctx, x, y, typeId, st, level, t, color) {
   const hw = st.hw;
   const hh = hw / 2;
   const gold = css([0.94, 0.78, 0.28]);
   const dark = css([0.58, 0.4, 0.1]);
-  const top = st.h * 0.84;
-  for (const [p0, p1] of [[[x - hw, y - LIFT], [x, y - LIFT + hh]], [[x, y - LIFT + hh], [x + hw, y - LIFT]]]) {
-    line(ctx, p0[0], p0[1] - top, p1[0], p1[1] - top, gold, level > 1 ? 3 : 2.2);
-    line(ctx, p0[0], p0[1] - top + 2, p1[0], p1[1] - top + 2, dark, 1);
-    if (st.roof > 0) line(ctx, p0[0], p0[1] - st.h, p1[0], p1[1] - st.h, gold, level > 1 ? 2 : 1.3);
+  // the front corner the level marks sit on: the walls' own, or the ground's
+  let cx = x;
+  let cy = y + hh - 2;
+  let tall = 14;
+  if (BANDS[typeId]) {
+    const [pts, h] = BANDS[typeId](st);
+    const [l, b, r] = pts.map(([px, py]) => [x + px, y + py]);
+    const top = h * 0.82;
+    for (const [p0, p1] of [[l, b], [b, r]]) {
+      line(ctx, p0[0], p0[1] - top, p1[0], p1[1] - top, gold, level > 1 ? 3 : 2.2);
+      line(ctx, p0[0], p0[1] - top + 2, p1[0], p1[1] - top + 2, dark, 1);
+    }
+    [cx, cy] = b;
+    tall = h;
   }
   // gilded corner quoins at the front edge
   for (let q = 0; q < level; q++) {
-    const qy = y + hh - LIFT - 4 - q * 5;
-    rect(ctx, x - 2, qy - 2, 4, 3, gold);
+    const qy = cy - 4 - q * 5;
+    rect(ctx, cx - 2, qy - 2, 4, 3, gold);
   }
   // a pip of gold for each level, on the front corner
-  for (let k = 0; k < level; k++) poly(ctx, [[x - 5 + k * 10 - 3, y + hh - LIFT - top * 0.45 + 1.5], [x - 5 + k * 10, y + hh - LIFT - top * 0.45 - 3],
-    [x - 5 + k * 10 + 3, y + hh - LIFT - top * 0.45 + 1.5], [x - 5 + k * 10, y + hh - LIFT - top * 0.45 + 6]], gold);
+  for (let k = 0; k < level; k++) {
+    const qx = cx - 5 + k * 10;
+    const qy = cy - tall * 0.45;
+    poly(ctx, [[qx - 3, qy + 1.5], [qx, qy - 3], [qx + 3, qy + 1.5], [qx, qy + 6]], gold);
+  }
   if (level > 1) {
     const px = x + hw * 0.62;
     const py = y + hh * 0.55;
@@ -514,7 +569,7 @@ function drawUpgrade(ctx, x, y, st, level, t) {
     circle(ctx, px, py - st.h - st.roof * 0.9, 2.8, gold);
     const fy = py - st.h - st.roof * 0.9 + 3;
     const wave = Math.sin(t * 4) * 1.3;
-    poly(ctx, [[px + 1, fy], [px + 14, fy + 3 + wave], [px + 1, fy + 7.5]], css([0.82, 0.2, 0.18]));
+    poly(ctx, [[px + 1, fy], [px + 14, fy + 3 + wave], [px + 1, fy + 7.5]], css(color));
     line(ctx, px + 1, fy, px + 14, fy + 3 + wave, gold, 0.9);
   }
 }
