@@ -12,6 +12,8 @@
 //                    sparks and glow of these types itself.
 // ANCHORS[id]        where each live part sits, from the ground point.
 
+import { lit } from './lights.js';
+
 const INK = 'rgba(34,22,14,0.9)';
 const SHADE = [0.08, 0.05, 0.1];
 const TAU = Math.PI * 2;
@@ -146,6 +148,8 @@ function door(c, p0, p1, u0, u1, h) {
 }
 function windowAt(c, p0, p1, u0, u1, v0, v1) {
   shape(c, quad(p0, p1, u0, u1, v0, v1), 'rgb(252,222,128)', 1.2);
+  const [mx, my] = on(p0, p1, (u0 + u1) / 2, (v0 + v1) / 2);
+  lit(mx, my);
 }
 /** A pitched roof on a box, ridge running along the right face. */
 function gable(c, { L, B, R, T }, h, rise, roof, wall) {
@@ -568,7 +572,7 @@ export const STYLE_FIX = {
   weaponsmith: { hw: 23, h: 21, roof: 14 },
   workshop: { hw: 29, h: 14, roof: 13 },
   horse_stable: { hw: 29, h: 13, roof: 13 },
-  camel_stable: { hw: 31, h: 18, roof: 5 },
+  camel_stable: { hw: 29, h: 18, roof: 5 },
   carriage_works: { hw: 29, h: 17, roof: 11 },
   shipyard: { hw: 29, h: 14, roof: 10 },
 };

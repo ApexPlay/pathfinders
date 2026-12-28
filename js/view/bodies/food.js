@@ -15,6 +15,8 @@
 //    door is then still at lower right and the wheel sits on the left.
 //  No painted goods: piles seen outside are real stock, drawn by the caller.
 
+import { lit } from './lights.js';
+
 const TAU = Math.PI * 2;
 const LIFT = 3;
 const INK = 'rgba(34,22,14,0.9)';
@@ -154,6 +156,7 @@ function windowOn(c, p0, p1, u0, u1, v0, v1) {
   const a = lerp(p0, p1, u0), b = lerp(p0, p1, u1);
   shape(c, [up(a, v0), up(b, v0), up(b, v1), up(a, v1)], 'rgb(250,206,110)', 1.2);
   const m = lerp(a, b, 0.5);
+  lit(m[0], m[1] - (v0 + v1) / 2);
   line(c, m[0], m[1] - v0, m[0], m[1] - v1, INK, 0.7);
 }
 

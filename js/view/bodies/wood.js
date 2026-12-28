@@ -14,8 +14,10 @@
 // Nothing is imported from art.js, so art.js can import this file without a cycle;
 // the small drawing helpers below are copies of its.
 
+import { lit } from './lights.js';
+
 export const STYLE_FIX = {
-  storage: { hw: 30, h: 15, roof: 13 },
+  storage: { hw: 29, h: 15, roof: 13 },
   house: { hw: 19, h: 13, roof: 21 },
   woodcutter: { hw: 24, h: 16, roof: 8 },
   forester: { hw: 23, h: 14, roof: 14 },
@@ -169,6 +171,7 @@ function windowAt(c, p0, p1, u, v, wide = 8, tall = 9) {
   const a = up(lerp(p0, p1, u - d), v), b = up(lerp(p0, p1, u + d), v);
   shape(c, [a, b, up(b, tall), up(a, tall)], 'rgb(250,206,108)', 1.3);
   const m = lerp(a, b, 0.5);
+  lit(m[0], m[1] - tall / 2);
   line(c, m, up(m, tall), 'rgba(60,35,15,0.75)', 0.9);
   line(c, up(a, tall / 2), up(b, tall / 2), 'rgba(60,35,15,0.75)', 0.9);
   return [a, b];
