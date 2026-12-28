@@ -20,6 +20,7 @@ import { SAPLING_TICKS } from '../sim/world.js';
 import { sprite, stamp, setFar } from './sprites.js';
 import { petOf, petAt } from './looks.js';
 import { drawDaylight } from './daylight.js';
+import { IdleCrowd } from './idle.js';
 import { Weather } from './weather.js';
 
 const BORDER_C = [0.86, 0.18, 0.14];
@@ -71,12 +72,12 @@ export class Renderer {
     this.paths = new Paths();
     this.fog = new FogLayer();
     this.territoryVersion = -1;
-    this.tintPath = null;
-    this.borderPath = null;
+    this.sides = null; // built by _buildTerritory
     this.posts = [];
     this.slow = 0;
     this.lastTime = 0;
     this.weather = new Weather();
+    this.idle = new IdleCrowd();
     this.weatherTime = 0;
     this.puffs = [];
     this.arrows = [];
@@ -85,6 +86,7 @@ export class Renderer {
 
   setWorld(world) {
     this.world = world;
+    this.idle.reset();
     this._lay();
     this.puffs = [];
     this.arrows = [];
@@ -157,8 +159,9 @@ export class Renderer {
     this.ground.still = far;
     this.ground.scale = s > 1.3 ? 2 : 1; // sharp chunks only when zoomed in enough to need them
     this.ground.draw(ctx, view, time);
+    this._drawYards(ctx, view);
     this.paths.draw(ctx);
-    this._drawTerritory(ctx, view);
+    this._drawTerritory(ctx, view, far);
     const map = world.map;
     const W = map.width;
     this._drawFields(ctx, view, time);
@@ -240,6 +243,7 @@ export class Renderer {
       cellIndex.set(st.id, cellCount.get(c) || 0);
       cellCount.set(c, (cellCount.get(c) || 0) + 1);
     }
+    this.idle.begin(world, time, alpha);
     for (const st of world.settlers) {
       if (st.state === S.INSIDE || st.retired) continue;
       const [vx, vy] = st.visual(alpha, W);
@@ -260,12 +264,17 @@ export class Renderer {
           oy = Math.sin(angle) * radius * 0.52;
         }
       }
-      const px = p.x + ox;
-      const py = p.y + oy;
+      let px = p.x + ox;
+      let py = p.y + oy;
+      const at = this.idle.place(st, px, py, far); // carriers waiting at a headquarters
+      if (at) ({ x: px, y: py } = at);
       if (px < view.x0 || px > view.x1 || py < view.y0 || py > view.y1) continue;
-      items.push([depth(vx, vy) + (working ? 1.3 : 0.3 + oy * 0.01), SETTLER, st, px, py]);
+      // one moved off its cell is sorted by where it is drawn: y / 16 is its depth
+      const back = at ? py / (TILE_H / 2) + 0.3 : depth(vx, vy) + (working ? 1.3 : 0.3 + oy * 0.01);
+      items.push([back, SETTLER, at ? at.st : st, px, py, st]);
       if (working) chips.push([px + 12, py - 3, st]);
     }
+    this.idle.end();
     const LEFT_WORK = new Set(['olive_grove', 'explorer_post', 'workshop', 'dairy', 'smelter', 'toolsmith', 'weaponsmith']);
     for (const b of world.buildings) {
       if (!b.constructed || b.razed || b.demolished || b.def.kind !== 'convert' || b.def.deposit || !b.workerInside || b.workTimer <= 0 || b.workerId < 0) continue;
@@ -354,7 +363,7 @@ export class Renderer {
         default:
           // people are drawn a size up, so they can be seen at a glance
           if (it[2].boat) art.drawBoat(ctx, it[3], it[4] + 2, time, { sail: false }); // an archer sailing: the boat is under them
-          this.settlerSpots.push([it[2], it[3], it[4]]);
+          this.settlerSpots.push([it[5] || it[2], it[3], it[4]]); // the settler itself, not a stand-in
           drawnSettlers.push(it);
           ctx.save();
           ctx.translate(it[3], it[4]);
@@ -463,32 +472,47 @@ export class Renderer {
     }
   }
 
-  /** The glow and red border posts of the land the player owns. Rebuilt only when it changes. */
+  /** The worn yard under each headquarters: one stamped picture, over the ground and under the trails. */
+  _drawYards(ctx, view) {
+    const { map, hqIds, buildings } = this.world;
+    for (const id of hqIds) {
+      const b = buildings[id];
+      if (!b || b.razed || b.demolished) continue;
+      const p = toWorld(b.x, b.y);
+      if (p.x < view.x0 - 20 || p.x > view.x1 + 20 || p.y < view.y0 - 20 || p.y > view.y1 + 20) continue;
+      let open = true; // by water or rock the yard is drawn smaller, so it does not cover them
+      for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) if (!map.isGrass(b.x + dx, b.y + dy)) open = false;
+      const k = open ? 1 : 0.65;
+      const yard = sprite(open ? 'yard' : 'yard-small', 100 * k, 58 * k, 58 * k, (c) => { c.scale(k, k); art.drawYard(c); });
+      stamp(ctx, yard, p.x, p.y + 10);
+    }
+  }
+
+  /** The glow and border posts of the land each side owns. Rebuilt only when it changes. */
   _buildTerritory() {
     const terr = this.world.territory;
     const map = this.world.map;
-    const tint = new Path2D();
-    const border = new Path2D();
-    const enemyBorder = new Path2D();
-    const enemyTint = new Path2D();
-    const allyBorder = new Path2D();
-    const allyTint = new Path2D();
+    const side = () => ({ tint: new Path2D(), border: new Path2D(), rough: new Path2D(), corners: new Map() });
+    const sides = [side(), side(), side()]; // the player, the enemy, the ally
     const posts = [];
     // walked in the turned map's own cells, so each edge faces the way it is drawn
     const { w: VW, h: VH } = viewSize();
     const ownerAt = (rx, ry) => { const [x, y] = fromView(rx, ry); return terr.ownerAt(x, y); };
+    const grassAt = (rx, ry) => map.isGrass(...fromView(rx, ry));
     for (let y = 0; y < VH; y++) {
       for (let x = 0; x < VW; x++) {
         const who = ownerAt(x, y);
         if (who === 0) continue;
+        const own = sides[who === 1 ? 0 : who === 3 ? 2 : 1];
         const p = rawToWorld(x, y);
-        const top = [p.x, p.y - TILE_H / 2];
-        const right = [p.x + TILE_W / 2, p.y];
-        const bottom = [p.x, p.y + TILE_H / 2];
-        const left = [p.x - TILE_W / 2, p.y];
-        const [gx, gy] = fromView(x, y);
-        if (map.isGrass(gx, gy)) {
-          const t = who === 1 ? tint : who === 3 ? allyTint : enemyTint;
+        // each corner with its number in the lattice of cell corners
+        const top = [p.x, p.y - TILE_H / 2, y * (VW + 1) + x];
+        const right = [p.x + TILE_W / 2, p.y, y * (VW + 1) + x + 1];
+        const bottom = [p.x, p.y + TILE_H / 2, (y + 1) * (VW + 1) + x + 1];
+        const left = [p.x - TILE_W / 2, p.y, (y + 1) * (VW + 1) + x];
+        const grass = grassAt(x, y);
+        if (grass) {
+          const t = own.tint;
           t.moveTo(top[0], top[1]);
           t.lineTo(right[0], right[1]);
           t.lineTo(bottom[0], bottom[1]);
@@ -498,46 +522,63 @@ export class Renderer {
         const edges = [[-1, 0, left, top], [0, -1, top, right], [1, 0, right, bottom], [0, 1, bottom, left]];
         for (const [dx, dy, a, b] of edges) {
           if (ownerAt(x + dx, y + dy) === who) continue;
-          const path = who === 1 ? border : who === 3 ? allyBorder : enemyBorder;
-          path.moveTo(a[0], a[1]);
-          path.lineTo(b[0], b[1]);
-          if ((x + y) % 2 === 0) posts.push([(a[0] + b[0]) / 2, (a[1] + b[1]) / 2 + 1, who]); // every other edge
+          const edge = { x: (a[0] + b[0]) / 2, y: (a[1] + b[1]) / 2, rough: !grass || !grassAt(x + dx, y + dy) };
+          for (const v of [a, b]) {
+            let corner = own.corners.get(v[2]);
+            if (!corner) own.corners.set(v[2], corner = { x: v[0], y: v[1], edges: [] });
+            corner.edges.push(edge);
+          }
+          if ((x + y) % 2 === 0) posts.push([edge.x, edge.y + 1, who]); // every other edge
         }
       }
     }
+    for (const own of sides) {
+      for (const { x, y, edges } of own.corners.values()) {
+        // where the line just passes through, round the corner off from one edge's middle to the next
+        for (let i = 0; i < edges.length; i += 2) {
+          const [a, b] = [edges[i], edges[i + 1]];
+          const path = a.rough || b?.rough ? own.rough : own.border;
+          path.moveTo(a.x, a.y);
+          if (edges.length === 2) path.quadraticCurveTo(x, y, b.x, b.y);
+          else {
+            path.lineTo(x, y);
+            if (b) path.lineTo(b.x, b.y);
+          }
+        }
+      }
+      own.corners = null;
+    }
     posts.sort((a, b) => a[1] - b[1]);
-    this.tintPath = tint;
-    this.enemyTintPath = enemyTint;
-    this.enemyBorderPath = enemyBorder;
-    this.allyTintPath = allyTint;
-    this.allyBorderPath = allyBorder;
-    this.borderPath = border;
+    this.sides = sides;
     this.posts = posts;
     this.territoryVersion = terr.version;
   }
 
-  _drawTerritory(ctx, view) {
+  _drawTerritory(ctx, view, far) {
     if (this.territoryVersion !== this.world.territory.version) this._buildTerritory();
     // each side's land: a faint wash, and a ribbon along the border
     ctx.lineCap = 'round';
     ctx.lineJoin = 'round';
-    for (const [wash, tint, border, color] of [
-      ['rgba(255,244,200,0.07)', this.tintPath, this.borderPath, BORDER_C],
-      ['rgba(120,150,255,0.10)', this.enemyTintPath, this.enemyBorderPath, ENEMY_BORDER_C],
-      ['rgba(120,230,130,0.09)', this.allyTintPath, this.allyBorderPath, ALLY_BORDER_C],
-    ]) {
+    [
+      ['rgba(255,244,200,0.07)', BORDER_C],
+      ['rgba(120,150,255,0.10)', ENEMY_BORDER_C],
+      ['rgba(120,230,130,0.09)', ALLY_BORDER_C],
+    ].forEach(([wash, color], i) => {
+      const { tint, border, rough } = this.sides[i];
       ctx.fillStyle = wash;
       ctx.fill(tint);
-      ctx.strokeStyle = art.css(color, 0.22);
-      ctx.lineWidth = 8;
+      ctx.strokeStyle = art.css(color, 0.12);
+      ctx.lineWidth = 7;
       ctx.stroke(border);
-      ctx.strokeStyle = 'rgba(18,22,18,0.5)'; // a dark edge, so a green border still shows on green grass
-      ctx.lineWidth = 4.6;
+      ctx.strokeStyle = 'rgba(18,22,18,0.28)'; // a dark edge, so a green border still shows on green grass
+      ctx.lineWidth = 4;
       ctx.stroke(border);
-      ctx.strokeStyle = art.css(color, 0.95);
-      ctx.lineWidth = 2.4;
+      ctx.lineWidth = 2.2;
+      ctx.strokeStyle = art.css(color, far ? 0.8 : 0.62);
       ctx.stroke(border);
-    }
+      ctx.strokeStyle = art.css(color, 0.35); // fainter over mountain and water
+      ctx.stroke(rough);
+    });
     const spr = sprite('post', 10, 14, 5, postBody);
     const sprE = sprite('post2', 10, 14, 5, (c) => postBody(c, ENEMY_BORDER_C));
     const sprA = sprite('post3', 10, 14, 5, (c) => postBody(c, ALLY_BORDER_C));
