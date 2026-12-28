@@ -199,6 +199,7 @@ export class Card {
     this.shown = on;
     this.root.hidden = !on;
     this.doc.body.classList.toggle('card-open', on);
+    if (on) this.hud.guide?.cardOpened();
   }
 
   /** Something that covers the map is up. The selection is kept. */
