@@ -1,17 +1,23 @@
 // The land each side owns: a faint wash, a ribbon along the border, and boundary posts.
 import * as art from './art.js';
+import { FLAG_COLORS, viewer } from './shapes.js';
 import { sprite, stamp } from './sprites.js';
 import { rawToWorld, fromView, viewSize, TILE_W, TILE_H } from './iso.js';
-
-const BORDER_C = [0.86, 0.18, 0.14];
-const ENEMY_BORDER_C = [0.24, 0.36, 0.9];
-const ALLY_BORDER_C = [0.36, 0.92, 0.4]; // player 3, an ally in a game against the computer
 
 const FADE = 0.25; // seconds for the borders to come forward, or go back
 const mix = (a, b, k) => a + (b - a) * k;
 
+/** How the land of player `who` is drawn: in their flag's colour, quieter for your own side. */
+export function borderStyle(world, who, me = viewer) {
+  const color = FLAG_COLORS[who];
+  if (who === me) return { color, wash: 'rgba(255,244,200,0.07)', calm: 0.22 };
+  const ally = world.teamOf(who) === world.teamOf(me);
+  const pale = color.map((v) => mix(v, 1, 0.4));
+  return { color, wash: art.css(pale, ally ? 0.09 : 0.1), calm: ally ? 0.22 : 0.32 };
+}
+
 /** A carved boundary stone with a band of the owner's colour. */
-function postBody(c, color = BORDER_C) {
+function postBody(c, color) {
   art.softShadow(c, 1.5, 0.5, 6, 2.4, 0.35);
   art.poly(c, [[-3.4, 0], [-3, -7.6], [0, -9.8], [0, 1.4]], 'rgb(132,126,116)');
   art.poly(c, [[0, 1.4], [0, -9.8], [3, -7.6], [3.4, 0]], 'rgb(188,180,166)');
@@ -21,7 +27,7 @@ function postBody(c, color = BORDER_C) {
 
 export class Border {
   constructor() {
-    this.sides = null; // built by _build
+    this.sides = []; // built by _build, indexed by owner
     this.posts = [];
     this.version = -1;
     this.k = 0; // how far the borders are brought forward
@@ -37,7 +43,7 @@ export class Border {
     const terr = world.territory;
     const map = world.map;
     const side = () => ({ tint: new Path2D(), border: new Path2D(), rough: new Path2D(), corners: new Map() });
-    const sides = [side(), side(), side()]; // the player, the enemy, the ally
+    const sides = []; // one for each owner that has land
     const posts = [];
     // walked in the turned map's own cells, so each edge faces the way it is drawn
     const { w: VW, h: VH } = viewSize();
@@ -47,7 +53,7 @@ export class Border {
       for (let x = 0; x < VW; x++) {
         const who = ownerAt(x, y);
         if (who === 0) continue;
-        const own = sides[who === 1 ? 0 : who === 3 ? 2 : 1];
+        const own = sides[who] ||= side();
         const p = rawToWorld(x, y);
         // each corner with its number in the lattice of cell corners
         const top = [p.x, p.y - TILE_H / 2, y * (VW + 1) + x];
@@ -76,7 +82,7 @@ export class Border {
         }
       }
     }
-    for (const own of sides) {
+    for (const own of Object.values(sides)) {
       for (const { x, y, edges } of own.corners.values()) {
         // where the line just passes through, round the corner off from one edge's middle to the next
         for (let i = 0; i < edges.length; i += 2) {
@@ -113,12 +119,8 @@ export class Border {
     // each side's land: a faint wash, and a ribbon along the border
     ctx.lineCap = 'round';
     ctx.lineJoin = 'round';
-    [
-      ['rgba(255,244,200,0.07)', BORDER_C, 0.22],
-      ['rgba(120,150,255,0.10)', ENEMY_BORDER_C, 0.32],
-      ['rgba(120,230,130,0.09)', ALLY_BORDER_C, 0.32],
-    ].forEach(([wash, color, calm], i) => {
-      const { tint, border, rough } = this.sides[i];
+    this.sides.forEach(({ tint, border, rough }, who) => {
+      const { wash, color, calm } = borderStyle(world, who);
       ctx.fillStyle = wash;
       ctx.fill(tint);
       if (k > 0) {
@@ -135,9 +137,8 @@ export class Border {
       ctx.strokeStyle = art.css(color, mix(calm * 0.55, 0.35, k)); // fainter over mountain and water
       ctx.stroke(rough);
     });
-    const spr = sprite('post', 10, 14, 5, postBody);
-    const sprE = sprite('post2', 10, 14, 5, (c) => postBody(c, ENEMY_BORDER_C));
-    const sprA = sprite('post3', 10, 14, 5, (c) => postBody(c, ALLY_BORDER_C));
+    const spr = [];
+    this.sides.forEach((_, who) => { spr[who] = sprite(`post-${who}`, 10, 14, 5, (c) => postBody(c, FLAG_COLORS[who])); });
     // in play every second post stands faintly; while placing, all of them in full
     for (let i = 0; i < this.posts.length; i++) {
       const [x, y, who] = this.posts[i];
@@ -145,7 +146,7 @@ export class Border {
       const a = mix(i % 2 ? 0 : 0.35, 1, k);
       if (a <= 0) continue;
       ctx.globalAlpha = a;
-      stamp(ctx, who === 1 ? spr : who === 3 ? sprA : sprE, x, y);
+      stamp(ctx, spr[who], x, y);
     }
     ctx.globalAlpha = 1;
   }
