@@ -145,9 +145,26 @@ maps, text and interface. Never use or trace assets from the original games.
 - Pause, and speeds of 1x, 2x and 4x.
 - **Build tabs:** one group of buildings shows at a time. A greyed button means
   you don't have the materials in store yet; you can still place it.
-- **Goods:** the button at the top lists what is in store, what your building
-  sites still need, and how each kind of building is doing. Tap one to go there.
-- **Alerts:** tap one that ends in an arrow to go to the place it is about.
+- **Top bar:** your settlers and how many carriers are free, any goods running
+  short (red edge), and up to 5 watched goods (planks, stone and bread to begin
+  with). **All goods** lists what is in store, what your building sites still
+  need and how each kind of building is doing; its eye buttons choose the
+  watched goods, which this browser remembers.
+- **Alerts:** tap one that points to a place to go there. Stuck buildings are
+  grouped by what they need ("3 need logs"), and the waiting count button (or N)
+  steps through them.
+- **Guide:** a ring shows the next thing to tap for the current goal, and the
+  goal chip shows its picture and how far along you are.
+- **Building card:** tap a building, or its roof, to see what it is doing, what it
+  needs and makes, and its buttons (Pause, Upgrade, Demolish and so on); **more**
+  adds its other recipes. It sits beside the building, or along the bottom on a
+  narrow screen or in 3D. Close it with x, a tap on empty ground, or Esc.
+- **Reading the town:** every job has its own building shape, and settlers have
+  their own hats, tools and colours. Windows are lit only while a building is
+  working, one at a standstill looks darker and after a while shows what it is
+  waiting for, and finished goods pile up outside. Idle carriers sit, chat,
+  sweep or stretch, busy doors wear the ground around them, and the border
+  brightens while you are placing a building.
 - **Autosave:** close the tab and the town is still there next time, on the
   same device and browser.
 
@@ -226,7 +243,7 @@ that blocks unusual ports (some offices do) can block them.
 ## Project layout
 
 ```
-index.html, css/        the page and HUD styling
+index.html, css/        the page, HUD and building card styling
 js/
   data.js               buildings and goods: costs, timings, workers
   main.js               connects everything, runs the game loop, autosaves
@@ -248,14 +265,23 @@ js/
     renderer.js         ground (cached), then everything else, sorted by depth
     idle.js             stands idle carriers in an arc before their headquarters
     paths.js            draws the worn dirt trails
-    art.js              every picture in the game, drawn in code
+    art.js              goods, farm animals, fields and water, drawn in code
+    buildings.js        building bodies, moving parts and sites
+    bodies/             the silhouettes of each group of buildings
+    styles.js, shapes.js  building sizes and colours; shared drawing helpers
+    people.js, nature.js  settlers; trees, rocks, wild plants and animals
+    bstate.js, badges.js  what a building is doing, and the badge over a waiting one
+    pick.js             which building a tap on a roof means
+    border.js, yards.js the edge of each land; trodden earth by busy doors
     camera.js           pan, zoom, tap (touch, mouse and trackpad)
     turned.js           a quarter-turned copy of what the ground and trails read
     iso.js              grid <-> isometric screen math
   net/link.js           the connection between two players, through a public relay
   net/mqtt.js           the little of MQTT the relay needs
   net/match.js          keeps two games in step: only orders are sent
-  ui/hud.js             top bar, build buttons and their tooltips, info text
+  ui/hud.js             top bar, goods, alerts, build buttons and their tooltips
+  ui/card.js            the card for the selected building
+  ui/guide.js           the ring on the next thing to tap
   ui/research.js        the Research panel
   ui/menu.js            the start screen
   ui/icons.js           pictures for the build buttons
@@ -283,7 +309,8 @@ a few KB, and loading replays them.
 
 Add an entry to `js/data.js` with a `kind` of `gather`, `plant`, `convert`,
 `military` or `storage`, plus its cost, worker and timings. Then give it a look
-in `js/view/art.js` under `STYLES`. The build button appears on its own.
+in `js/view/styles.js` under `STYLES` and draw its body in `js/view/bodies/`.
+The build button appears on its own.
 
 ## Running it locally
 

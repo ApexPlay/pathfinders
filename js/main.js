@@ -89,6 +89,7 @@ const callbacks = {
     }
     ui.selectedId = sel ? sel.id : -1;
     hud.select(sel);
+    if (sel) inspect?.hush(); // the card says it all, and the tooltip would cover it
   },
   onHover(cell) {
     ui.hoverCell = cell;
