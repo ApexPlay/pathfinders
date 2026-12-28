@@ -7,13 +7,13 @@ import { hash01 } from './art.js';
 import { hasTech } from '../sim/research.js';
 
 // [colour, width] for shade 1 (barely trodden) to 4 (bare earth)
-const LOOK = [
+export const LOOK = [
   ['rgba(182,152,98,0.42)', 17],
   ['rgba(196,164,108,0.58)', 12],
   ['rgba(212,182,126,0.74)', 8.5],
   ['rgba(232,208,158,0.88)', 5],
 ];
-const PAVED_LOOK = [
+export const PAVED_LOOK = [
   ['rgba(124,118,108,0.5)', 17],
   ['rgba(146,142,134,0.76)', 13],
   ['rgba(176,172,162,0.88)', 9],

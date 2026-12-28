@@ -7,6 +7,9 @@ const BORDER_C = [0.86, 0.18, 0.14];
 const ENEMY_BORDER_C = [0.24, 0.36, 0.9];
 const ALLY_BORDER_C = [0.36, 0.92, 0.4]; // player 3, an ally in a game against the computer
 
+const FADE = 0.25; // seconds for the borders to come forward, or go back
+const mix = (a, b, k) => a + (b - a) * k;
+
 /** A carved boundary stone with a band of the owner's colour. */
 function postBody(c, color = BORDER_C) {
   art.softShadow(c, 1.5, 0.5, 6, 2.4, 0.35);
@@ -21,6 +24,7 @@ export class Border {
     this.sides = null; // built by _build
     this.posts = [];
     this.version = -1;
+    this.k = 0; // how far the borders are brought forward
   }
 
   /** Forget what was built, so the next draw builds it again (a new or turned map). */
@@ -94,37 +98,55 @@ export class Border {
     this.version = terr.version;
   }
 
-  draw(ctx, world, view, far) {
+  /** Move `k` toward 1 while a building is being placed, and back to 0 after. */
+  ease(placing, time) {
+    const step = Math.min(0.1, Math.max(0, time - (this.time ?? time))) / FADE;
+    this.time = time;
+    this.k = placing ? Math.min(1, this.k + step) : Math.max(0, this.k - step);
+    return this.k;
+  }
+
+  /** Quiet in play; bright while `placing`, when the edge of the land matters. */
+  draw(ctx, world, view, far, placing = false, time = 0) {
+    const k = this.ease(placing, time);
     if (this.version !== world.territory.version) this._build(world);
     // each side's land: a faint wash, and a ribbon along the border
     ctx.lineCap = 'round';
     ctx.lineJoin = 'round';
     [
-      ['rgba(255,244,200,0.07)', BORDER_C],
-      ['rgba(120,150,255,0.10)', ENEMY_BORDER_C],
-      ['rgba(120,230,130,0.09)', ALLY_BORDER_C],
-    ].forEach(([wash, color], i) => {
+      ['rgba(255,244,200,0.07)', BORDER_C, 0.22],
+      ['rgba(120,150,255,0.10)', ENEMY_BORDER_C, 0.32],
+      ['rgba(120,230,130,0.09)', ALLY_BORDER_C, 0.32],
+    ].forEach(([wash, color, calm], i) => {
       const { tint, border, rough } = this.sides[i];
       ctx.fillStyle = wash;
       ctx.fill(tint);
-      ctx.strokeStyle = art.css(color, 0.12);
-      ctx.lineWidth = 7;
+      if (k > 0) {
+        ctx.strokeStyle = art.css(color, 0.12 * k);
+        ctx.lineWidth = 7;
+        ctx.stroke(border);
+        ctx.strokeStyle = `rgba(18,22,18,${0.28 * k})`; // a dark edge, so a green border still shows on green grass
+        ctx.lineWidth = 4;
+        ctx.stroke(border);
+      }
+      ctx.lineWidth = mix(1.4, 2.2, k);
+      ctx.strokeStyle = art.css(color, mix(calm, far ? 0.8 : 0.62, k));
       ctx.stroke(border);
-      ctx.strokeStyle = 'rgba(18,22,18,0.28)'; // a dark edge, so a green border still shows on green grass
-      ctx.lineWidth = 4;
-      ctx.stroke(border);
-      ctx.lineWidth = 2.2;
-      ctx.strokeStyle = art.css(color, far ? 0.8 : 0.62);
-      ctx.stroke(border);
-      ctx.strokeStyle = art.css(color, 0.35); // fainter over mountain and water
+      ctx.strokeStyle = art.css(color, mix(calm * 0.55, 0.35, k)); // fainter over mountain and water
       ctx.stroke(rough);
     });
     const spr = sprite('post', 10, 14, 5, postBody);
     const sprE = sprite('post2', 10, 14, 5, (c) => postBody(c, ENEMY_BORDER_C));
     const sprA = sprite('post3', 10, 14, 5, (c) => postBody(c, ALLY_BORDER_C));
-    for (const [x, y, who] of this.posts) {
+    // in play every second post stands faintly; while placing, all of them in full
+    for (let i = 0; i < this.posts.length; i++) {
+      const [x, y, who] = this.posts[i];
       if (x < view.x0 || x > view.x1 || y < view.y0 || y > view.y1) continue;
+      const a = mix(i % 2 ? 0 : 0.35, 1, k);
+      if (a <= 0) continue;
+      ctx.globalAlpha = a;
       stamp(ctx, who === 1 ? spr : who === 3 ? sprA : sprE, x, y);
     }
+    ctx.globalAlpha = 1;
   }
 }
