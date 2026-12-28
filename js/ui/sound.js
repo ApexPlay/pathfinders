@@ -3,6 +3,7 @@
 // starts on the first touch, click or key. The mute button remembers its setting.
 import { S } from '../sim/settler.js';
 import { nightAt } from '../view/daylight.js';
+import { UI_ICONS } from './icons.js';
 
 const KEY = 'settlers-muted';
 const EARSHOT = 22;   // cells from the middle of the screen that can be heard
@@ -23,13 +24,15 @@ export class Sound {
     const unlock = () => this.unlock();
     for (const ev of ['pointerdown', 'touchend', 'click', 'keydown']) window.addEventListener(ev, unlock, { passive: true });
     // a click anywhere on a button is a click to hear
-    document.addEventListener('click', (e) => { if (e.target.closest?.('button') && e.target !== button) this.tone({ f: 520, to: 700, d: 0.06, v: 0.08 }); }, true);
+    document.addEventListener('click', (e) => { const hit = e.target.closest?.('button'); if (hit && hit !== button) this.tone({ f: 520, to: 700, d: 0.06, v: 0.08 }); }, true);
   }
 
   label() {
-    this.button.textContent = this.muted ? 'Muted' : 'Sound';
+    const text = this.muted ? 'Sound is off, turn it on' : 'Sound is on, turn it off';
+    this.button.innerHTML = this.muted ? UI_ICONS.muted : UI_ICONS.sound;
+    this.button.title = text;
     this.button.setAttribute('aria-pressed', String(!this.muted));
-    this.button.setAttribute('aria-label', this.muted ? 'Sound is off, turn it on' : 'Sound is on, turn it off');
+    this.button.setAttribute('aria-label', text);
   }
 
   toggle() {

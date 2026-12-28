@@ -44,8 +44,19 @@ html, body {
   display: flex;
   align-items: center;
   gap: 8px;
-  padding: calc(env(safe-area-inset-top) + 6px) calc(env(safe-area-inset-right) + 8px) 6px calc(env(safe-area-inset-left) + 14px);
+  padding: calc(env(safe-area-inset-top) + 4px) calc(env(safe-area-inset-right) + 8px) 4px calc(env(safe-area-inset-left) + 14px);
 }
+#top button { min-height: 44px; }
+
+/* the buttons in two groups: the ones you play with, then pause, speed, sound, menu and help */
+#play { display: flex; flex: none; gap: 6px; }
+#play button { padding: 0 10px; }
+#sys { display: flex; flex: none; gap: 4px; margin-left: 8px; padding-left: 8px; border-left: 1px solid rgba(255, 255, 255, 0.16); }
+#sys button { display: inline-flex; align-items: center; justify-content: center; width: 44px; height: 44px; min-width: 0; padding: 0; background: transparent; border-color: rgba(255, 255, 255, 0.12); color: #c3cad6; }
+#sys button:hover { background: #3a4252; }
+#sys button.on { background: #3f7a3a; border-color: #7bd06f; color: #fff; }
+#sys button[hidden] { display: none; }
+#sys svg { width: 20px; height: 20px; }
 
 /* the whole island at a glance, against the right edge */
 #minimap {
@@ -58,6 +69,23 @@ html, body {
   cursor: pointer;
   touch-action: none;
 }
+
+/* the time and season, written over the top of the minimap */
+#clock {
+  position: absolute;
+  right: calc(env(safe-area-inset-right) + 8px);
+  top: calc(var(--top-h, 108px) + 8px);
+  width: 220px;
+  box-sizing: border-box;
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  padding: 4px 7px;
+  pointer-events: none;
+  text-shadow: 0 1px 2px #000;
+}
+#clock b { font-size: 12px; }
+#clock span { font-size: 11px; }
 
 /* turn the map: two buttons under the minimap */
 #turn {
@@ -72,15 +100,22 @@ html, body {
 #turn #viewbtn { font-size: 13px; font-weight: 700; letter-spacing: 0.03em; }
 #turn #moodbtn { font-size: 17px; }
 
+/* one line: the goods take what is left, the settlers are always in sight */
 #stock {
-  flex: 1;
+  flex: 1 1 0;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 8px;
   font-size: 16px;
   line-height: 1.35;
-  white-space: normal;
+  white-space: nowrap;
 }
+#stockgoods { flex: 0 1 auto; min-width: 0; overflow-x: auto; scrollbar-width: none; }
+#stockgoods::-webkit-scrollbar { display: none; }
+#stockpeople { flex: none; }
 
 #stock b { font-weight: 600; color: #ffe9a8; }
-#stock .sep { display: inline-block; width: 22px; }
 
 button {
   font: inherit;
@@ -225,12 +260,20 @@ button.on { background: #3f7a3a; border-color: #7bd06f; }
 }
 
 #tooltip b, #tooltip small { display: block; }
+/* what the building makes, in the card's corner */
+#build img.makes { position: absolute; left: 3px; top: 3px; width: 18px; height: 18px; object-fit: contain; pointer-events: none; filter: drop-shadow(0 1px 1px rgba(0, 0, 0, 0.6)); }
+#build button.short img.makes { filter: grayscale(0.85); opacity: 0.55; }
+@media (max-width: 760px) { #build img.makes { left: 2px; top: 2px; width: 14px; height: 14px; } }
+/* the first goal: a slow ring round what to build */
+.hint { position: relative; }
+.hint::before { content: ""; position: absolute; inset: -3px; border: 2px solid #ffe9a8; border-radius: 12px; box-shadow: 0 0 8px rgba(255, 233, 168, 0.5); pointer-events: none; animation: hint 2s ease-in-out infinite; }
+@keyframes hint { 0%, 100% { opacity: 0.35; } 50% { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .hint::before { animation: none; opacity: 0.8; } }
 #tooltip small { font-size: 13px; color: #ffe9a8; }
 #tooltip[hidden] { display: none; }
 
 @media (max-width: 760px) {
   #stock { font-size: 13px; }
-  #stock .sep { width: 10px; }
   button { font-size: 14px; padding: 0 10px; min-height: 42px; }
   #build { width: auto; max-width: none; margin: 0; border-radius: 12px 12px 0 0; gap: 3px; padding: 4px calc(env(safe-area-inset-right) + 4px) calc(env(safe-area-inset-bottom) + 4px) calc(env(safe-area-inset-left) + 4px); }
   #build .group { gap: 3px; }
@@ -247,6 +290,9 @@ button.on { background: #3f7a3a; border-color: #7bd06f; }
   #info { font-size: 14px; }
   #minimap { width: 120px; height: 60px; top: calc(var(--top-h, 150px) + 50px); } /* under the alerts */
   #turn { top: calc(var(--top-h, 150px) + 50px + 60px + 6px); }
+  #clock { width: 120px; top: calc(var(--top-h, 150px) + 50px); padding: 3px 5px; }
+  #clock b { font-size: 10px; }
+  #clock span { display: none; }
 }
 
 @media (max-width: 360px) {
@@ -382,15 +428,21 @@ button.on { background: #3f7a3a; border-color: #7bd06f; }
 #storefilter button.off { background: #5a2f2f; border-color: #c06060; opacity: 0.85; }
 
 /* Stock bar: goods are small pictures with their count; the name shows on hover or tap */
-#stock .grp { display: inline-flex; align-items: center; gap: 8px; margin-right: 12px; padding: 1px 8px 1px 4px; border-radius: 999px; background: rgba(255, 255, 255, 0.07); vertical-align: middle; }
-#stock .grp img { height: 30px; width: 30px; object-fit: contain; display: block; }
+#stock .grp { display: inline-flex; align-items: center; gap: 8px; margin-right: 6px; padding: 1px 8px 1px 4px; border-radius: 999px; background: rgba(255, 255, 255, 0.07); vertical-align: middle; }
+#stock .grp img { height: 26px; width: 26px; object-fit: contain; display: block; }
 #stock .grp i { font-style: normal; font-size: 0.72em; text-transform: uppercase; letter-spacing: 0.05em; color: #9fb0cc; padding-right: 6px; border-right: 1px solid rgba(255, 255, 255, 0.25); }
 #stock .it { display: inline-flex; align-items: center; gap: 3px; font-weight: 600; color: #ffe9a8; }
 #tip { position: fixed; z-index: 30; padding: 4px 9px; border-radius: 7px; background: rgba(12, 16, 26, 0.95); color: #fff; font: 600 13px system-ui, sans-serif; pointer-events: none; white-space: nowrap; }
 #tip[hidden] { display: none; }
 #stock .it small { font-weight: 500; font-size: 0.85em; color: #cfd8e6; }
-#stock > .it { vertical-align: middle; }
-#stock > .it img { height: 30px; width: 30px; object-fit: contain; }
+#stockgoods .grp:last-child { margin-right: 0; }
+#stockgoods > .it, #stockpeople > .it { vertical-align: middle; }
+#stockgoods > .it img, #stockpeople > .it img { height: 26px; width: 26px; object-fit: contain; }
+/* set by the HUD, in turn, while the goods don't fit */
+#stockgoods.tight .grp i { display: none; }
+#stockgoods.tighter .grp { gap: 4px; padding: 0 4px; margin-right: 4px; }
+#stockgoods.tighter img { width: 22px; height: 22px; }
+#stockgoods.over { -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - 24px), transparent); mask-image: linear-gradient(90deg, #000 calc(100% - 24px), transparent); }
 #start #buildid { margin: -6px 0 10px; font-size: 12px; letter-spacing: 0.04em; color: #8fa0bb; }
 
 /* cost in a build button's tooltip */
@@ -492,12 +544,13 @@ button.locked { opacity: 0.5; filter: grayscale(0.7); }
 @media (max-width: 900px) {
   #top { flex-wrap: wrap; gap: 4px; padding-left: calc(env(safe-area-inset-left) + 6px); padding-right: calc(env(safe-area-inset-right) + 6px); }
   #stock { flex: 0 0 100%; min-width: 0; font-size: 12px; }
-  #top > button { flex: 1 1 0; min-width: 0; min-height: 36px; padding: 0 4px; }
+  #play { flex: 1 1 0; }
+  #play button { flex: 1 1 0; min-height: 36px; padding: 0 4px; }
+  #sys button { width: 40px; height: 36px; min-height: 36px; }
   #top > #waiting { flex: 0 0 100%; max-width: none; min-height: 30px; font-size: 12px; }
-  #stock .grp { flex-wrap: wrap; white-space: normal; gap: 5px; margin-right: 4px; padding: 0 5px; }
+  #stock .grp { gap: 5px; margin-right: 4px; padding: 0 5px; }
   #stock .grp i { display: none; }
-  #stock .grp img, #stock > .it img { width: 20px; height: 20px; }
-  #stock .sep { width: 6px; }
+  #stock .grp img, #stock .it img { width: 20px; height: 20px; }
 }
 
 /* the building text sits on a dark panel, so it reads over grass and snow alike */
@@ -557,7 +610,6 @@ button.locked { opacity: 0.5; filter: grayscale(0.7); }
 #end td { padding: 5px 4px; text-align: left; border-bottom: 1px solid rgba(255, 255, 255, 0.12); }
 #end td + td { text-align: right; font-weight: 700; }
 #end .row { display: flex; gap: 10px; justify-content: center; }
-#mute { min-width: 74px; }
 #festival.on { background: #8a5a9e; border-color: #ffe9a8; box-shadow: 0 0 10px rgba(255, 210, 120, 0.35); }
 #festival.dim { opacity: 0.6; }
 
@@ -585,9 +637,15 @@ body.photo #photobar[hidden] { display: flex; }
 #quest { position: absolute; left: 12px; top: calc(var(--top-h, 108px) + 8px); /* under the top bar, however tall it is */ max-width: min(62vw, 420px); text-align: left; font-size: 14px; padding: 6px 12px; border-radius: 16px; background: rgba(22,32,52,0.82); backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); border: 1px solid #56617a; color: #ffe9a8; pointer-events: auto; z-index: 4; }
 #quest[hidden] { display: none; }
 #quest.folded { opacity: 0.7; padding: 4px 10px; font-size: 12px; }
-/* six buttons in the top row on a phone: keep each on one line */
+/* many buttons in the top row on a phone: keep each on one line */
 #top button { white-space: nowrap; }
-@media (max-width: 480px) { #top button { padding-left: 7px; padding-right: 7px; font-size: 13px; min-width: 0; } #mute { min-width: 0; } }
+@media (max-width: 480px) {
+  #top button { font-size: 12px; }
+  #play { gap: 2px; }
+  #play button { padding: 0 4px; }
+  #sys { gap: 2px; margin-left: 4px; padding-left: 4px; }
+  #sys button { width: 30px; }
+}
 
 /* talking to the other player */
 #signalbtn { position: absolute; right: 12px; top: calc(var(--top-h, 108px) + 172px); padding: 6px 12px; z-index: 4; pointer-events: auto; }

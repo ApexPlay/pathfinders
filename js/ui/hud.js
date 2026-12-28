@@ -13,7 +13,7 @@ import { seasonInfo, weatherOf } from '../sim/seasons.js';
 import { currentQuest, rewardText } from '../sim/quests.js';
 import { BOATS_PER_RAID } from '../sim/boats.js';
 import { FESTIVAL_COST, canFestival, festivalLeft, festivalLength } from '../sim/festival.js';
-import { buildIcon, goodIcon, pictureIcon } from './icons.js';
+import { buildIcon, goodIcon, pictureIcon, UI_ICONS } from './icons.js';
 import { roleSummary, placeNote } from './tips.js';
 import { Help } from './help.js';
 import { didWin } from './names.js';
@@ -129,6 +129,17 @@ export class Hud {
       this.onShowBuilding(same[(idx + 1) % same.length]);
     });
     this.stock = $('stock');
+    this.stockGoods = $('stockgoods');
+    this.stockPeople = $('stockpeople');
+    [this.clockTime, this.clockSeason] = $('clock').children;
+    this.hinted = new Set();
+    // refit the goods when the room for them changes: a window resize, or a button coming or going
+    let stockWidth = 0;
+    if (window.ResizeObserver) {
+      new ResizeObserver(([entry]) => {
+        if (entry.contentRect.width !== stockWidth) { stockWidth = entry.contentRect.width; this._fitStock(); }
+      }).observe(this.stock);
+    } else window.addEventListener('resize', () => this._fitStock());
     this.waitingBtn = $('waiting');
     // a name tip for the pictures in the stock bar: on hover with a mouse, on tap with a finger
     this.stockTip = document.createElement('div');
@@ -226,9 +237,16 @@ export class Hud {
     if (this.help.isOpen) this.help.update(this.world, this.me, this);
   }
 
+  _showPause() {
+    const text = this.paused ? 'Resume (Space)' : 'Pause (Space)';
+    $('pause').innerHTML = this.paused ? UI_ICONS.play : UI_ICONS.pause;
+    $('pause').title = text;
+    $('pause').setAttribute('aria-label', text);
+  }
+
   togglePause() {
     this.paused = !this.paused;
-    $('pause').textContent = this.paused ? 'Play' : 'Pause';
+    this._showPause();
     $('pause').classList.toggle('on', this.paused);
     this.onSpeed(this.paused ? 0 : SPEEDS[this.speedIndex]);
   }
@@ -298,6 +316,14 @@ export class Hud {
     btn.setAttribute('aria-label', btn.dataset.label);
     btn.setAttribute('aria-pressed', 'false');
     btn.appendChild(buildIcon(mode));
+    // what it makes, in the corner of the card
+    const def = BUILDINGS[mode];
+    if (def && (def.output || def.kind === 'plant')) {
+      const makes = btn.appendChild(document.createElement('img'));
+      makes.className = 'makes';
+      makes.alt = '';
+      makes.src = def.kind === 'plant' ? pictureIcon('tree') : goodIcon(def.output);
+    }
     if (mode !== 'demolish') {
       const lbl = document.createElement('span');
       lbl.className = 'lbl';
@@ -405,7 +431,7 @@ export class Hud {
     $('speed').hidden = on;
     this.paused = false;
     this.speedIndex = 0;
-    $('pause').textContent = 'Pause';
+    this._showPause();
     $('pause').classList.remove('on');
     $('speed').textContent = '1x';
     this.onSpeed(1);
@@ -872,8 +898,7 @@ export class Hud {
     this.refreshLeft = 0.25;
     this._updateActions();
     this._updateCounts();
-    // the top bar grows with the goods, so what hangs under it has to be told how tall it is
-    document.documentElement.style.setProperty('--top-h', `${$('top').offsetHeight}px`);
+    this._goalHints();
     this._remember(); // after the messages above, so they can see what changed
     this.research.update(w, this.me);
     if (!this.overview.hidden) {
@@ -886,19 +911,23 @@ export class Hud {
     const groups = [...STOCK_GROUPS, ['Other', Object.keys(GOODS).filter((g) => !known.has(g))]];
     const inTower = (g) => w.buildings.reduce((n, b) => n + (b.player === me && !b.demolished && !b.razed && b.claimed && troopOf(b.def) === g ? b.garrison.length : 0), 0);
     const onGround = (g) => w.stored(g, me) + w.settlers.filter((s) => !s.retired && s.player === me && s.role === g).length;
-    const goods = groups.map(([title, ids]) => {
+    let shape = ''; // which goods are shown and how many digits each takes: what the fit depends on
+    let goods = groups.map(([title, ids]) => {
       const shown = ids.filter((g) => g in GOODS && (w.stored(g, me) > 0 || (w.statsOf(me)[g] || 0) > 0 || ALWAYS_SHOWN.includes(g) || ((g === 'soldier' || g === 'archer') && inTower(g) > 0)));
       if (shown.length === 0) return '';
       const head = `<i>${title}</i>`;
+      shape += `${title}:`;
       const items = shown.map((g) => {
         if (g === 'soldier' || g === 'archer') {
           const ground = onGround(g);
           const towers = inTower(g);
           const low = g === 'soldier' && ground < 6;
           const label = towers > 0 ? `${ground}<small>+${towers}</small>` : `${ground}`;
+          shape += `${g}${String(ground).length}.${towers > 0 ? String(towers).length : 0},`;
           const tip = `${goodName(g)}: ${ground} on ground, ${towers} in towers${low ? ' (low reserve: under 6)' : ''}${this.rateText(g)}`;
           return `<span class="it${low ? ' short' : ''}" data-tip="${tip}"><img src="${goodIcon(g)}" alt="${goodName(g)}">${label}</span>`;
         }
+        shape += `${g}${String(w.stored(g, me)).length},`;
         return `<span class="it" data-tip="${goodName(g)}${this.rateText(g)}"><img src="${goodIcon(g)}" alt="${goodName(g)}">${w.stored(g, me)}</span>`;
       });
       return `<span class="grp">${head}${items.join('')}</span>`;
@@ -912,14 +941,64 @@ export class Hud {
     }
     this._updateWaiting();
     if (this.help.isOpen) this.help.update(w, this.me, this);
-    const secs = Math.floor(w.tick / TICKS_PER_SECOND);
-    const clock = `${Math.floor(secs / 60)}:${String(secs % 60).padStart(2, '0')}`;
     const percent = this.forging();
-    const forge = percent === null ? '' : `<span class="sep"></span><span class="it" data-tip="Forging a tool"><img src="${pictureIcon('forge')}" alt="Forging a tool">${percent}%</span>`;
-    const html = `${goods}${forge}<span class="sep"></span><span class="it" data-tip="Settlers: ${w.population(me)} of ${w.maxSettlers(me)}, ${w.idleCarriers(me).length} carriers free to take a job"><img src="${pictureIcon('settler')}" alt="Settlers">${w.population(me)}/${w.maxSettlers(me)} <small>(${w.idleCarriers(me).length} free carriers)</small></span><span class="sep"></span>${clock} <small>${seasonLabel(w)}</small>`;
-    if (html !== this.stockHtml) { this.stockHtml = html; this.stock.innerHTML = html; } // leave it alone when nothing changed, so a tip stays put
+    if (percent !== null) {
+      goods += `<span class="it" data-tip="Forging a tool"><img src="${pictureIcon('forge')}" alt="Forging a tool">${percent}%</span>`;
+      shape += `forge${String(percent).length},`;
+    }
+    const pop = `${w.population(me)}/${w.maxSettlers(me)}`;
+    const free = w.idleCarriers(me).length;
+    const people = `<span class="it" data-tip="Settlers: ${w.population(me)} of ${w.maxSettlers(me)}, ${free} carriers free to take a job"><img src="${pictureIcon('settler')}" alt="Settlers">${pop} <small>${free} free</small></span>`;
+    shape += `people${pop.length}.${String(free).length}`;
+    // each half is left alone when nothing in it changed, so a tip stays put
+    if (goods !== this.goodsHtml) { this.goodsHtml = goods; this.stockGoods.innerHTML = goods; }
+    if (people !== this.peopleHtml) { this.peopleHtml = people; this.stockPeople.innerHTML = people; }
+    if (shape !== this.stockShape) { this.stockShape = shape; this._fitStock(); }
+    this._updateClock();
+    // the top bar's height can change, so what hangs under it has to be told how tall it is
+    document.documentElement.style.setProperty('--top-h', `${$('top').offsetHeight}px`);
     this.info.classList.toggle('card', !!this.selected);
     this.info.textContent = this.selected ? this.describe(this.selected) : this.hint();
+  }
+
+  /** Keeps the goods on one line: first the group names go, then the pictures shrink, then it scrolls. */
+  _fitStock() {
+    const el = this.stockGoods;
+    el.classList.remove('tight', 'tighter', 'over');
+    for (const step of ['tight', 'tighter', 'over']) {
+      if (el.scrollWidth <= el.clientWidth) return;
+      el.classList.add(step);
+    }
+  }
+
+  /** The time and season, on the minimap. */
+  _updateClock() {
+    const secs = Math.floor(this.world.tick / TICKS_PER_SECOND);
+    const time = `${Math.floor(secs / 60)}:${String(secs % 60).padStart(2, '0')}`;
+    const season = seasonLabel(this.world);
+    if (this.clockTime.textContent !== time) this.clockTime.textContent = time;
+    if (this.clockSeason.textContent !== season) this.clockSeason.textContent = season;
+  }
+
+  /** During the first goal, rings the two cards it asks for (or the tab that holds them). */
+  _goalHints() {
+    const w = this.world;
+    const me = this.me;
+    const want = new Set();
+    if (currentQuest(w, me)?.index === 0) {
+      for (const id of ['woodcutter', 'sawmill']) {
+        // sites count, and so does a placement still waiting while paused
+        const have = w.buildings.some((b) => b.typeId === id && b.player === me && !b.demolished && !b.razed)
+          || w.commands.some((c) => c.type === 'place' && c.building === id && (c.player || me) === me);
+        const btn = this.buttons[id];
+        if (have || !btn || this.mode === id) continue;
+        const group = this.tabs.find((t) => t.group.contains(btn));
+        want.add(group && group.group.hidden ? group.tab : btn);
+      }
+    }
+    for (const el of this.hinted) if (!want.has(el)) el.classList.remove('hint');
+    for (const el of want) if (!this.hinted.has(el)) el.classList.add('hint');
+    this.hinted = want;
   }
 
   /** Notes what is in store every few seconds, to tell how fast each good is rising or falling. */

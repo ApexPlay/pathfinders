@@ -29,19 +29,24 @@
     <button id="scoutbtn" type="button" hidden>Scout</button>
     <div id="signals" class="panel" hidden></div>
     <div id="top" class="panel">
-      <div id="stock"></div>
+      <div id="stock"><div id="stockgoods"></div><div id="stockpeople"></div></div>
       <button id="waiting" type="button" hidden></button>
-      <button id="overviewbtn" type="button" aria-label="Goods and workers">Goods</button>
-      <button id="researchbtn" type="button" aria-label="Research">Research</button>
-      <button id="festival" type="button">Festival</button>
-      <button id="enemy" type="button">Enemy</button>
-      <button id="mute" type="button"></button>
-      <button id="newgame" type="button">Menu</button>
-      <button id="pause" type="button" title="Pause or resume (Space)">Pause</button>
-      <button id="speed" type="button" title="Change game speed (1, 2, 3)">1x</button>
-      <button id="helpbtn" type="button" aria-label="Help and stuck clues" title="Help &amp; stuck clues (?)">?</button>
+      <div id="play">
+        <button id="overviewbtn" type="button" aria-label="Goods and workers">Goods</button>
+        <button id="researchbtn" type="button" aria-label="Research">Research</button>
+        <button id="festival" type="button">Festival</button>
+        <button id="enemy" type="button">Enemy</button>
+      </div>
+      <div id="sys">
+        <button id="pause" type="button" aria-label="Pause (Space)" title="Pause (Space)"><svg viewBox="0 0 20 20" aria-hidden="true" fill="currentColor"><path d="M5 4h3.5v12H5zM11.5 4H15v12h-3.5z"/></svg></button>
+        <button id="speed" type="button" title="Change game speed (1, 2, 3)">1x</button>
+        <button id="mute" type="button"></button>
+        <button id="newgame" type="button" aria-label="Menu" title="Menu"><svg viewBox="0 0 20 20" aria-hidden="true" fill="currentColor"><path d="M3 4.5h14v2H3zM3 9h14v2H3zM3 13.5h14v2H3z"/></svg></button>
+        <button id="helpbtn" type="button" aria-label="Help and stuck clues" title="Help &amp; stuck clues (?)">?</button>
+      </div>
     </div>
     <canvas id="minimap" class="panel" aria-label="Map of the whole island"></canvas>
+    <div id="clock"><b></b><span></span></div>
     <div id="turn">
       <button id="viewbtn" type="button" aria-label="Toggle 3D / 2D view" title="Toggle 3D / 2D view (V)" hidden>2D</button>
       <button id="moodbtn" type="button" aria-label="Cycle sky mood" title="Cycle sky mood (T)" hidden>&#9728;</button>

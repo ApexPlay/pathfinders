@@ -1,7 +1,6 @@
 // Pictures for the build bar, drawn with the game's own art. Each building is
 // shown as it looks on the map, with a badge for what it makes so that similar
 // houses (the two mines, say) can be told apart at a glance.
-import { BUILDINGS } from '../data.js';
 import { circle, ellipse, drawBuildingStill, drawGood, drawTree, line, poly, rect } from '../view/art.js';
 
 export const ICON_SIZE = 144; // backing pixels; the CSS decides the size on screen
@@ -39,6 +38,10 @@ export function goodIcon(good) {
 }
 
 const PICTURES = {
+  // a young tree, for the badge on the forester's card
+  tree(c) {
+    drawTree(c, 0, 0, 1, 1, 1);
+  },
   // a settler: head, tunic, arms
   settler(c) {
     line(c, -5, -9, -8, -1, '#d9a87c', 2.4);
@@ -62,7 +65,7 @@ const PICTURES = {
   },
 };
 
-/** A small picture used by the stock bar for things that aren't goods ('settler', 'forge'), as an image address. */
+/** A small picture for things that aren't goods ('settler', 'forge', 'tree'), as an image address. */
 export function pictureIcon(name) {
   if (!goodPictures.has(name)) goodPictures.set(name, cutOut(PICTURES[name]).toDataURL());
   return goodPictures.get(name);
@@ -72,14 +75,6 @@ export function pictureIcon(name) {
 function fit(c, img, x, y, w, h) {
   const k = Math.min(w / img.width, h / img.height);
   c.drawImage(img, x + (w - img.width * k) / 2, y + (h - img.height * k) / 2, img.width * k, img.height * k);
-}
-
-function badge(c, draw) {
-  const r = 34;
-  const at = ICON_SIZE - r - 2;
-  circle(c, at, at, r + 2, '#1b2130');
-  circle(c, at, at, r - 1, '#b4c6d8');
-  fit(c, cutOut(draw), at - r * 0.75, at - r * 0.75, r * 1.5, r * 1.5);
 }
 
 /** A sledgehammer, for the demolish tool. */
@@ -100,8 +95,17 @@ export function buildIcon(mode) {
     return canvas;
   }
   fit(c, cutOut((g) => drawBuildingStill(g, mode)), 0, 0, ICON_SIZE, ICON_SIZE);
-  const def = BUILDINGS[mode];
-  if (def.kind === 'plant') badge(c, (g) => drawTree(g, 0, 0, 1, 1, 1));
-  else if (def.output) badge(c, (g) => drawGood(g, 0, 0, def.output));
   return canvas;
 }
+
+const svg = (body) => `<svg viewBox="0 0 20 20" aria-hidden="true" fill="currentColor">${body}</svg>`;
+const STROKE = 'fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"';
+const SPEAKER = '<path d="M3 7.5h3L10 4v12l-4-3.5H3z"/>';
+
+/** Line icons for the top bar's small buttons (Pause and Menu start out in index.html). */
+export const UI_ICONS = {
+  pause: svg('<path d="M5 4h3.5v12H5zM11.5 4H15v12h-3.5z"/>'),
+  play: svg('<path d="M6 4l10 6-10 6z"/>'),
+  sound: svg(`${SPEAKER}<path d="M12.5 7.5a3.6 3.6 0 0 1 0 5M14.8 5.3a7 7 0 0 1 0 9.4" ${STROKE}/>`),
+  muted: svg(`${SPEAKER}<path d="M12.5 7.5l5 5M17.5 7.5l-5 5" ${STROKE}/>`),
+};
