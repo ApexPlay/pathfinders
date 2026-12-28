@@ -94,7 +94,7 @@ export class Camera {
     this.canvas.setPointerCapture(e.pointerId);
     this.pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
     if (this.pointers.size === 1) {
-      this.tap = { x: e.clientX, y: e.clientY, time: performance.now(), cancelled: e.button === 2, moved: false };
+      this.tap = { x: e.clientX, y: e.clientY, time: e.timeStamp, cancelled: e.button === 2, moved: false };
     } else if (this.pointers.size === 2) {
       const [a, b] = [...this.pointers.values()];
       this.pinch = { dist: Math.hypot(a.x - b.x, a.y - b.y), zoom: this.zoom, cx: (a.x + b.x) / 2, cy: (a.y + b.y) / 2 };
@@ -141,7 +141,7 @@ export class Camera {
     if (this.pointers.size === 0 && this.tap) {
       const t = this.tap;
       this.tap = null;
-      if (!cancelled && !t.cancelled && performance.now() - t.time < TAP_MS) {
+      if (!cancelled && !t.cancelled && e.timeStamp - t.time < TAP_MS) {
         this.onTap(this.screenToWorld(e.clientX, e.clientY));
       }
     }

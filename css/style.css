@@ -644,8 +644,9 @@ body.photo #photobar[hidden] { display: flex; }
 #scoutbtn.on { background: #3a7a46; border-color: #ffe9a8; }
 #signals { position: absolute; right: 12px; top: calc(var(--top-h, 108px) + 216px); width: min(300px, 80vw); max-height: 60vh; overflow: auto; display: flex; flex-direction: column; gap: 10px; padding: 10px; z-index: 5; pointer-events: auto; }
 @media (max-width: 760px) {
-  #signalbtn { top: calc(var(--top-h, 150px) + 164px); }
-  #scoutbtn, #signals { top: calc(var(--top-h, 150px) + 212px); }
+  /* below the turn buttons' second row, which ends at top-h + 206px */
+  #signalbtn { top: calc(var(--top-h, 150px) + 214px); }
+  #scoutbtn, #signals { top: calc(var(--top-h, 150px) + 262px); }
 }
 #signals .sigrow { display: flex; flex-direction: column; gap: 6px; }
 #signals .sigrow[hidden] { display: none; }
