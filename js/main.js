@@ -8,6 +8,8 @@ import { Hud } from './ui/hud.js';
 import { Menu } from './ui/menu.js';
 import { startAwake } from './ui/awake.js';
 import { Inspect } from './ui/inspect.js';
+import { Card } from './ui/card.js';
+import { pick } from './view/pick.js';
 import { Threats } from './ui/threats.js';
 import { Match, SEND_EVERY, PROTOCOL, rulesId } from './net/match.js';
 import { matchLog } from './net/log.js';
@@ -54,7 +56,7 @@ let stuck = 0;    // seconds the host has spent waiting for the guest
 const order = (c) => (match ? match.order(c) : world.queue(c));
 
 const callbacks = {
-  onTap(cell) {
+  onTap(cell, p) { // p: the world point tapped, from the 2D view only
     ui.hoverCell = cell;
     if (ui.scouting) { // the next tap on the map sends the scout there
       order({ type: 'scout', x: cell.x, y: cell.y });
@@ -75,8 +77,18 @@ const callbacks = {
       order({ type: 'place', building: ui.buildMode, x: cell.x, y: cell.y });
       return;
     }
-    ui.selectedId = b ? b.id : -1;
-    hud.select(b);
+    // a plain tap may mean the building whose roof it landed on
+    let sel = b;
+    if (!use3d && p) {
+      const nearSettler = !!view.settlerNearScreen(...view.worldToScreen(p.x, p.y));
+      const at = pick(world, p.x, p.y, cell, nearSettler);
+      if (at !== cell) {
+        ui.hoverCell = at;
+        sel = world.buildingAt(world.map.idx(at.x, at.y));
+      }
+    }
+    ui.selectedId = sel ? sel.id : -1;
+    hud.select(sel);
   },
   onHover(cell) {
     ui.hoverCell = cell;
@@ -226,6 +238,7 @@ let view3d = null;
 let use3d = true;
 let threats = null;
 let inspect = null;
+let card = null;
 
 function toggleView() {
   if (!view2d || !view3d) return;
@@ -240,6 +253,7 @@ function toggleView() {
   }
   if (threats) threats.view = view;
   if (inspect) inspect.view = view;
+  if (card) { card.view = view; card.use3d = use3d; }
   const btn = document.getElementById('viewbtn');
   if (btn) btn.textContent = use3d ? '3D' : '2D';
   const moodBtn = document.getElementById('moodbtn');
@@ -415,6 +429,7 @@ function frame(now) {
     else if (match.behind > 2 * TICKS_PER_SECOND) hud.showMessage('Catching up…');
   }
   hud.update(dt);
+  if (card) card.update();
   signals.update(world);
   const scoutBtn = document.getElementById('scoutbtn'); // only in a game with fog
   scoutBtn.hidden = !(world.fogOn && world.explored[world.viewer]);
@@ -425,6 +440,7 @@ function frame(now) {
   if (inspect) inspect.update(world, ui, menu.isOpen || !hud.overview.hidden || hud.help.isOpen || hud.research.isOpen);
   ui.marked = hud.marked;
   ui.waiting = hud.waiting;
+  ui.guideCell = hud.guideCell ?? -1;
   if (ui.selectedId >= 0 && world.buildings[ui.selectedId].demolished) ui.selectedId = -1;
   if (!menu.isOpen && !inPhoto() && !document.activeElement?.matches?.('input, textarea')) {
     let px = 0;
@@ -456,6 +472,7 @@ async function boot() {
   const solo = loadOrNew();
   saved = solo.saved;
   start(solo.world);
+  card = new Card({ hud, view, ui, world, menu });
   const invited = () => {
     if (!location.hash.startsWith('#join=') || match) return false;
     const code = location.hash.slice(6);

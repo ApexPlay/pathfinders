@@ -9,7 +9,7 @@ export class View2D {
     this.canvas = canvas;
     this.renderer = new Renderer(canvas);
     this.cam = new Camera(canvas, {
-      onTap: (p) => onTap(toCell(p.x, p.y)),
+      onTap: (p) => onTap(toCell(p.x, p.y), p),
       onHover: (p) => onHover(p ? toCell(p.x, p.y) : null),
     });
     this.minimap = new Minimap(mapCanvas, this.cam);
@@ -52,8 +52,13 @@ export class View2D {
 
   cellToScreen(x, y) {
     const p = toWorld(x, y);
+    return this.worldToScreen(p.x, p.y);
+  }
+
+  /** A world point in client pixels. */
+  worldToScreen(wx, wy) {
     const r = this.canvas.getBoundingClientRect();
-    return [r.left + r.width / 2 + (p.x - this.cam.x) * this.cam.zoom, r.top + r.height / 2 + (p.y - this.cam.y) * this.cam.zoom];
+    return [r.left + r.width / 2 + (wx - this.cam.x) * this.cam.zoom, r.top + r.height / 2 + (wy - this.cam.y) * this.cam.zoom];
   }
 
   /** The pet under a screen point, if any. */
