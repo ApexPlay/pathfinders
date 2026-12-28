@@ -45,7 +45,8 @@ export class Inspect {
     this.view = view;
     this.x = this.y = 0;
     this.shown = '';
-    const at = (e) => { this.x = e.clientX; this.y = e.clientY; };
+    this.quiet = false;
+    const at = (e) => { this.x = e.clientX; this.y = e.clientY; this.quiet = false; };
     canvas.addEventListener('pointermove', at);
     canvas.addEventListener('pointerdown', at);
     this.el = document.body.appendChild(document.createElement('div'));
@@ -53,11 +54,14 @@ export class Inspect {
     this.el.hidden = true;
   }
 
+  /** A tap has opened a building's card: say nothing until the pointer moves again. */
+  hush() { this.quiet = true; }
+
   update(world, ui, off) {
     const c = ui.hoverCell;
     const m = world.map;
     let info = null;
-    if (!off && c && m.inBounds(c.x, c.y) && ui.buildMode !== 'demolish') {
+    if (!off && !this.quiet && c && m.inBounds(c.x, c.y) && ui.buildMode !== 'demolish') {
       if (BUILDINGS[ui.buildMode]) {
         const why = world.canPlace(ui.buildMode, c.x, c.y, world.viewer);
         if (why) info = [BUILDINGS[ui.buildMode].name, why];

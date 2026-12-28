@@ -365,7 +365,7 @@ export class Renderer {
         ctx.save();
         ctx.translate(it[3], it[4]);
         ctx.scale(PEOPLE, PEOPLE);
-        art.drawSettler(ctx, 0, 0, it[2], time, map.width, false, this.idle.poseOf(it[2]));
+        art.drawSettler(ctx, 0, 0, it[2], time, map.width, !far, this.idle.poseOf(it[2]));
         ctx.restore();
       }
       ctx.restore();
