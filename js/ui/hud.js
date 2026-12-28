@@ -15,6 +15,7 @@ import { BOATS_PER_RAID } from '../sim/boats.js';
 import { FESTIVAL_COST, canFestival, festivalLeft, festivalLength } from '../sim/festival.js';
 import { buildIcon, goodIcon, pictureIcon, UI_ICONS } from './icons.js';
 import { roleSummary, placeNote } from './tips.js';
+import { Guide } from './guide.js';
 import { Help } from './help.js';
 import { didWin } from './names.js';
 
@@ -32,7 +33,6 @@ const GROUPS = [
   ['Town', ['house', 'storage', 'trading_post', 'library', 'monument', 'bench', 'lamp_post', 'flower_bed', 'fountain']],
 ];
 const STOCK_GROUPS = STORE_GROUPS;
-const ALWAYS_SHOWN = ['log', 'plank', 'stone', 'iron_tool', 'soldier'];
 // Why a building is waiting, in the order the list shows them.
 const WAIT_KINDS = [
   ['materials', 'missing goods'],
@@ -48,7 +48,129 @@ const RATE_MIN_SECONDS = 30; // and says nothing until it has this much to go on
 const STUCK_SECONDS = 30; // a building is listed as waiting only after this long, game time
 const TAB_KEY = 'settlers-build-tab';
 const TAP_TIP_MS = 2500; // how long a tapped button keeps its cost on show
-const INTRO_HINT_SECONDS = 25; // how long the first hint about looking around stays up
+// --- the top bar: short goods, watched goods -----------------------------------
+
+export const SHORT_MAX = 5;
+export const SHORT_HOLD = 10; // seconds a short chip stays at least, so the bar does not flicker
+
+/**
+ * Which goods to show as short, most-wanted first. `shown` is kept between calls
+ * (good -> { count, shownAt }); `wanted` is { good: how many want it } right now.
+ */
+export function shortList(shown, wanted, now) {
+  for (const [g, count] of Object.entries(wanted)) {
+    const e = shown.get(g);
+    if (e) e.count = count; else shown.set(g, { count });
+  }
+  const held = (e) => e.shownAt !== undefined && now - e.shownAt < SHORT_HOLD;
+  for (const [g, e] of shown) {
+    if (g in wanted) continue;
+    if (held(e)) e.count = 0; else shown.delete(g);
+  }
+  const all = [...shown].sort((a, b) => b[1].count - a[1].count);
+  const pick = [...all.filter(([, e]) => held(e)), ...all.filter(([, e]) => !held(e))].slice(0, SHORT_MAX);
+  const picked = new Set(pick.map(([g]) => g));
+  for (const [g, e] of shown) e.shownAt = picked.has(g) ? e.shownAt ?? now : undefined;
+  return all.filter(([g]) => picked.has(g)).map(([g]) => g);
+}
+
+export const WATCH_KEY = 'pf-watch';
+const WATCH_MAX = 5;
+const WATCH_DEFAULT = ['plank', 'stone', 'bread'];
+
+/** The goods the player watches; the usual three when nothing sensible is stored. */
+export function loadWatch(storage) {
+  try {
+    const list = JSON.parse(storage.getItem(WATCH_KEY));
+    if (Array.isArray(list)) return [...new Set(list.filter((g) => Object.hasOwn(GOODS, g)))].slice(0, WATCH_MAX);
+  } catch { /* blocked or garbled: fall back */ }
+  return [...WATCH_DEFAULT];
+}
+
+export function saveWatch(storage, list) {
+  try { storage.setItem(WATCH_KEY, JSON.stringify(list)); } catch { /* blocked: lasts until reload */ }
+}
+
+const browserStorage = () => { try { return globalThis.localStorage; } catch { return null; } };
+
+// --- alerts ----------------------------------------------------------------------
+
+export const ALERT_MAX = 3;
+const ALERT_SECONDS = 30;
+const NEWS_SECONDS = 4; // news with nowhere to go
+const SAME_KIND_SECONDS = 20;
+const alertKind = (text) => Object.values(BUILDINGS).reduce((t, d) => t.replaceAll(d.name, ''), text).replace(/\d+/g, '');
+
+/** The pills under the top bar, newest first. */
+export class AlertList {
+  constructor() {
+    this.items = [];
+    this.now = 0;
+    this.seen = new Map(); // stuck groups already told: key -> how many there were
+  }
+
+  add(text, { target = null, attack = false } = {}) {
+    const key = alertKind(text);
+    const old = this.items.find((a) => a.key === key && (a.attack || this.now - a.at < SAME_KIND_SECONDS));
+    const a = old || { key };
+    Object.assign(a, { text, target, attack, at: this.now, left: target || attack ? ALERT_SECONDS : NEWS_SECONDS });
+    if (!old) this._push(a);
+    return a;
+  }
+
+  /** `groups` are the stuck buildings by reason: { key, text, ids }. A solved group goes. */
+  stuck(groups) {
+    const keys = new Set(groups.map((g) => g.key));
+    this.items = this.items.filter((a) => !a.stuck || keys.has(a.key));
+    for (const key of this.seen.keys()) if (!keys.has(key)) this.seen.delete(key);
+    for (const { key, text, ids } of groups) {
+      const more = ids.length > (this.seen.get(key) || 0);
+      this.seen.set(key, ids.length);
+      const a = this.items.find((x) => x.key === key);
+      if (a) Object.assign(a, { text, ids }, more ? { left: ALERT_SECONDS } : null);
+      else if (more) this._push({ key, text, ids, stuck: true, next: 0, left: ALERT_SECONDS, at: this.now });
+    }
+  }
+
+  _push(a) {
+    this.items.unshift(a);
+    while (this.items.length > ALERT_MAX) {
+      let i = this.items.length - 1;
+      while (i > 0 && this.items[i].attack) i--;
+      this.items.splice(i, 1);
+    }
+  }
+
+  /** An attack stays until it is over; the rest run out. */
+  tick(dt, attackOn) {
+    this.now += dt;
+    this.items = this.items.filter((a) => {
+      if (a.attack) return attackOn || this.now - a.at < NEWS_SECONDS;
+      a.left -= dt;
+      return a.left > 0;
+    });
+  }
+
+  dismiss(a) { this.items = this.items.filter((x) => x !== a); }
+
+  clearStuck() {
+    this.items = this.items.filter((a) => !a.stuck);
+    this.seen.clear();
+  }
+}
+
+/** The goal's picture: a building or good its sentence names, else a settler. */
+function goalPicture(text) {
+  const has = (name) => new RegExp(`\\b${name.toLowerCase().replace(/s$/, '')}`).test(text.toLowerCase());
+  const type = Object.keys(BUILDINGS).find((t) => has(BUILDINGS[t].name));
+  if (type) return buildIcon(type);
+  const good = Object.keys(GOODS).find((g) => has(goodName(g)));
+  const img = document.createElement('img');
+  img.src = good ? goodIcon(good) : pictureIcon(text.includes('decoration') ? 'tree' : 'settler');
+  img.alt = '';
+  return img;
+}
+
 const mouse = () => !!globalThis.matchMedia?.('(hover: hover) and (pointer: fine)').matches;
 const CONFIRM_SECONDS = 3; // how long a first demolish tap waits for the second
 const HOLD_MS = 450; // press this long on a touch screen to read a button instead of choosing it
@@ -83,8 +205,7 @@ export class Hud {
     this.mode = '';
     this.speedIndex = 0;
     this.paused = false;
-    this.messageLeft = 0;
-    this.refreshLeft = 0;
+        this.refreshLeft = 0;
     this.onBuildMode = onBuildMode;
     this.onSpeed = onSpeed;
     this.onCommand = onCommand;
@@ -96,7 +217,11 @@ export class Hud {
       if (this.selected) this.tapDemolish(this.selected);
     });
     $('star').addEventListener('click', () => { if (this.selected) this.onCommand({ type: 'star', id: this.selected.id }); });
-    $('quest').addEventListener('click', () => { this.questFolded = !this.questFolded; });
+    $('quest').addEventListener('click', () => {
+      this.guide.restart();
+      this.questLeft = this.questLeft > 0 ? 0 : 8; // the full sentence, for a few seconds
+      if (this.world) this._questChip(this.world);
+    });
     $('festival').addEventListener('click', () => this.onCommand({ type: 'festival' }));
     $('seasend').addEventListener('click', () => { if (this.selected) this.onCommand({ type: 'seaattack', target: this.selected.id, n: this.seaCrew() }); });
     $('fishboat').addEventListener('click', () => { if (this.selected) this.onCommand({ type: 'fishboat', id: this.selected.id }); });
@@ -129,17 +254,21 @@ export class Hud {
       this.onShowBuilding(same[(idx + 1) % same.length]);
     });
     this.stock = $('stock');
-    this.stockGoods = $('stockgoods');
     this.stockPeople = $('stockpeople');
+    this.shortChips = $('shortchips');
+    this.watchChips = $('watchchips');
+    this.shortShown = new Map();
+    this.shortAt = {};       // good -> ids of the buildings waiting for it
+    this.missingSince = new Map();
+    this.watch = loadWatch(browserStorage());
     [this.clockTime, this.clockSeason] = $('clock').children;
-    this.hinted = new Set();
-    // refit the goods when the room for them changes: a window resize, or a button coming or going
+    // refit the chips when the room for them changes: a window resize, or a button coming or going
     let stockWidth = 0;
     if (window.ResizeObserver) {
       new ResizeObserver(([entry]) => {
-        if (entry.contentRect.width !== stockWidth) { stockWidth = entry.contentRect.width; this._fitStock(); }
+        if (entry.contentRect.width !== stockWidth) { stockWidth = entry.contentRect.width; this._fitChips(); }
       }).observe(this.stock);
-    } else window.addEventListener('resize', () => this._fitStock());
+    } else window.addEventListener('resize', () => this._fitChips());
     this.waitingBtn = $('waiting');
     // a name tip for the pictures in the stock bar: on hover with a mouse, on tap with a finger
     this.stockTip = document.createElement('div');
@@ -159,7 +288,14 @@ export class Hud {
     };
     this.stock.addEventListener('mouseover', (e) => showTip(e, false));
     this.stock.addEventListener('mouseout', () => { this.stockTip.hidden = true; });
-    this.stock.addEventListener('click', (e) => showTip(e, true));
+    this.stock.addEventListener('click', (e) => {
+      const chip = e.target.closest('[data-good]');
+      if (!chip) { showTip(e, true); return; }
+      this.stockTip.hidden = true;
+      if (chip.parentNode === this.shortChips) this.showShort(chip.dataset.good);
+      else this.showGoods(true, chip.dataset.good);
+    });
+    this._bindGoods();
     // one toggle per group of goods, for the Storage building that is selected
     const filter = $('storefilter');
     for (const [name] of STORE_GROUPS) {
@@ -176,7 +312,6 @@ export class Hud {
     this.waitingNext = 0;
     this.waitingBtn.addEventListener('click', () => this.cycleWaiting());
     this.info = $('info');
-    this.message = $('message');
     this.helpBox = $('helpcall'); // co-op: "send help to your ally?"
     this.helpTick = -1;
     $('helpsend').addEventListener('click', () => { this.onCommand({ type: 'help' }); this.helpBox.hidden = true; });
@@ -219,12 +354,14 @@ export class Hud {
     let open = null;
     try { open = localStorage.getItem(TAB_KEY); } catch (e) { /* storage unavailable */ }
     this.openTab(open === null ? this.tabs[0].title : open);
-    this._bindMessage();
+    this.guide = new Guide(this);
+    this.guideCell = -1;
+    this._bindAlerts();
     this._bindOverview();
-    this.research = new ResearchPanel($('research'), (c) => this.onCommand(c), () => { this.showOverview(false); this.help.close(); });
+    this.research = new ResearchPanel($('research'), (c) => this.onCommand(c), () => { this.showGoods(false); this.showOverview(false); this.help.close(); });
     this.help = new Help($('help'), {
       onShowBuilding,
-      onOpen: () => { this.showOverview(false); this.research.show(false); this.help.update(this.world, this.me, this); },
+      onOpen: () => { this.showGoods(false); this.showOverview(false); this.research.show(false); this.help.update(this.world, this.me, this); },
       onClose: () => {},
     });
     $('pause').addEventListener('click', () => this.togglePause());
@@ -650,17 +787,48 @@ export class Hud {
   }
 
   showMessage(text) {
-    this.messageTarget = this.world ? this.alertTarget(text) : null;
-    this.message.textContent = text;
-    this.message.classList.add('shown');
-    this.message.classList.toggle('go', !!this.messageTarget);
-    this.messageLeft = this.messageTarget ? 5 : 3;
+    const attack = /marching on|under attack|is attacking/i.test(text);
+    const target = this.world ? this.alertTarget(text) || this.fallbackTarget(text) : null;
+    this.alerts.add(text, { target, attack });
+    this._renderAlerts();
   }
 
-  _bindMessage() {
-    this.message.addEventListener('click', () => {
-      if (this.messageTarget) this.onShowBuilding(this.messageTarget);
+  /** Where to go when nothing has just changed: your newest building of the kind named, or one waiting for the good named. */
+  fallbackTarget(text) {
+    if (/festival|research|friend|catching up/i.test(text)) return null;
+    const words = text.toLowerCase();
+    const has = (name) => new RegExp(`\\b${name.toLowerCase().replace(/s$/, '')}s?\\b`).test(words);
+    const mine = this.world.buildings.filter((b) => b.player === this.me && !b.demolished && !b.razed);
+    const named = mine.filter((b) => has(b.name));
+    if (named.length) return named.sort((a, b) => b.name.length - a.name.length || b.id - a.id)[0];
+    const good = Object.keys(GOODS).find((g) => has(goodName(g)));
+    return (good && mine.find((b) => this.missingGoods(b).includes(good))) || null;
+  }
+
+  _bindAlerts() {
+    this.alertBox = $('alerts');
+    this.alerts = new AlertList();
+    this.alertBox.addEventListener('click', (e) => {
+      const pill = e.target.closest('.alert');
+      const a = pill && this.alerts.items[[...this.alertBox.children].indexOf(pill)];
+      if (!a) return;
+      if (e.target.closest('.x')) this.alerts.dismiss(a);
+      else if (a.stuck) {
+        const b = this.world.buildings[a.ids[a.next++ % a.ids.length]];
+        if (b && !b.demolished) this.onShowBuilding(b);
+      } else {
+        if (a.target) this.onShowBuilding(a.target);
+        if (!a.attack) this.alerts.dismiss(a);
+      }
+      this._renderAlerts();
     });
+  }
+
+  _renderAlerts() {
+    const html = this.alerts.items.map((a) => `<div class="alert${a.attack ? ' attack' : ''}${a.stuck ? ' stuck' : ''}">`
+      + `<button type="button" class="go"><b aria-hidden="true">${a.attack ? '\u2694' : a.stuck ? '\u23f3' : '\u2139'}</b><span>${a.text}</span>${a.target || a.stuck || a.attack ? '<i aria-hidden="true">\u203a</i>' : ''}</button>`
+      + '<button type="button" class="x" aria-label="Dismiss">\u00d7</button></div>').join('');
+    if (html !== this.alertsHtml) { this.alertsHtml = html; this.alertBox.innerHTML = html; }
   }
 
   /**
@@ -720,7 +888,7 @@ export class Hud {
   }
 
   showOverview(open) {
-    if (open) { this.help.close(); this.research.show(false); }
+    if (open) { this.help.close(); this.research.show(false); this.showGoods(false); }
     this.overview.hidden = !open;
     $('overviewbtn').classList.toggle('on', open);
     this.overviewHtml = '';
@@ -738,7 +906,7 @@ export class Hud {
       for (const [g, n] of Object.entries(b.cost)) needed[g] = (needed[g] || 0) + Math.max(0, n - cnt(b.delivered, g));
     }
     const goods = Object.keys(GOODS)
-      .filter((g) => ALWAYS_SHOWN.includes(g) || needed[g] || w.stored(g, me) > 0 || (w.statsOf(me)[g] || 0) > 0)
+      .filter((g) => needed[g] || w.stored(g, me) > 0 || (w.statsOf(me)[g] || 0) > 0)
       .map((g) => `<tr${needed[g] > w.stored(g, me) ? ' class="short"' : ''}><th><img src="${goodIcon(g)}" alt="">${goodName(g)}</th>`
         + `<td>${w.stored(g, me)}</td><td>${needed[g] || ''}</td><td>${w.statsOf(me)[g] || ''}</td></tr>`).join('');
     const stock = {};
@@ -848,17 +1016,24 @@ export class Hud {
     if (btn.title !== title) btn.title = title;
   }
 
-  /** The goal chip under the top bar: what to do next, how far along, and the reward. Tap it to fold it away. */
+  /** The goal chip under the top bar: its picture and how far along; tap it for the sentence. */
   _questChip(w) {
     const el = $('quest');
     const q = currentQuest(w, this.me);
-    if (!q || this.questFolded) { el.hidden = !q; if (q) el.textContent = 'Goal ' + (q.index + 1) + '/' + q.count; el.classList.toggle('folded', !!q); return; }
-    el.hidden = false;
-    el.classList.remove('folded');
-    const text = `Goal ${q.index + 1}/${q.count}: ${q.text}${q.need > 1 ? ` (${Math.floor(q.have)}/${q.need})` : ''}`;
-    if (el.textContent !== text) el.textContent = text;
-    const title = `Reward: ${rewardText(q.reward)}. Tap to fold this away.`;
-    if (el.title !== title) el.title = title;
+    el.hidden = !q;
+    if (!q) return;
+    const progress = q.need > 1 ? `${Math.floor(q.have)}/${q.need}` : '';
+    const sentence = `Goal ${q.index + 1}/${q.count}: ${q.text}${progress ? ` (${progress})` : ''}`;
+    if (this.questIndex !== q.index) {
+      this.questIndex = q.index;
+      this.questLeft = 0;
+      el.replaceChildren(goalPicture(q.text), document.createElement('span'));
+    }
+    const text = this.questLeft > 0 ? sentence : progress || `${q.index + 1}/${q.count}`;
+    const span = el.lastElementChild;
+    if (span.textContent !== text) span.textContent = text;
+    const title = `${sentence}. Reward: ${rewardText(q.reward)}.`;
+    if (el.title !== title) { el.title = title; el.setAttribute('aria-label', sentence); }
   }
 
   update(dt) {
@@ -868,10 +1043,11 @@ export class Hud {
     const call = openHelpCall(w, this.me);
     this.helpBox.hidden = !call || call.tick === this.helpTick;
     while (w.messages.length > 0) this.showMessage(w.messages.shift());
-    if (this.messageLeft > 0) {
-      this.messageLeft -= dt;
-      if (this.messageLeft <= 0) this.message.classList.remove('shown', 'go');
-    }
+    if (this.questLeft > 0) this.questLeft -= dt;
+    const attackOn = this.alerts.items.some((a) => a.attack)
+      && w.settlers.some((t) => !t.retired && (t.state === S.ATTACKING || t.state === S.SHOOTING) && w.foes(t.player, this.me));
+    this.alerts.tick(dt, attackOn);
+    this._renderAlerts();
     // the game is over; or, playing with an ally, your town has fallen and you watch them
     const ending = w.result || (w.out[this.me] ? 'out' : '');
     if (ending && this.resultShown !== ending) {
@@ -898,7 +1074,6 @@ export class Hud {
     this.refreshLeft = 0.25;
     this._updateActions();
     this._updateCounts();
-    this._goalHints();
     this._remember(); // after the messages above, so they can see what changed
     this.research.update(w, this.me);
     if (!this.overview.hidden) {
@@ -907,32 +1082,7 @@ export class Hud {
     }
     const me = this.me;
     this._sampleStock();
-    const known = new Set(STOCK_GROUPS.flatMap(([, ids]) => ids));
-    const groups = [...STOCK_GROUPS, ['Other', Object.keys(GOODS).filter((g) => !known.has(g))]];
-    const inTower = (g) => w.buildings.reduce((n, b) => n + (b.player === me && !b.demolished && !b.razed && b.claimed && troopOf(b.def) === g ? b.garrison.length : 0), 0);
-    const onGround = (g) => w.stored(g, me) + w.settlers.filter((s) => !s.retired && s.player === me && s.role === g).length;
-    let shape = ''; // which goods are shown and how many digits each takes: what the fit depends on
-    let goods = groups.map(([title, ids]) => {
-      const shown = ids.filter((g) => g in GOODS && (w.stored(g, me) > 0 || (w.statsOf(me)[g] || 0) > 0 || ALWAYS_SHOWN.includes(g) || ((g === 'soldier' || g === 'archer') && inTower(g) > 0)));
-      if (shown.length === 0) return '';
-      const head = `<i>${title}</i>`;
-      shape += `${title}:`;
-      const items = shown.map((g) => {
-        if (g === 'soldier' || g === 'archer') {
-          const ground = onGround(g);
-          const towers = inTower(g);
-          const low = g === 'soldier' && ground < 6;
-          const label = towers > 0 ? `${ground}<small>+${towers}</small>` : `${ground}`;
-          shape += `${g}${String(ground).length}.${towers > 0 ? String(towers).length : 0},`;
-          const tip = `${goodName(g)}: ${ground} on ground, ${towers} in towers${low ? ' (low reserve: under 6)' : ''}${this.rateText(g)}`;
-          return `<span class="it${low ? ' short' : ''}" data-tip="${tip}"><img src="${goodIcon(g)}" alt="${goodName(g)}">${label}</span>`;
-        }
-        shape += `${g}${String(w.stored(g, me)).length},`;
-        return `<span class="it" data-tip="${goodName(g)}${this.rateText(g)}"><img src="${goodIcon(g)}" alt="${goodName(g)}">${w.stored(g, me)}</span>`;
-      });
-      return `<span class="grp">${head}${items.join('')}</span>`;
-    }).join('');
-    const groundSoldiers = onGround('soldier');
+    const groundSoldiers = this.onGround('soldier');
     if (groundSoldiers < 6 && !this.lowSoldiersWarned && w.tick > 0) {
       this.lowSoldiersWarned = true;
       this.showMessage(`Low army reserve: only ${groundSoldiers} soldier${groundSoldiers === 1 ? '' : 's'} on the ground`);
@@ -940,20 +1090,10 @@ export class Hud {
       this.lowSoldiersWarned = false;
     }
     this._updateWaiting();
+    this.guide.update();
     if (this.help.isOpen) this.help.update(w, this.me, this);
-    const percent = this.forging();
-    if (percent !== null) {
-      goods += `<span class="it" data-tip="Forging a tool"><img src="${pictureIcon('forge')}" alt="Forging a tool">${percent}%</span>`;
-      shape += `forge${String(percent).length},`;
-    }
-    const pop = `${w.population(me)}/${w.maxSettlers(me)}`;
-    const free = w.idleCarriers(me).length;
-    const people = `<span class="it" data-tip="Settlers: ${w.population(me)} of ${w.maxSettlers(me)}, ${free} carriers free to take a job"><img src="${pictureIcon('settler')}" alt="Settlers">${pop} <small>${free} free</small></span>`;
-    shape += `people${pop.length}.${String(free).length}`;
-    // each half is left alone when nothing in it changed, so a tip stays put
-    if (goods !== this.goodsHtml) { this.goodsHtml = goods; this.stockGoods.innerHTML = goods; }
-    if (people !== this.peopleHtml) { this.peopleHtml = people; this.stockPeople.innerHTML = people; }
-    if (shape !== this.stockShape) { this.stockShape = shape; this._fitStock(); }
+    this._updateBar();
+    if (!this.goods.hidden) this._renderGoods();
     this._updateClock();
     // the top bar's height can change, so what hangs under it has to be told how tall it is
     document.documentElement.style.setProperty('--top-h', `${$('top').offsetHeight}px`);
@@ -961,14 +1101,140 @@ export class Hud {
     this.info.textContent = this.selected ? this.describe(this.selected) : this.hint();
   }
 
-  /** Keeps the goods on one line: first the group names go, then the pictures shrink, then it scrolls. */
-  _fitStock() {
-    const el = this.stockGoods;
-    el.classList.remove('tight', 'tighter', 'over');
-    for (const step of ['tight', 'tighter', 'over']) {
-      if (el.scrollWidth <= el.clientWidth) return;
-      el.classList.add(step);
+  /** Soldiers or archers standing in your towers. */
+  inTower(g) {
+    return this.world.buildings.reduce((n, b) => n + (b.player === this.me && !b.demolished && !b.razed && b.claimed && troopOf(b.def) === g ? b.garrison.length : 0), 0);
+  }
+
+  onGround(g) {
+    return this.world.stored(g, this.me) + this.world.settlers.filter((s) => !s.retired && s.player === this.me && s.role === g).length;
+  }
+
+  /** The goods a site or a waiting workshop still has to get. */
+  missingGoods(b) {
+    let goods = [];
+    if (!b.constructed) goods = Object.entries(b.cost).filter(([g, n]) => n > cnt(b.delivered, g)).map(([g]) => g);
+    else if (b.kind === 'convert') goods = recipesOf(b.def).flatMap((r) => missingInputs(b, FOODS, r.input)).map((g) => (g === 'food' ? 'bread' : g));
+    return [...new Set(goods)].filter((g) => Object.hasOwn(GOODS, g));
+  }
+
+  /** What is short now: { good: how many want it }. A building's want counts after 8 s. */
+  _wantedGoods() {
+    const w = this.world;
+    if (this.shortWorld !== w) { this.shortWorld = w; this.shortShown.clear(); this.missingSince.clear(); }
+    const at = {};
+    for (const b of w.buildings) {
+      if (b.player !== this.me || b.demolished || b.razed || b.paused) continue;
+      if (b.constructed && this.waitingKind(b) !== 'materials') continue;
+      for (const g of this.missingGoods(b)) if (w.stored(g, this.me) === 0) (at[g] ||= []).push(b.id);
     }
+    this.shortAt = at;
+    for (const g of this.missingSince.keys()) if (!at[g]) this.missingSince.delete(g);
+    const wanted = {};
+    for (const [g, ids] of Object.entries(at)) {
+      if (!this.missingSince.has(g)) this.missingSince.set(g, w.tick);
+      if (w.tick - this.missingSince.get(g) >= 8 * TICKS_PER_SECOND) wanted[g] = ids.length;
+    }
+    if (BUILDINGS[this.mode]) for (const g of this.shortOf(this.mode)) wanted[g] = (wanted[g] || 0) + 1;
+    return wanted;
+  }
+
+  _amount(g) {
+    if (g !== 'soldier' && g !== 'archer') return `${this.world.stored(g, this.me)}`;
+    const towers = this.inTower(g);
+    return `${this.onGround(g)}${towers > 0 ? `<small>+${towers}</small>` : ''}`;
+  }
+
+  _chip(g, short) {
+    const rate = this.rateText(g);
+    const arrow = rate ? `<small>${rate.includes('+') ? '\u25b2' : '\u25bc'}</small>` : '';
+    const tip = `${goodName(g)}${g === 'soldier' || g === 'archer' ? ' (on ground + in towers)' : ''}${rate}`;
+    const low = g === 'soldier' && this.onGround(g) < 6;
+    return `<button type="button" class="chip${short || low ? ' short' : ''}" data-good="${g}" data-tip="${short ? `Short: ${tip}` : tip}">`
+      + `<img src="${goodIcon(g)}" alt="${goodName(g)}">${this._amount(g)}${arrow}</button>`;
+  }
+
+  _updateBar() {
+    const w = this.world;
+    const me = this.me;
+    const short = shortList(this.shortShown, this._wantedGoods(), w.tick / TICKS_PER_SECOND);
+    const shortHtml = short.map((g) => this._chip(g, true)).join('');
+    const watchHtml = this.watch.filter((g) => !short.includes(g)).map((g) => this._chip(g, false)).join('');
+    const pop = `${w.population(me)}/${w.maxSettlers(me)}`;
+    const free = w.idleCarriers(me).length;
+    const people = `<span class="chip" data-tip="Settlers: ${w.population(me)} of ${w.maxSettlers(me)}, ${free} carriers free to take a job"><img src="${pictureIcon('settler')}" alt="Settlers">${pop} <small>${free}<span class="word"> free</span></small></span>`;
+    // each part is left alone when nothing in it changed, so a tip stays put
+    let changed = false;
+    for (const [key, el, html] of [['peopleHtml', this.stockPeople, people], ['shortHtml', this.shortChips, shortHtml], ['watchHtml', this.watchChips, watchHtml]]) {
+      if (html !== this[key]) { this[key] = html; el.innerHTML = html; changed = true; }
+    }
+    if (changed) this._fitChips();
+  }
+
+  /** One line, never two: what does not fit goes from the right, watched chips first. */
+  _fitChips() {
+    const chips = [...this.shortChips.children, ...this.watchChips.children];
+    for (const el of chips) el.hidden = false;
+    while (chips.length && this.stock.scrollWidth > this.stock.clientWidth) chips.pop().hidden = true;
+  }
+
+  /** A tapped short chip: the next building waiting for that good, else the list. */
+  showShort(g) {
+    const ids = this.shortAt[g] || [];
+    if (!ids.length) { this.showGoods(true, g); return; }
+    this.shortNext = (this.shortNext || 0) % ids.length;
+    const b = this.world.buildings[ids[this.shortNext++]];
+    if (b && !b.demolished) this.onShowBuilding(b);
+  }
+
+  // --- All goods ----------------------------------------------------------------
+
+  _bindGoods() {
+    this.goods = $('goods');
+    $('goodsbtn').addEventListener('click', () => this.showGoods(this.goods.hidden));
+    this.goods.addEventListener('click', (e) => {
+      const eye = e.target.closest('[data-watch]');
+      if (!eye) return;
+      const g = eye.dataset.watch;
+      this.watch = this.watch.includes(g) ? this.watch.filter((x) => x !== g) : [...this.watch, g].slice(-WATCH_MAX);
+      saveWatch(browserStorage(), this.watch);
+      this._renderGoods();
+      this._updateBar();
+    });
+    document.addEventListener('pointerdown', (e) => {
+      if (this.goods.hidden || this.goods.contains(e.target) || this.stock.contains(e.target) || e.target.closest?.('#goodsbtn')) return;
+      this.showGoods(false);
+    }, true);
+    document.addEventListener('keydown', (e) => { if (e.key === 'Escape') this.showGoods(false); });
+  }
+
+  showGoods(open, good) {
+    if (!this.world) return;
+    if (open) {
+      this.showOverview(false);
+      this._renderGoods();
+    }
+    this.goods.hidden = !open;
+    $('goodsbtn').classList.toggle('on', open);
+    if (open && good) this.goods.querySelector(`[data-row="${good}"]`)?.scrollIntoView({ block: 'center' });
+  }
+
+  _renderGoods() {
+    const known = new Set(STOCK_GROUPS.flatMap(([, ids]) => ids));
+    const groups = [...STOCK_GROUPS, ['Other', Object.keys(GOODS).filter((g) => !known.has(g))]];
+    const percent = this.forging();
+    let html = percent === null ? '' : `<p><img src="${pictureIcon('forge')}" alt=""> Forging a tool: ${percent}%</p>`;
+    for (const [title, ids] of groups) {
+      const rows = ids.filter((g) => Object.hasOwn(GOODS, g)).map((g) => {
+        const on = this.watch.includes(g);
+        const low = g === 'soldier' && this.onGround(g) < 6;
+        return `<div class="good${low || this.shortShown.has(g) ? ' short' : ''}" data-row="${g}"><img src="${goodIcon(g)}" alt=""><span>${goodName(g)}</span>`
+          + `<b>${this._amount(g)}</b><em>${this.rateText(g).replace(/^, /, '')}</em>`
+          + `<button type="button" class="eye${on ? ' on' : ''}" data-watch="${g}" aria-pressed="${on}" aria-label="Watch ${goodName(g)}">${UI_ICONS.eye}</button></div>`;
+      }).join('');
+      if (rows) html += `<section><h3>${title}</h3>${rows}</section>`;
+    }
+    if (html !== this.goodsHtml) { this.goodsHtml = html; this.goods.innerHTML = html; }
   }
 
   /** The time and season, on the minimap. */
@@ -978,27 +1244,6 @@ export class Hud {
     const season = seasonLabel(this.world);
     if (this.clockTime.textContent !== time) this.clockTime.textContent = time;
     if (this.clockSeason.textContent !== season) this.clockSeason.textContent = season;
-  }
-
-  /** During the first goal, rings the two cards it asks for (or the tab that holds them). */
-  _goalHints() {
-    const w = this.world;
-    const me = this.me;
-    const want = new Set();
-    if (currentQuest(w, me)?.index === 0) {
-      for (const id of ['woodcutter', 'sawmill']) {
-        // sites count, and so does a placement still waiting while paused
-        const have = w.buildings.some((b) => b.typeId === id && b.player === me && !b.demolished && !b.razed)
-          || w.commands.some((c) => c.type === 'place' && c.building === id && (c.player || me) === me);
-        const btn = this.buttons[id];
-        if (have || !btn || this.mode === id) continue;
-        const group = this.tabs.find((t) => t.group.contains(btn));
-        want.add(group && group.group.hidden ? group.tab : btn);
-      }
-    }
-    for (const el of this.hinted) if (!want.has(el)) el.classList.remove('hint');
-    for (const el of want) if (!this.hinted.has(el)) el.classList.add('hint');
-    this.hinted = want;
   }
 
   /** Notes what is in store every few seconds, to tell how fast each good is rising or falling. */
@@ -1054,8 +1299,26 @@ export class Hud {
     const parts = WAIT_KINDS.filter(([k]) => byKind[k].length > 0).map(([k, label]) => `${byKind[k].length} ${label}`);
     this.waitingBtn.hidden = parts.length === 0;
     const summary = `Waiting: ${parts.join(', ')}`;
-    this.waitingBtn.textContent = summary;
+    this.waitingBtn.textContent = `Waiting ${this.waitingIds.length}`;
     this.waitingBtn.title = `${summary} — click or press N to jump to each`;
+    this.alerts?.stuck(this._stuckGroups(byKind));
+  }
+
+  /** The stuck buildings by what they lack: "3 need logs". */
+  _stuckGroups(byKind) {
+    const groups = new Map();
+    for (const [kind] of WAIT_KINDS) {
+      for (const b of byKind[kind]) {
+        const good = kind === 'materials' ? this.missingGoods(b)[0] : null;
+        const what = { materials: ['need', good ? goodName(good).toLowerCase() : 'goods'], tool: ['need', 'a tool'], worker: ['need', 'a worker'],
+          full: ['are', 'full'], empty: ['have', 'nothing left nearby'], cutoff: ['are', 'cut off'] }[kind];
+        const key = `stuck:${what.join(' ')}`;
+        if (!groups.has(key)) groups.set(key, { key, what, ids: [] });
+        groups.get(key).ids.push(b.id);
+      }
+    }
+    const one = { need: 'needs', are: 'is', have: 'has' };
+    return [...groups.values()].map(({ key, what: [verb, rest], ids }) => ({ key, ids, text: `${ids.length} ${ids.length === 1 ? one[verb] : verb} ${rest}` }));
   }
 
   /** Clears waiting-building state when switching worlds. */
@@ -1065,6 +1328,7 @@ export class Hud {
     this.waitingNext = 0;
     this.waitWorld = null;
     this.waitSince = new Map();
+    this.alerts?.clearStuck();
     if (this.waitingBtn) this.waitingBtn.hidden = true;
   }
 
@@ -1090,20 +1354,8 @@ export class Hud {
   }
 
   _hint() {
-    if (this.mode === 'demolish') {
-      return this.armed
-        ? `${this.confirmText()} Tap the ${this.world.buildings[this.armed.id].name} again.`
-        : 'Tap one of your buildings twice to demolish it. Tap the hammer again to stop.';
-    }
-    if (this.mode) {
-      const def = BUILDINGS[this.mode];
-      return `Tap ${def.seam || 'the map'} to place a ${def.name} (costs ${costText(def)}). Tap its button again to stop.`;
-    }
-    // the way around the screen, until a building has been looked at or it has been up a while
-    this.introSince ??= performance.now();
-    if (this.selected || performance.now() - this.introSince > INTRO_HINT_SECONDS * 1000) this.introDone = true;
-    if (this.introDone) return '';
-    return `Tap a building to see what it's doing. Drag to move, ${mouse() ? 'scroll' : 'pinch'} to zoom.`;
+    if (this.mode === 'demolish' && this.armed) return `${this.confirmText()} Tap the ${this.world.buildings[this.armed.id].name} again.`;
+    return '';
   }
 
   describe(b) {

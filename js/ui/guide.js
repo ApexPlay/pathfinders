@@ -164,6 +164,7 @@ export class Guide {
     const locked = {};
     const short = {};
     for (const type in hud.buttons) {
+      if (!BUILDINGS[type]) continue; // the Demolish tab
       locked[type] = !!lockedText(w, me, type);
       short[type] = hud.shortOf(type).length > 0;
     }
@@ -188,7 +189,7 @@ export class Guide {
       paused: hud.paused,
       nothingDone: goal === 0 && mine.length <= this.startCount,
       busy: Date.now() < this.quietUntil || !!hud.selected || !!(menu && !menu.hidden)
-        || !!hud.help?.isOpen || !!hud.research?.isOpen || (!!hud.overview && !hud.overview.hidden),
+        || !!hud.help?.isOpen || !!hud.research?.isOpen || (!!hud.overview && !hud.overview.hidden) || (!!hud.goods && !hud.goods.hidden),
     };
   }
 

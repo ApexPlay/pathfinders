@@ -1,5 +1,6 @@
 // The HUD helpers that need no browser: what the guide rings next.
 import { Guide, nextTap } from '../js/ui/guide.js';
+import { shortList, loadWatch, saveWatch, AlertList, SHORT_HOLD } from '../js/ui/hud.js';
 import { World } from '../js/sim/world.js';
 import { BUILDINGS } from '../js/data.js';
 import { check, finish, section } from './report.js';
@@ -78,7 +79,7 @@ const world = new World(1, { openTech: true });
 const types = Object.keys(BUILDINGS);
 const hud = {
   world, me: world.viewer, mode: 'woodcutter', paused: false, selected: null,
-  buttons: Object.fromEntries(types.map((t) => [t, t])),
+  buttons: Object.fromEntries([...types, 'demolish'].map((t) => [t, t])),
   tabs: [{ group: { hidden: false, contains: () => true } }],
   shortOf: () => [], waitingKind: () => '',
 };
@@ -102,5 +103,42 @@ check(real('woodcutter', hud.guideCell % world.map.width, Math.floor(hud.guideCe
 searches = 0;
 guide.update();
 check(searches === 0, 'the spot is remembered');
+
+section('top bar');
+{
+  const shown = new Map();
+  check('short goods come most wanted first', shortList(shown, { log: 1, stone: 3 }, 0).join() === 'stone,log');
+  check('a short chip is held for a while', shortList(shown, { log: 1 }, SHORT_HOLD - 1).join() === 'log,stone');
+  check('and goes after that', shortList(shown, { log: 1 }, SHORT_HOLD).join() === 'log');
+  const many = { log: 1, plank: 2, stone: 3, grain: 4, bread: 5 };
+  shortList(shown, many, 100);
+  check('a newcomer does not push out a chip that just showed', !shortList(shown, { ...many, coal: 9 }, 101).includes('coal'));
+  check('later the most wanted get in, five at most', shortList(shown, { ...many, coal: 9 }, 200).join() === 'coal,bread,grain,stone,plank');
+}
+{
+  const store = (value) => ({ getItem: () => value, setItem() {} });
+  const usual = 'plank,stone,bread';
+  check('watch list: nothing stored gives the usual three', loadWatch(store(null)).join() === usual);
+  check('watch list survives garbage', loadWatch(store('{oops')).join() === usual && loadWatch(store('{"a":1}')).join() === usual);
+  check('watch list survives blocked or missing storage', loadWatch({ getItem() { throw new Error('no'); } }).join() === usual && loadWatch(null).join() === usual);
+  check('unknown goods are dropped', loadWatch(store('["log","nonsense","toString"]')).join() === 'log');
+  saveWatch({ setItem() { throw new Error('full'); } }, ['log']);
+}
+{
+  const list = new AlertList();
+  list.add('Sawmill ran out of logs', { target: {} });
+  list.add('Sawmill ran out of logs', { target: {} });
+  check('the same news updates its pill', list.items.length === 1);
+  list.add('An army is marching on you', { target: {}, attack: true });
+  list.stuck([{ key: 'stuck:a', text: '3 need logs', ids: [1, 2, 3] }]);
+  list.add('Harvest is in');
+  check('three pills at most, and the attack stays', list.items.length === 3 && list.items.some((a) => a.attack));
+  list.tick(40, true);
+  check('the rest run out, the attack lasts while it is on', list.items.length === 1 && list.items[0].attack);
+  list.tick(1, false);
+  check('then goes', list.items.length === 0);
+  list.stuck([{ key: 'stuck:a', text: '3 need logs', ids: [1, 2, 3] }]);
+  check('a stuck group already told does not come back', list.items.length === 0);
+}
 
 finish('hud');
