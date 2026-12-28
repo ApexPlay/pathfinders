@@ -249,6 +249,7 @@ js/
     idle.js             stands idle carriers in an arc before their headquarters
     paths.js            draws the worn dirt trails
     art.js              every picture in the game, drawn in code
+    figure.js           the people's heads, bodies and legs, cached as sprites
     camera.js           pan, zoom, tap (touch, mouse and trackpad)
     turned.js           a quarter-turned copy of what the ground and trails read
     iso.js              grid <-> isometric screen math
