@@ -104,6 +104,7 @@ const SPEAKER = '<path d="M3 7.5h3L10 4v12l-4-3.5H3z"/>';
 
 /** Line icons for the top bar's small buttons (Pause and Menu start out in index.html). */
 export const UI_ICONS = {
+  eye: svg('<path d="M10 5c-4 0-6.800 3-8 5 1.200 2 4 5 8 5s6.800-3 8-5c-1.200-2-4-5-8-5zm0 8a3 3 0 1 1 0-6 3 3 0 0 1 0 6z"/>'),
   pause: svg('<path d="M5 4h3.5v12H5zM11.5 4H15v12h-3.5z"/>'),
   play: svg('<path d="M6 4l10 6-10 6z"/>'),
   sound: svg(`${SPEAKER}<path d="M12.5 7.5a3.6 3.6 0 0 1 0 5M14.8 5.3a7 7 0 0 1 0 9.4" ${STROKE}/>`),

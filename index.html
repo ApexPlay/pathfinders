@@ -24,15 +24,15 @@
 <body>
   <canvas id="game" aria-label="Game map"></canvas>
   <div id="hud">
-    <button id="quest" type="button" hidden></button>
     <button id="signalbtn" type="button" hidden>Signal</button>
     <button id="scoutbtn" type="button" hidden>Scout</button>
     <div id="signals" class="panel" hidden></div>
     <div id="top" class="panel">
-      <div id="stock"><div id="stockgoods"></div><div id="stockpeople"></div></div>
+      <div id="stock"><div id="stockpeople"></div><div id="shortchips" aria-label="Goods running short"></div><div id="watchchips" aria-label="Watched goods"></div></div>
       <button id="waiting" type="button" hidden></button>
+      <button id="goodsbtn" type="button">All goods</button>
       <div id="play">
-        <button id="overviewbtn" type="button" aria-label="Goods and workers">Goods</button>
+        <button id="overviewbtn" type="button" aria-label="Buildings and workers">Town</button>
         <button id="researchbtn" type="button" aria-label="Research">Research</button>
         <button id="festival" type="button">Festival</button>
         <button id="enemy" type="button">Enemy</button>
@@ -45,6 +45,7 @@
         <button id="helpbtn" type="button" aria-label="Help and stuck clues" title="Help &amp; stuck clues (?)">?</button>
       </div>
     </div>
+    <div id="goods" class="panel" role="dialog" aria-label="All goods" hidden></div>
     <canvas id="minimap" class="panel" aria-label="Map of the whole island"></canvas>
     <div id="clock"><b></b><span></span></div>
     <div id="turn">
@@ -55,15 +56,18 @@
       <button id="turnl" type="button" aria-label="Turn the map left" title="Turn the map left (Q)">&#8634;</button>
       <button id="turnr" type="button" aria-label="Turn the map right" title="Turn the map right (E)">&#8635;</button>
     </div>
-    <div id="message"></div>
+    <div id="corner">
+      <button id="quest" type="button" hidden></button>
+      <div id="alerts" aria-live="polite"></div>
+    </div>
     <div id="helpcall" hidden><span>Your ally is under attack. Send soldiers to help?</span><button id="helpsend" type="button">Send</button><button id="helpno" type="button">No thanks</button></div>
     <div id="threats"></div>
     <div id="research" class="panel" role="dialog" aria-label="Research" hidden>
       <header><b>Research</b><span id="researchpoints"></span><button id="researchclose" type="button">Close</button></header>
       <div id="researchbody"></div>
     </div>
-    <div id="overview" class="panel" role="dialog" aria-label="Goods and workers" hidden>
-      <header><b>Goods &amp; workers</b><button id="overviewclose" type="button">Close</button></header>
+    <div id="overview" class="panel" role="dialog" aria-label="Buildings and workers" hidden>
+      <header><b>Buildings &amp; workers</b><button id="overviewclose" type="button">Close</button></header>
       <div id="overviewbody"></div>
     </div>
     <div id="help" class="panel" role="dialog" aria-label="Help and clues" hidden>
