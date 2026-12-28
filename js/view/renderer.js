@@ -336,7 +336,7 @@ export class Renderer {
           this.petSpots.push([it[2].pet, it[3], it[4]]);
           break;
         case BUILDING: {
-          art.drawBuilding(ctx, it[3], it[4], it[2], time, it[2].id === ui.selectedId);
+          art.drawBuilding(ctx, it[3], it[4], it[2], time, it[2].id === ui.selectedId, this.world.map);
           if (ui.marked.has(it[2].id)) markForDemolition(ctx, it[3], it[4]);
           const bs = art.styleOf(it[2].typeId);
           const bh = bs.h + bs.roof + 4;
