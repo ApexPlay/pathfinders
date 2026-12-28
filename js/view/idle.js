@@ -69,6 +69,11 @@ export class IdleCrowd {
     this.reset();
   }
 
+  /** How an idle settler stands or sits, for drawSettler. None yet. */
+  poseOf(s) {
+    return null;
+  }
+
   reset() {
     this.entries = new Map(); // settler id -> where it stands or walks
     this.halls = [];

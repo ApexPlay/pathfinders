@@ -4,7 +4,7 @@
   "type": "module",
   "description": "A Settlers-style economy game that runs in the browser.",
   "scripts": {
-    "test": "node tests/data.test.js && node tests/rules.test.js && node tests/sim.test.js",
+    "test": "node tests/data.test.js && node tests/rules.test.js && node tests/sim.test.js && node tests/bstate.test.js && node tests/card.test.js && node tests/hud.test.js && node tests/land.test.js && node tests/buildings.test.js && node tests/people.test.js",
     "check": "node tools/check.js",
     "start": "node tools/serve.js"
   }

@@ -9,7 +9,7 @@
 import { BUILDINGS } from '../data.js';
 import { S, Settler } from '../sim/settler.js';
 import { traderAt, restingAt } from '../sim/tradepost.js';
-import { TILE_W, TILE_H, toWorld, rawToWorld, depth, fromView, viewSize, diamond } from './iso.js';
+import { TILE_W, TILE_H, toWorld, depth, viewSize, diamond } from './iso.js';
 import { turnedWorld } from './turned.js';
 import { FogLayer } from './fog.js';
 import { Paths } from './paths.js';
@@ -17,30 +17,21 @@ import { Ground, DEEP_WATER } from './ground.js';
 import * as art from './art.js';
 import { festivalLeft } from '../sim/festival.js';
 import { SAPLING_TICKS } from '../sim/world.js';
-import { sprite, stamp, setFar } from './sprites.js';
+import { setFar } from './sprites.js';
 import { petOf, petAt } from './looks.js';
 import { drawDaylight } from './daylight.js';
 import { IdleCrowd } from './idle.js';
+import { Yards } from './yards.js';
+import { Border } from './border.js';
+import { Badges } from './badges.js';
 import { Weather } from './weather.js';
 
-const BORDER_C = [0.86, 0.18, 0.14];
-const ENEMY_BORDER_C = [0.24, 0.36, 0.9];
-const ALLY_BORDER_C = [0.36, 0.92, 0.4]; // player 3, an ally in a game against the computer
 export const BACKGROUND = art.css(DEEP_WATER);
 
 const TREE = 0;
 const ROCK = 1;
 const BUILDING = 2;
 const SETTLER = 3, PLANT = 4, DECOR = 5, DEER = 9, PET = 10, FIND = 11, PING = 12, BOAT = 13;
-
-/** A carved boundary stone with a band of the owner's colour. */
-function postBody(c, color = BORDER_C) {
-  art.softShadow(c, 1.5, 0.5, 6, 2.4, 0.35);
-  art.poly(c, [[-3.4, 0], [-3, -7.6], [0, -9.8], [0, 1.4]], 'rgb(132,126,116)');
-  art.poly(c, [[0, 1.4], [0, -9.8], [3, -7.6], [3.4, 0]], 'rgb(188,180,166)');
-  art.poly(c, [[-3.1, -6], [0, -4.8], [3.1, -6], [3, -3.4], [0, -2.2], [-3, -3.4]], art.css(color));
-  art.outline(c, [[-3.4, 0], [-3, -7.6], [0, -9.8], [3, -7.6], [3.4, 0], [0, 1.4]], 'rgba(40,36,30,0.6)', 0.8);
-}
 
 const PET_FAR = 0.45; // pets are small, so they stay in view further out than the rest
 const FAR = 0.7;     // zoomed out past this, what is too small to see is left out or held still
@@ -71,9 +62,9 @@ export class Renderer {
     this.ground = new Ground();
     this.paths = new Paths();
     this.fog = new FogLayer();
-    this.territoryVersion = -1;
-    this.sides = null; // built by _buildTerritory
-    this.posts = [];
+    this.yards = new Yards();
+    this.border = new Border();
+    this.badges = new Badges();
     this.slow = 0;
     this.lastTime = 0;
     this.weather = new Weather();
@@ -103,7 +94,7 @@ export class Renderer {
       y1: (W + H) * TILE_H * 0.5 + TILE_H,
     };
     this.ground.setWorld(turnedWorld(this.world), this.bounds, this.world);
-    this.territoryVersion = -1;
+    this.border.reset();
     this.fog.reset();
     this.paths.setWorld(this.world);
   }
@@ -159,14 +150,15 @@ export class Renderer {
     this.ground.still = far;
     this.ground.scale = s > 1.3 ? 2 : 1; // sharp chunks only when zoomed in enough to need them
     this.ground.draw(ctx, view, time);
-    this._drawYards(ctx, view);
+    this.yards.draw(ctx, view, this.world);
     this.paths.draw(ctx);
-    this._drawTerritory(ctx, view, far);
+    this.border.draw(ctx, this.world, view, far);
     const map = world.map;
     const W = map.width;
     this._drawFields(ctx, view, time);
     this._drawSelectedRadius(ctx, ui);
     this._drawCursor(ctx, ui);
+    this._drawGuide(ctx, ui, time);
     this._drawOrdered(ctx);
 
     art.setParty(festivalLeft(world, world.viewer) > 0);
@@ -368,7 +360,7 @@ export class Renderer {
           ctx.save();
           ctx.translate(it[3], it[4]);
           ctx.scale(PEOPLE, PEOPLE);
-          art.drawSettler(ctx, 0, 0, it[2], time, map.width, !far);
+          art.drawSettler(ctx, 0, 0, it[2], time, map.width, !far, this.idle.poseOf(it[2]));
           ctx.restore();
       }
     }
@@ -380,7 +372,7 @@ export class Renderer {
         ctx.save();
         ctx.translate(it[3], it[4]);
         ctx.scale(PEOPLE, PEOPLE);
-        art.drawSettler(ctx, 0, 0, it[2], time, map.width, false);
+        art.drawSettler(ctx, 0, 0, it[2], time, map.width, false, this.idle.poseOf(it[2]));
         ctx.restore();
       }
       ctx.restore();
@@ -388,6 +380,7 @@ export class Renderer {
     for (const [x, y, st] of chips) art.drawChips(ctx, x, y, st, time);
     this._drawScouts(ctx);
     this._drawTraders(ctx, time);
+    this.badges.draw(ctx, world, ui, time, far);
     this.fog.draw(ctx, world);
     drawDaylight(ctx, world, alpha, view);
     ctx.save();
@@ -472,122 +465,6 @@ export class Renderer {
     }
   }
 
-  /** The worn yard under each headquarters: one stamped picture, over the ground and under the trails. */
-  _drawYards(ctx, view) {
-    const { map, hqIds, buildings } = this.world;
-    for (const id of hqIds) {
-      const b = buildings[id];
-      if (!b || b.razed || b.demolished) continue;
-      const p = toWorld(b.x, b.y);
-      if (p.x < view.x0 - 20 || p.x > view.x1 + 20 || p.y < view.y0 - 20 || p.y > view.y1 + 20) continue;
-      let open = true; // by water or rock the yard is drawn smaller, so it does not cover them
-      for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) if (!map.isGrass(b.x + dx, b.y + dy)) open = false;
-      const k = open ? 1 : 0.65;
-      const yard = sprite(open ? 'yard' : 'yard-small', 100 * k, 58 * k, 58 * k, (c) => { c.scale(k, k); art.drawYard(c); });
-      stamp(ctx, yard, p.x, p.y + 10);
-    }
-  }
-
-  /** The glow and border posts of the land each side owns. Rebuilt only when it changes. */
-  _buildTerritory() {
-    const terr = this.world.territory;
-    const map = this.world.map;
-    const side = () => ({ tint: new Path2D(), border: new Path2D(), rough: new Path2D(), corners: new Map() });
-    const sides = [side(), side(), side()]; // the player, the enemy, the ally
-    const posts = [];
-    // walked in the turned map's own cells, so each edge faces the way it is drawn
-    const { w: VW, h: VH } = viewSize();
-    const ownerAt = (rx, ry) => { const [x, y] = fromView(rx, ry); return terr.ownerAt(x, y); };
-    const grassAt = (rx, ry) => map.isGrass(...fromView(rx, ry));
-    for (let y = 0; y < VH; y++) {
-      for (let x = 0; x < VW; x++) {
-        const who = ownerAt(x, y);
-        if (who === 0) continue;
-        const own = sides[who === 1 ? 0 : who === 3 ? 2 : 1];
-        const p = rawToWorld(x, y);
-        // each corner with its number in the lattice of cell corners
-        const top = [p.x, p.y - TILE_H / 2, y * (VW + 1) + x];
-        const right = [p.x + TILE_W / 2, p.y, y * (VW + 1) + x + 1];
-        const bottom = [p.x, p.y + TILE_H / 2, (y + 1) * (VW + 1) + x + 1];
-        const left = [p.x - TILE_W / 2, p.y, (y + 1) * (VW + 1) + x];
-        const grass = grassAt(x, y);
-        if (grass) {
-          const t = own.tint;
-          t.moveTo(top[0], top[1]);
-          t.lineTo(right[0], right[1]);
-          t.lineTo(bottom[0], bottom[1]);
-          t.lineTo(left[0], left[1]);
-          t.closePath();
-        }
-        const edges = [[-1, 0, left, top], [0, -1, top, right], [1, 0, right, bottom], [0, 1, bottom, left]];
-        for (const [dx, dy, a, b] of edges) {
-          if (ownerAt(x + dx, y + dy) === who) continue;
-          const edge = { x: (a[0] + b[0]) / 2, y: (a[1] + b[1]) / 2, rough: !grass || !grassAt(x + dx, y + dy) };
-          for (const v of [a, b]) {
-            let corner = own.corners.get(v[2]);
-            if (!corner) own.corners.set(v[2], corner = { x: v[0], y: v[1], edges: [] });
-            corner.edges.push(edge);
-          }
-          if ((x + y) % 2 === 0) posts.push([edge.x, edge.y + 1, who]); // every other edge
-        }
-      }
-    }
-    for (const own of sides) {
-      for (const { x, y, edges } of own.corners.values()) {
-        // where the line just passes through, round the corner off from one edge's middle to the next
-        for (let i = 0; i < edges.length; i += 2) {
-          const [a, b] = [edges[i], edges[i + 1]];
-          const path = a.rough || b?.rough ? own.rough : own.border;
-          path.moveTo(a.x, a.y);
-          if (edges.length === 2) path.quadraticCurveTo(x, y, b.x, b.y);
-          else {
-            path.lineTo(x, y);
-            if (b) path.lineTo(b.x, b.y);
-          }
-        }
-      }
-      own.corners = null;
-    }
-    posts.sort((a, b) => a[1] - b[1]);
-    this.sides = sides;
-    this.posts = posts;
-    this.territoryVersion = terr.version;
-  }
-
-  _drawTerritory(ctx, view, far) {
-    if (this.territoryVersion !== this.world.territory.version) this._buildTerritory();
-    // each side's land: a faint wash, and a ribbon along the border
-    ctx.lineCap = 'round';
-    ctx.lineJoin = 'round';
-    [
-      ['rgba(255,244,200,0.07)', BORDER_C],
-      ['rgba(120,150,255,0.10)', ENEMY_BORDER_C],
-      ['rgba(120,230,130,0.09)', ALLY_BORDER_C],
-    ].forEach(([wash, color], i) => {
-      const { tint, border, rough } = this.sides[i];
-      ctx.fillStyle = wash;
-      ctx.fill(tint);
-      ctx.strokeStyle = art.css(color, 0.12);
-      ctx.lineWidth = 7;
-      ctx.stroke(border);
-      ctx.strokeStyle = 'rgba(18,22,18,0.28)'; // a dark edge, so a green border still shows on green grass
-      ctx.lineWidth = 4;
-      ctx.stroke(border);
-      ctx.lineWidth = 2.2;
-      ctx.strokeStyle = art.css(color, far ? 0.8 : 0.62);
-      ctx.stroke(border);
-      ctx.strokeStyle = art.css(color, 0.35); // fainter over mountain and water
-      ctx.stroke(rough);
-    });
-    const spr = sprite('post', 10, 14, 5, postBody);
-    const sprE = sprite('post2', 10, 14, 5, (c) => postBody(c, ENEMY_BORDER_C));
-    const sprA = sprite('post3', 10, 14, 5, (c) => postBody(c, ALLY_BORDER_C));
-    for (const [x, y, who] of this.posts) {
-      if (x < view.x0 || x > view.x1 || y < view.y0 || y > view.y1) continue;
-      stamp(ctx, who === 1 ? spr : who === 3 ? sprA : sprE, x, y);
-    }
-  }
-
   _drawFields(ctx, view, time) {
     const map = this.world.map;
     const W = map.width;
@@ -636,6 +513,16 @@ export class Renderer {
     ctx.fill();
     ctx.stroke();
     ctx.restore();
+  }
+
+  /** A pulsing ring on the cell the guide points at (ui.guideCell, -1 for none). */
+  _drawGuide(ctx, ui, time) {
+    const c = ui.guideCell;
+    const map = this.world.map;
+    if (!(c >= 0)) return;
+    const p = toWorld(c % map.width, (c / map.width) | 0);
+    const beat = 0.5 + 0.5 * Math.sin(time * 4);
+    art.outline(ctx, diamond(p.x, p.y, 0.7 + beat * 0.3), `rgba(255,226,110,${0.55 + beat * 0.45})`, 2);
   }
 
   _drawCursor(ctx, ui) {

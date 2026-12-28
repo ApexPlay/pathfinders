@@ -41,7 +41,7 @@ const SAVE_KEY = 'settlers-save-v1';
 const MAX_STEPS_PER_FRAME = 12;
 const DT = 1 / TICKS_PER_SECOND;
 
-const ui = { hoverCell: null, pingKind: '', buildMode: '', selectedId: -1, marked: new Set(), waiting: new Set() };
+const ui = { hoverCell: null, pingKind: '', buildMode: '', selectedId: -1, marked: new Set(), waiting: new Set(), guideCell: -1 };
 let world = null;
 let speed = 1;
 let acc = 0;
