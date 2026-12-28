@@ -292,7 +292,8 @@ button.on { background: #3f7a3a; border-color: #7bd06f; }
   .alert button { font-size: 13px; }
   #info { font-size: 14px; }
   #minimap { width: 120px; height: 60px; top: calc(var(--top-h, 150px) + 50px); } /* under the alerts */
-  #turn { top: calc(var(--top-h, 150px) + 50px + 60px + 6px); }
+  /* two by two under the small map, clear of the alerts */
+  #turn { top: calc(var(--top-h, 150px) + 50px + 60px + 6px); width: 120px; flex-wrap: wrap; justify-content: flex-end; }
   #clock { width: 120px; top: calc(var(--top-h, 150px) + 50px); padding: 3px 5px; }
   #clock b { font-size: 10px; }
   #clock span { display: none; }

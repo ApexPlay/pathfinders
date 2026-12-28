@@ -6,6 +6,7 @@ import { GRASS, WATER, MOUNTAIN, COAL, IRON, GOLD } from '../sim/map.js';
 import { TILE_W, TILE_H, rawToWorld as toWorld, toWorld as liveToWorld, diamond } from './iso.js';
 import * as art from './art.js';
 import { lookOf } from './islandlook.js';
+import { sprite, stamp } from './sprites.js';
 
 const CHUNK = 512;          // chunk size in world units
 const MIN_KEPT = 24;        // chunks to keep even when few show, so memory stays modest on an iPad
@@ -226,7 +227,7 @@ export class Ground {
       }
     }
     // Quietly paint the neighbours so panning never shows holes.
-    if (builds === 0) this._prefetch(cx0 - 1, cx1 + 1, cy0 - 1, cy1 + 1, maxX, maxY);
+    if (builds === 0) this._prefetch(cx0 - 1, cx1 + 1, cy0 - 1, cy1 + 1, maxX, maxY, time);
     // Room for all that shows and the ring painted around it, or a zoomed-out view
     // would throw away chunks it still needs and repaint them every frame.
     const keep = Math.max(MIN_KEPT, (cx1 - cx0 + 3) * (cy1 - cy0 + 3) + 4);
@@ -236,7 +237,10 @@ export class Ground {
     if (!this.still) this._drawSparkles(ctx, view, time);
   }
 
-  /** Fish are drawn every frame, not into the cached ground, so they can swim. */
+  /**
+   * Fish are drawn every frame, not into the cached ground, so they can swim. When
+   * zoomed well out (still), a few cached poses are stamped instead.
+   */
   _drawShoals(ctx, view, time) {
     const map = this.live.map;
     for (let i = 0; i < map.fish.length; i++) {
@@ -245,19 +249,26 @@ export class Ground {
       const y = (i / map.width) | 0;
       const p = liveToWorld(x, y);
       if (p.x < view.x0 || p.x > view.x1 || p.y < view.y0 || p.y > view.y1) continue;
-      art.drawShoal(ctx, p.x, p.y, i, time);
+      if (this.still) {
+        const pose = i % 6;
+        stamp(ctx, sprite('shoal' + pose, 16, 16, 12, (c) => art.drawShoal(c, 0, 0, pose, 2)), p.x, p.y);
+      } else art.drawShoal(ctx, p.x, p.y, i, time);
     }
   }
 
-  _prefetch(cx0, cx1, cy0, cy1, maxX, maxY) {
+  /** Paints at most one missing chunk around the view, and marks those already held as wanted. */
+  _prefetch(cx0, cx1, cy0, cy1, maxX, maxY, time) {
+    let built = false;
     for (let cy = Math.max(0, cy0); cy <= Math.min(cy1, maxY); cy++) {
       for (let cx = Math.max(0, cx0); cx <= Math.min(cx1, maxX); cx++) {
         const key = (cy * 64 + cx) * 4 + (this.scale > 1 ? 1 : 0);
-        if (this.chunks.has(key)) continue;
+        const have = this.chunks.get(key);
+        if (have) { have.used = time; continue; } // still next to the view: keep it
+        if (built) continue;
         const ch = this._build(cx, cy);
-        ch.used = -1; // not shown yet: the first to go
+        ch.used = time;
         this.chunks.set(key, ch);
-        return;
+        built = true;
       }
     }
   }
