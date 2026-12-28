@@ -1,18 +1,20 @@
 // Carriers with nothing to do stand in a loose semicircle below their headquarters. Drawing
-// only: the simulation still has them all on the door.
+// only: the simulation still has them all on the door. Once still a while they sit, chat,
+// sweep or stretch.
 import { S } from '../sim/settler.js';
 import { toWorld, toCell, toView, fromView, viewTurn } from './iso.js';
 import { hash01 } from './art.js';
 
-const RINGS = [[66, 36], [88, 48], [110, 60]]; // half ellipses below the hall's centre
+const RINGS = [[88, 48], [108, 58], [130, 69]]; // half ellipses below the hall's centre
 const FROM = 8;    // degrees; 90 is straight down the screen
 const TO = 172;
 const SPACING = 15;
-const LANE = [-12, 28]; // the door and the way to it stay clear
+const LANE = [-16, 36]; // the door, its steps and the way to it stay clear
 const GLIDE = 40;  // pixels a second
 const LEAVE = 90;
 const STROLL = 12;
-const WANDER_EVERY = 11; // seconds
+const SETTLE = 6;    // seconds still before a carrier takes a pose
+const BUSY = 12;     // no more chatters and sweepers than this move at once
 
 const inLane = (x) => x >= LANE[0] && x <= LANE[1];
 
@@ -48,6 +50,19 @@ function makePlaces() {
 
 const PLACES = makePlaces();
 
+/** For each place, the one beside it that a chat can be held with, or -1. */
+const PAIR = PLACES.map(() => -1);
+PLACES.forEach(([x, y], i) => {
+  if (PAIR[i] >= 0) return;
+  let best = -1;
+  let near = 28;
+  PLACES.forEach(([ox, oy], j) => {
+    const d = Math.hypot(ox - x, oy - y);
+    if (j !== i && PAIR[j] < 0 && d < near && Math.abs(ox - x) > 7) { best = j; near = d; }
+  });
+  if (best >= 0) { PAIR[i] = best; PAIR[best] = i; }
+});
+
 /** Moves (e.x, e.y) towards (x, y) by no more than `step`. True once there. */
 function toward(e, x, y, step) {
   const dx = x - e.x;
@@ -69,13 +84,18 @@ export class IdleCrowd {
     this.reset();
   }
 
-  /** How an idle settler stands or sits, for drawSettler. None yet. */
+  /**
+   * How an idle settler sits or stands about, for drawSettler: null, or { kind, partner, phase }
+   * with `way` (to face), `speaking` and `move` for the drawing.
+   */
   poseOf(s) {
-    return null;
+    const pose = this.poses.get(s.id);
+    return pose && !s.isMoving() && s.state === S.IDLE && !s.held().length ? pose : null;
   }
 
   reset() {
     this.entries = new Map(); // settler id -> where it stands or walks
+    this.poses = new Map();   // settler id -> what it is doing there
     this.halls = [];
     this.fresh = true; // whoever is idle at the first look is already in place
     this.clock = 0;    // game seconds seen, standing still while the game is paused
@@ -149,7 +169,7 @@ export class IdleCrowd {
     }
     if (slot < 0) return e ? this._leave(st, e, px, py) : null;
     if (!e) {
-      e = { x: px, y: py, hall: hall.id, slot, leaving: false, arrived: false, proxy: null };
+      e = { x: px, y: py, hall: hall.id, slot, leaving: false, arrived: false, proxy: null, since: null, st };
       this.entries.set(st.id, e);
       e.snap = this.fresh;
     } else if (e.leaving) {
@@ -162,31 +182,26 @@ export class IdleCrowd {
     e.slot = slot;
     e.hall = hall.id;
     e.seen = this.frame;
+    e.st = st;
 
     const n = PLACES.length;
     const round = Math.floor(slot / n);
-    let x = PLACES[slot % n][0] + round * 5;
-    let y = PLACES[slot % n][1] + round * 5;
-    if (!this.still && !far) {
-      const k = Math.floor((this.clock + st.id * 1.37) / WANDER_EVERY);
-      let wx = (hash01(st.id, k, 203) - 0.5) * 14;
-      if (inLane(x + wx)) wx = -wx;
-      if (!inLane(x + wx)) x += wx;
-      y += (hash01(st.id, k, 204) - 0.5) * 8;
-    }
-    x += hall.x;
-    y += hall.y;
+    const x = hall.x + PLACES[slot % n][0] + round * 5;
+    const y = hall.y + PLACES[slot % n][1] + round * 5;
     if (this.still || e.snap) {
       e.x = x;
       e.y = y;
       e.snap = false;
       e.arrived = true;
+      e.since ??= this.clock;
       return { x, y, st };
     }
     const was = e.x;
     const moving = e.x !== x || e.y !== y;
     const there = toward(e, x, y, (e.arrived ? STROLL : GLIDE) * this.dt);
     if (there) e.arrived = true;
+    if (moving) e.since = null;
+    else e.since ??= this.clock;
     return { x: e.x, y: e.y, st: moving && !there ? this._walker(st, e, hall, x - was) : st };
   }
 
@@ -196,6 +211,7 @@ export class IdleCrowd {
       e.x -= px;
       e.y -= py;
       e.leaving = true;
+      e.since = null;
     }
     e.seen = this.frame;
     if (this.still || toward(e, 0, 0, LEAVE * this.dt)) {
@@ -219,5 +235,51 @@ export class IdleCrowd {
   end() {
     for (const [id, e] of this.entries) if (e.seen !== this.frame) this.entries.delete(id);
     this.fresh = false;
+    this._pose();
+  }
+
+  /** What each carrier that has stood a while is doing: the same all through its period. */
+  _pose() {
+    this.poses.clear();
+    const ready = new Map(); // "hall:slot" -> entry
+    for (const e of this.entries.values()) {
+      const st = e.st;
+      if (e.leaving || e.since === null || this.clock - e.since < SETTLE) continue;
+      if (st.role !== 'carrier' || st.state !== S.IDLE || st.mount || st.isMoving() || st.held().length) continue;
+      ready.set(`${e.hall}:${e.slot}`, e);
+    }
+    const n = PLACES.length;
+    const busy = [];
+    for (const e of ready.values()) {
+      const id = e.st.id;
+      const i = e.slot % n;
+      const beside = PAIR[i] < 0 ? -1 : e.slot - i + PAIR[i];
+      const other = beside < 0 ? null : ready.get(`${e.hall}:${beside}`);
+      // the two of a pair share a period, so that a chat begins and ends for both
+      const key = beside < 0 ? e.slot : Math.min(e.slot, beside);
+      const len = 25 + hash01(key, e.hall, 211) * 15;
+      const at = this.clock + hash01(key, e.hall, 212) * len;
+      const period = Math.floor(at / len);
+      const phase = this.still ? 0 : at - period * len;
+      const roll = (who) => hash01(who, period, 213);
+      const chats = (r) => r >= 0.4 && r < 0.7;
+      const own = roll(id);
+      let kind = own < 0.4 || chats(own) ? 'sit' : own < 0.85 ? 'sweep' : 'stretch';
+      let partner = -1;
+      let way = 0;
+      let speaking = false;
+      // whoever has the lower id says whether the two of them talk
+      if (other && chats(roll(Math.min(id, other.st.id)))) {
+        kind = 'chat';
+        partner = other.st.id;
+        way = other.x < e.x ? -1 : 1;
+        speaking = (Math.floor(phase / 3) % 2 === 0) === id < partner;
+      }
+      const pose = { kind, partner, phase, way, speaking, move: false };
+      this.poses.set(id, pose);
+      if (!this.still && (kind === 'chat' || kind === 'sweep')) busy.push([id, pose]);
+    }
+    busy.sort((a, b) => a[0] - b[0]);
+    for (let i = 0; i < Math.min(BUSY, busy.length); i++) busy[i][1].move = true;
   }
 }
