@@ -10,6 +10,9 @@ import { buildTownPage } from './town.js';
 import { ISLANDS, ISLAND_IDS, islandId } from '../sim/islands.js';
 import { lookOf } from '../view/islandlook.js';
 
+// The release number players see. The ApexPlay home page reads it from this line.
+const RELEASE = '1.0';
+
 const ISLAND_KEY = 'settlers-island';
 const FOG_KEY = 'settlers-fog';
 
@@ -30,7 +33,7 @@ export class Menu {
   constructor(on) {
     this.on = on;
     this.el = $('start');
-    $('buildid').textContent = `Version ${rulesId(SAVE_VERSION, BUILDINGS, GOODS)}`; // both players should see the same
+    $('buildid').textContent = `Version ${RELEASE} (build ${rulesId(SAVE_VERSION, BUILDINGS, GOODS)})`; // both players should see the same
     this.attempt = 0;   // goes up whenever a half-made connection is given up
     this.making = null; // the connection being set up
     $('continue').addEventListener('click', () => on.onContinue());
